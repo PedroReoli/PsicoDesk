@@ -62,5 +62,13 @@ const shutdown = async () => {
 };
 process.once('SIGINT', shutdown);
 process.once('SIGTERM', shutdown);
+process.on('unhandledRejection', (reason) => {
+  app.log.error({ reason }, 'unhandled rejection');
+  shutdown();
+});
+process.on('uncaughtException', (error) => {
+  app.log.error({ error }, 'uncaught exception');
+  shutdown();
+});
 
 await app.listen({ host: config.HOST, port: config.PORT });

@@ -36,6 +36,7 @@ const scopes = [
   'uploads:write',
   'realtime:connect',
   'devices:read',
+  'audit:read',
 ];
 
 try {

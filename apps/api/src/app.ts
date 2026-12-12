@@ -3,6 +3,8 @@ import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
+import helmet from '@fastify/helmet';
+import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import { ZodError } from 'zod';
 import { AppError } from './domain/errors.js';
@@ -37,7 +39,7 @@ export interface AppDependencies {
   uploadService: UploadService;
   realtime: RealtimeHub;
   realtimeTickets: RealtimeTicketService;
-  auditRepository?: AuditRepository;
+  auditRepository: AuditRepository;
   production?: boolean;
   trustedProxy?: string;
   logger?: FastifyBaseLogger | boolean;
@@ -75,15 +77,26 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
     timeWindow: '1 minute',
     keyGenerator: (request) => request.ip ?? 'unknown-client',
   });
-  await app.register(swagger, {
-    openapi: {
-      info: { title: 'PsicoDesk Sync API', version: '0.1.0' },
-      components: {
-        securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
-      },
-    },
+  await app.register(helmet, {
+    contentSecurityPolicy: false,
+  });
+  await app.register(cors, {
+    origin: dependencies.production
+      ? false
+      : ['http://localhost:1420', 'http://localhost:5173', 'http://localhost:3000'],
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
+    allowedHeaders: ['Authorization', 'Content-Type'],
+    maxAge: 86400,
   });
   if (!dependencies.production) {
+    await app.register(swagger, {
+      openapi: {
+        info: { title: 'PsicoDesk Sync API', version: '0.1.0' },
+        components: {
+          securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
+        },
+      },
+    });
     await app.register(swaggerUi, { routePrefix: '/documentation' });
   }
   await app.register(websocket, { options: { maxPayload: 1_024, perMessageDeflate: false } });
@@ -91,11 +104,9 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
     jwtSecret: dependencies.jwtSecret,
     authService: dependencies.authService,
   });
-  if (dependencies.auditRepository) {
-    await app.register(auditPlugin, {
-      auditRepository: dependencies.auditRepository,
-    });
-  }
+  await app.register(auditPlugin, {
+    auditRepository: dependencies.auditRepository,
+  });
 
   app.setErrorHandler((error, request, reply) => {
     const requestId = request.id;
@@ -154,9 +165,7 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
   await app.register(
     realtimeRoutes(dependencies.realtime, dependencies.realtimeTickets, dependencies.authService),
   );
-  if (dependencies.auditRepository) {
-    await app.register(auditRoutes(dependencies.auditRepository));
-  }
+  await app.register(auditRoutes(dependencies.auditRepository));
   await app.ready();
   return app;
 }

@@ -25,15 +25,19 @@ const auditPluginImplementation: FastifyPluginAsync<AuditPluginOptions> = async 
       result = 'failure';
     }
 
-    await options.auditRepository.record({
-      principal: {
-        clinicId: request.principal?.clinicId ?? 'unknown',
-        deviceId: request.principal?.deviceId ?? 'unknown',
-      },
-      action,
-      requestId: request.id,
-      status: statusCode,
-    });
+    try {
+      await options.auditRepository.record({
+        principal: {
+          clinicId: request.principal?.clinicId ?? 'unknown',
+          deviceId: request.principal?.deviceId ?? 'unknown',
+        },
+        action,
+        requestId: request.id,
+        status: statusCode,
+      });
+    } catch (error) {
+      request.log.error({ error, action, requestId: request.id }, 'audit record failed');
+    }
   });
 };
 

@@ -36,7 +36,9 @@ export class UploadService {
       input.fileName.includes('\0')
     )
       throw errors.badRequest('Nome de arquivo inválido.');
-    const extension = extname(input.fileName).toLowerCase();
+    const allLower = input.fileName.toLowerCase();
+    const segments = allLower.split('.');
+    const extension = segments.length > 1 ? '.' + segments.at(-1) : '';
     const allowedExtensions = MIME_EXTENSIONS[input.mimeType];
     if (!allowedExtensions?.includes(extension))
       throw errors.badRequest('Tipo MIME ou extensão não permitido.');

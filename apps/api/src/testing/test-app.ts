@@ -10,6 +10,7 @@ import { RealtimeHub } from '../services/realtime-hub.js';
 import { RealtimeTicketService } from '../services/realtime-ticket-service.js';
 import { SyncService } from '../services/sync-service.js';
 import { UploadService } from '../services/upload-service.js';
+import { PostgresAuditRepository } from '../repositories/postgres/audit-repository.js';
 import {
   DeterministicStorage,
   MemoryBatchRepository,
@@ -128,6 +129,7 @@ export async function buildDeterministicTestApp(
     batchService: new BatchService(batches, () => new Date(deterministicFixture.now).getTime()),
     syncService: new SyncService(sync),
     uploadService: new UploadService(new DeterministicStorage()),
+    auditRepository: {} as any,
     realtime,
     realtimeTickets,
     logger: false,

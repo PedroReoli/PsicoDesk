@@ -21,5 +21,12 @@ export const configSchema = z.object({
 export type ApiConfig = z.infer<typeof configSchema>;
 
 export function loadConfig(environment: NodeJS.ProcessEnv = process.env): ApiConfig {
-  return configSchema.parse(environment);
+  const config = configSchema.parse(environment);
+  if (config.NODE_ENV === 'production' && !environment.TRUSTED_PROXY) {
+    console.warn(
+      '[config] TRUSTED_PROXY nao configurado em producao. ' +
+        'IPs de rate limiting e auditoria podem ser incorretos atras de um proxy reverso.',
+    );
+  }
+  return config;
 }
