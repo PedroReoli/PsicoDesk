@@ -47,11 +47,14 @@ try {
     );
     const existing = await client.query<{
       secret_hash: string;
+      status: string;
       signing_key_fingerprint: string | null;
     }>(
-      'SELECT secret_hash,signing_key_fingerprint FROM devices WHERE clinic_id=$1 AND id=$2 FOR UPDATE',
+      'SELECT secret_hash,status,signing_key_fingerprint FROM devices WHERE clinic_id=$1 AND id=$2 FOR UPDATE',
       [input.BOOTSTRAP_CLINIC_ID, input.BOOTSTRAP_DEVICE_ID],
     );
+    if (existing.rows[0]?.status === 'revoked')
+      throw new Error('Use uma nova identidade para substituir um dispositivo revogado.');
     const secretHash = authService.hashSecret(input.BOOTSTRAP_DEVICE_SECRET);
     if (
       existing.rows[0] &&
@@ -64,7 +67,7 @@ try {
       `INSERT INTO devices(
          clinic_id,id,name,secret_hash,scopes,status,signing_public_key,signing_key_fingerprint
        ) VALUES ($1,$2,$3,$4,$5,'active',$6,$7)
-       ON CONFLICT (clinic_id,id) DO UPDATE SET name=excluded.name,status='active'`,
+       ON CONFLICT (clinic_id,id) DO UPDATE SET name=excluded.name`,
       [
         input.BOOTSTRAP_CLINIC_ID,
         input.BOOTSTRAP_DEVICE_ID,

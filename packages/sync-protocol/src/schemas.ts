@@ -17,7 +17,9 @@ export const deviceScopeSchema = z.enum([
   'uploads:write',
   'realtime:connect',
   'devices:read',
+  'audit:read',
 ]);
+export type DeviceScope = z.infer<typeof deviceScopeSchema>;
 
 export const ed25519PublicKeySchema = z.string().regex(/^[A-Za-z0-9+/]{43}=$/);
 export const ed25519SignatureSchema = z.string().regex(/^[A-Za-z0-9+/]{86}==$/);

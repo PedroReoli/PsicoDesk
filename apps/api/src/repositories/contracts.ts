@@ -1,8 +1,8 @@
+import type { RegisterDeviceInput } from '@psicodesk/sync-protocol';
 import type {
   AcknowledgeBatch,
   BatchListQuery,
   CreateBatch,
-  RegisterDeviceInput,
   DevicePeer,
   SyncPush,
 } from '@psicodesk/sync-protocol';
@@ -34,7 +34,7 @@ export interface DeviceRegistrationRepository {
     signingPublicKey: string;
     signingKeyFingerprint: string;
     createdAt: string;
-  }): Promise<{ scopes: readonly Scope[] } | null>;
+  }): Promise<{ scopes: string[] } | null>;
 }
 
 export interface DeviceDirectoryRepository {

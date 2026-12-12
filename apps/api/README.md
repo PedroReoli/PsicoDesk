@@ -1,44 +1,40 @@
 # PsicoDesk Sync API
 
-Serviço futuro para intercâmbio de cargas **já cifradas pelo cliente**. A API não recebe prontuários em texto claro e isola todos os dados por clínica e dispositivo.
+Serviço de sincronização para intercâmbio de cargas **já cifradas pelo cliente**. A API não recebe prontuários em texto claro e isola todos os dados por clínica e dispositivo.
 
 ## Execução local
 
-Requer Node.js 24+, PostgreSQL 16+ e um bucket S3 privado. Copie `.env.example`, preencha segredos próprios e então execute, a partir da raiz do monorepo:
+Requer Node.js 24+, PostgreSQL 16+ e um bucket S3 privado. Copie `apps/api/.env.example` para `apps/api/.env`, preencha segredos próprios e então execute, a partir da raiz do monorepo:
 
 ```powershell
+npm ci --include=dev
 npm run migrate --workspace @psicodesk/api
-npm run dev --workspace @psicodesk/api
+npm run dev:api
 ```
 
 As migrations usam advisory lock, checksum e transação. Não altere uma migration já aplicada; crie a próxima versão.
 
 ### Ambiente Docker local
 
-O Compose de desenvolvimento inicia PostgreSQL, armazenamento compatível com MinIO/S3 e a API sem publicar os serviços para a rede externa:
+O ambiente de desenvolvimento publica a API, o PostgreSQL e o S3 em loopback. Use Docker Compose no Linux ou WSL.
 
 ```sh
-cp apps/api/.env.compose.example apps/api/.env.compose
-# substitua todos os placeholders por valores locais únicos
-apps/api/ops/scripts/start-local.sh
+npm run ops -- local-init
+npm run ops -- local-up
+npm run ops -- local-status
+npm run ops -- local-logs
 ```
 
-O serviço `minio` usa o fork SILO mantido pela comunidade, pois as imagens oficiais do MinIO deixaram de ser distribuídas. O contrato S3, as variáveis `MINIO_*`, o formato em disco e as rotas operacionais são preservados. A imagem está fixada em uma release; antes de qualquer promoção, revise a release e fixe também o digest da arquitetura alvo.
-
-Comandos operacionais:
+`local-init` gera segredos individuais em `.env.compose` e preserva arquivos existentes. Instalações locais anteriores podem adicionar `MINIO_KMS_SECRET_KEY` a partir do modelo para habilitar SSE-S3. Preserve a chave depois de gravar objetos protegidos por ela. A URL assinada usa o endereço do S3 acessível pelo cliente, configurável por `S3_PRESIGN_ENDPOINT`.
 
 ```sh
-# aplicar somente migrations pendentes
-apps/api/ops/scripts/migrate.sh
-
-# criar pg_dump customizado com permissão restrita
-apps/api/ops/scripts/backup-postgres.sh
-
-# desligar sem apagar volumes
-docker compose --env-file apps/api/.env.compose -f apps/api/compose.dev.yaml down
+npm run ops -- migrate
+npm run ops -- backup
+npm run ops -- restore-verify /caminho/para/psicodesk.dump
+npm run ops -- local-down
 ```
 
-Nunca use `down -v` quando os volumes contiverem dados necessários. O backup do PostgreSQL não cobre os objetos S3: em produção, habilite versionamento e replicação do bucket para outro destino e ensaie restauração dos dois conjuntos.
+O backup PostgreSQL cobre os envelopes, identidades e metadados armazenados no banco. Objetos do bucket e segredos operacionais têm cópias próprias. Consulte o [guia de operações](../../.docs/operations.md).
 
 ## Superfícies
 
@@ -50,7 +46,7 @@ Nunca use `down -v` quando os volumes contiverem dados necessários. O backup do
 - `/v1/sync/push` e `/v1/sync/pull`: contrato legado/deprecated; clientes novos usam batches.
 - `POST /v1/uploads/presign`: upload privado com MIME, extensão, nome e tamanho validados.
 - `POST /v1/realtime/ticket` e `GET /v1/realtime?ticket=...`: WebSocket com ticket de 60 segundos e uso único.
-- `/documentation`: interface OpenAPI gerada das rotas registradas.
+- `/documentation`: interface OpenAPI disponível fora de produção.
 
 ## Segurança operacional
 
@@ -98,29 +94,6 @@ O remetente assina esses bytes com Ed25519. O receptor valida `signerPublicKey` 
 
 Para E2E sem PostgreSQL/S3, `buildDeterministicTestApp()` e `startDeterministicTestServer()` estão exportados por `src/testing/test-app.ts`; `npm run test:server --workspace @psicodesk/api` inicia a fixture em porta efêmera.
 
-## Preparação para VPS
+## Operação da VPS
 
-Os arquivos em `ops/` são templates, não evidência de deploy:
-
-1. publique a imagem construída de um commit aprovado em registro privado e use referência por digest;
-2. copie `ops/compose.vps.example.yaml` para `ops/compose.vps.yaml` e `ops/Caddyfile.example` para `ops/Caddyfile`;
-3. injete `.env.production` a partir do gerenciador de segredos, com permissão `0600` e sem versioná-lo;
-4. mantenha PostgreSQL e S3 em rede privada, com usuários de menor privilégio, backup externo e alertas;
-5. aponte `API_DOMAIN` para a VPS, libere somente TCP 80/443 e UDP 443 e valide a emissão TLS pelo Caddy;
-6. execute `node dist/migrate.js` como job único antes de trocar o tráfego e somente após backup verificável;
-7. confirme `/health`, `/ready`, autenticação sintética e um fluxo cifrado sem dados reais.
-
-O Caddy termina TLS e encaminha WebSocket automaticamente. A aplicação permanece sem porta pública; não exponha PostgreSQL, S3 ou o console administrativo na VPS.
-
-### Rollback
-
-O rollback troca apenas a imagem por uma referência anterior imutável:
-
-```sh
-ENV_FILE=/srv/psicodesk-api/ops/.env.production \
-  COMPOSE_FILE=/srv/psicodesk-api/ops/compose.vps.yaml \
-  /srv/psicodesk-api/ops/scripts/rollback.sh \
-  registry.example.invalid/psicodesk/api@sha256:digest-anterior
-```
-
-O script deliberadamente não desfaz migrations. Toda alteração de banco deve seguir expansão/contração e permanecer compatível com a versão anterior durante a janela de rollback. Se isso não for possível, interrompa a publicação e restaure em ambiente isolado a partir do backup em vez de executar SQL reverso improvisado.
+O [guia de operações](../../.docs/operations.md) descreve o primeiro deploy, os workflows de publicação e assinatura, a retenção, o rollback e a recuperação. Os templates de produção usam Caddy para TLS, uma imagem da API identificada por digest e PostgreSQL/S3 externos.

@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import type { FastifyBaseLogger } from 'fastify';
-import { buildApp } from '../app.js';
+import { buildApp, type AppDependencies } from '../app.js';
 import type { Scope } from '../domain/types.js';
 import { AuthService } from '../services/auth-service.js';
 import { BatchService } from '../services/batch-service.js';
@@ -45,7 +45,7 @@ const allScopes: readonly Scope[] = [
 ];
 
 export async function buildDeterministicTestApp(
-  options: {
+  options: Pick<AppDependencies, 'production' | 'trustedProxy'> & {
     logger?: FastifyBaseLogger | boolean;
   } = {},
 ) {
@@ -67,7 +67,7 @@ export async function buildDeterministicTestApp(
       name,
       secretHash: authService.hashSecret(deterministicFixture.deviceSecret),
       status: 'active',
-      scopes: allScopes,
+      scopes: [...allScopes],
       signingPublicKey,
       signingKeyFingerprint: fingerprint,
     });
@@ -130,7 +130,8 @@ export async function buildDeterministicTestApp(
     uploadService: new UploadService(new DeterministicStorage()),
     realtime,
     realtimeTickets,
-    logger: options.logger ?? false,
+    logger: false,
+    ...options,
   });
   return {
     app,

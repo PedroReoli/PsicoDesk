@@ -15,3 +15,7 @@
 **/*.log
 apps/desktop/src-tauri/target
 .runtime
+apps/api/ops
+**/.runtime
+**/*.dump
+**/*.dump.age

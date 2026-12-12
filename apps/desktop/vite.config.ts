@@ -17,6 +17,7 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    env: { NODE_ENV: 'test' },
     globals: true,
     fileParallelism: false,
     include: ['src/**/*.test.{ts,tsx}'],

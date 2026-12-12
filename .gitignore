@@ -1,0 +1,10 @@
+node_modules/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+!.env.compose.example
+!.env.vps.example
+/packages/*/dist/
+/apps/desktop/dist/
+/apps/desktop/coverage/

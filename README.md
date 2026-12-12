@@ -25,28 +25,36 @@ A API isola recursos por clínica e dispositivo, usa tokens curtos, idempotênci
 
 ## Desenvolvimento
 
-```powershell
-npm ci --ignore-scripts
+Use Node.js 24 e npm 11. Execute os comandos na raiz do repositório.
+
+```sh
+npm ci --include=dev
+npm run doctor
+npm run ops
+```
+
+| Quero executar                                          | Comando                                                 |
+| ------------------------------------------------------- | ------------------------------------------------------- |
+| Desktop completo no Windows com banco local             | `npm run dev`                                           |
+| Interface desktop no navegador                          | `npm run dev:desktop:web`                               |
+| API, PostgreSQL e S3 de desenvolvimento no Linux ou WSL | `npm run ops -- local-init` e `npm run ops -- local-up` |
+| API com serviços já configurados                        | `npm run dev:api`                                       |
+| Mobile com Expo                                         | `npm run dev:mobile`                                    |
+
+No Windows, instale a ferramenta C++ do Visual Studio, Rust estável e Strawberry Perl antes de iniciar o Tauri. O desktop pode ser usado sem iniciar a API. Para gerar MSI e NSIS localmente, execute `npm run tauri -- build`. A assinatura Authenticode tem um workflow separado.
+
+```sh
 npm run typecheck
+npm run lint
 npm test
 npm run build
-
-npm run dev:desktop
-npm run dev:api
-npm run dev:mobile
 ```
 
-Para gerar os instaladores locais do desktop:
-
-```powershell
-npm run tauri -- build
-```
-
-Variáveis de ambiente partem dos arquivos `.env.example`; nunca versione valores reais. A operação Docker/VPS está documentada em [`apps/api/README.md`](apps/api/README.md).
+Consulte o [guia de operações](.docs/operations.md) para VPS, backups e recuperação, o [README da API](apps/api/README.md) para provisionamento e pareamento e o [README mobile](apps/mobile/README.md) para um aparelho físico.
 
 ## Estado de validação
 
-Os gates automatizados cobrem tipagem, lint, testes, build web, protocolo, API e backend Rust. Há testes HTTP reais entre o mobile e um servidor Fastify efêmero, além de testes do protocolo compartilhado e do cliente desktop. Permanecem como validações externas: aparelho móvel físico/iOS, Docker/PostgreSQL/S3 reais, assinatura Authenticode, deploy em VPS e revisão clínica/jurídica. Consulte o [relatório de prontidão](.docs/production-readiness.md) para a separação entre evidência local e dependências externas.
+A CI cobre tipagem, lint, testes, build web, backend Rust e ensaio de imagem com PostgreSQL e S3. Há testes HTTP entre o mobile e um servidor Fastify efêmero, além de testes do protocolo compartilhado e do cliente desktop. A homologação ainda depende de aparelho móvel físico, Windows de destino, certificado Authenticode, deploy na VPS de destino e revisão clínica e jurídica. Consulte o [relatório de prontidão](.docs/production-readiness.md).
 
 ## Documentação
 

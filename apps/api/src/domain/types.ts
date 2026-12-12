@@ -15,12 +15,13 @@ export type Scope =
   | 'sync:write'
   | 'uploads:write'
   | 'realtime:connect'
-  | 'devices:read';
+  | 'devices:read'
+  | 'audit:read';
 
 export interface Principal {
   clinicId: string;
   deviceId: string;
-  scopes: readonly Scope[];
+  scopes: string[];
   signingPublicKey: string | null;
 }
 
@@ -29,7 +30,7 @@ export interface DeviceIdentity {
   deviceId: string;
   secretHash: string;
   status: 'active' | 'revoked';
-  scopes: readonly Scope[];
+  scopes: string[];
   name: string;
   signingPublicKey: string | null;
   signingKeyFingerprint: string | null;
@@ -38,7 +39,7 @@ export interface DeviceIdentity {
 export interface DeviceEnrollment {
   clinicId: string;
   enrollmentTokenHash: string;
-  scopes: readonly Scope[];
+  scopes: string[];
   expiresAt: string;
 }
 

@@ -11,11 +11,11 @@
     }
   },
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "node --env-file-if-exists=.env --import tsx --watch src/server.ts",
     "build": "tsc -p tsconfig.json",
-    "bootstrap:clinic": "tsx src/bootstrap-clinic.ts",
+    "bootstrap:clinic": "node --env-file-if-exists=.env --import tsx src/bootstrap-clinic.ts",
     "bootstrap:clinic:prod": "node dist/bootstrap-clinic.js",
-    "migrate": "tsx src/migrate.ts",
+    "migrate": "node --env-file-if-exists=.env --import tsx src/migrate.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:server": "tsx src/testing/run-test-server.ts",
@@ -34,7 +34,7 @@
     "fastify": "5.12.7",
     "fastify-plugin": "6.0.1",
     "pg": "8.23.1",
-    "ws": "8.22.1",
+    "ws": "8.23.2",
     "zod": "4.6.7"
   },
   "devDependencies": {

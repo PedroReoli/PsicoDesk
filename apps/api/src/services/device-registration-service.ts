@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type { RegisterDeviceInput, RegisteredDevice } from '@psicodesk/sync-protocol';
+import type { Scope } from '../domain/types.js';
 import { errors } from '../domain/errors.js';
 import type { DeviceRegistrationRepository } from '../repositories/contracts.js';
 import { AuthService } from './auth-service.js';
@@ -46,7 +47,7 @@ export class DeviceRegistrationService {
       clinicId: input.clinicId,
       deviceId,
       deviceSecret,
-      scopes: [...result.scopes],
+      scopes: [...result.scopes] as Scope[],
       signingPublicKey: input.signingPublicKey,
       signingKeyFingerprint: AuthService.fingerprintSigningKey(input.signingPublicKey),
       createdAt,

@@ -2,6 +2,7 @@ import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { S3StorageAdapter } from './adapters/storage/s3-storage.js';
 import { PostgresAuthRepository } from './repositories/postgres/auth-repository.js';
+import { PostgresAuditRepository } from './repositories/postgres/audit-repository.js';
 import { PostgresBatchRepository } from './repositories/postgres/batch-repository.js';
 import { PostgresDatabase } from './repositories/postgres/database.js';
 import { PostgresDeviceRegistrationRepository } from './repositories/postgres/device-registration-repository.js';
@@ -34,6 +35,8 @@ const storage = new S3StorageAdapter({
 });
 
 const app = await buildApp({
+  production: config.NODE_ENV === 'production',
+  ...(config.TRUSTED_PROXY ? { trustedProxy: config.TRUSTED_PROXY } : {}),
   jwtSecret: config.JWT_SECRET,
   healthRepository: new PostgresHealthRepository(database),
   authService,
@@ -48,6 +51,7 @@ const app = await buildApp({
   batchService: new BatchService(new PostgresBatchRepository(database)),
   syncService: new SyncService(new PostgresSyncRepository(database)),
   uploadService: new UploadService(storage),
+  auditRepository: new PostgresAuditRepository(database),
   realtime,
   realtimeTickets: new RealtimeTicketService(),
 });

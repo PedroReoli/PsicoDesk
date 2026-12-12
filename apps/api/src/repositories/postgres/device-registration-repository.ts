@@ -1,5 +1,4 @@
 import type { DeviceRegistrationRepository } from '../contracts.js';
-import type { Scope } from '../../domain/types.js';
 import type { PostgresDatabase } from './database.js';
 
 export class PostgresDeviceRegistrationRepository implements DeviceRegistrationRepository {
@@ -14,9 +13,9 @@ export class PostgresDeviceRegistrationRepository implements DeviceRegistrationR
     signingPublicKey: string;
     signingKeyFingerprint: string;
     createdAt: string;
-  }): Promise<{ scopes: readonly Scope[] } | null> {
+  }): Promise<{ scopes: string[] } | null> {
     return this.database.transaction(async (client) => {
-      const enrollment = await client.query<{ id: string; scopes: Scope[] }>(
+      const enrollment = await client.query<{ id: string; scopes: string[] }>(
         `SELECT id,scopes FROM device_enrollments
          WHERE clinic_id=$1 AND token_hash=$2 AND consumed_at IS NULL AND expires_at>$3
          FOR UPDATE`,

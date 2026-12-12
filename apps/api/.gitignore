@@ -6,3 +6,10 @@
 ops/.env.production
 ops/Caddyfile
 
+ops/compose.vps.yaml
+ops/.release-state/
+ops/.release.env
+ops/pg_service.conf
+ops/pgpass
+ops/rclone.conf
+ops/smoke-device.json

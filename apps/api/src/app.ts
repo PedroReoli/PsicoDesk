@@ -7,6 +7,7 @@ import websocket from '@fastify/websocket';
 import { ZodError } from 'zod';
 import { AppError } from './domain/errors.js';
 import { authPlugin } from './plugins/auth.js';
+import { auditPlugin } from './plugins/audit.js';
 import type { HealthRepository } from './repositories/contracts.js';
 import { authRoutes } from './routes/auth.js';
 import { batchRoutes } from './routes/batches.js';
@@ -22,6 +23,8 @@ import type { RealtimeHub } from './services/realtime-hub.js';
 import type { RealtimeTicketService } from './services/realtime-ticket-service.js';
 import type { SyncService } from './services/sync-service.js';
 import type { UploadService } from './services/upload-service.js';
+import type { AuditRepository } from './repositories/postgres/audit-repository.js';
+import { auditRoutes } from './routes/audit.js';
 
 export interface AppDependencies {
   jwtSecret: string;
@@ -34,6 +37,9 @@ export interface AppDependencies {
   uploadService: UploadService;
   realtime: RealtimeHub;
   realtimeTickets: RealtimeTicketService;
+  auditRepository?: AuditRepository;
+  production?: boolean;
+  trustedProxy?: string;
   logger?: FastifyBaseLogger | boolean;
 }
 
@@ -41,6 +47,11 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
   const app = Fastify({
     logger: dependencies.logger ?? {
       level: 'info',
+      serializers: {
+        req(request) {
+          return { method: request.method, url: request.url.split('?', 1)[0] ?? '' };
+        },
+      },
       redact: {
         paths: [
           'req.headers.authorization',
@@ -55,7 +66,7 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
     },
     genReqId: () => randomUUID(),
     bodyLimit: 28 * 1024 * 1024,
-    trustProxy: false,
+    trustProxy: dependencies.trustedProxy ?? false,
   });
 
   await app.register(rateLimit, {
@@ -72,12 +83,19 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
       },
     },
   });
-  await app.register(swaggerUi, { routePrefix: '/documentation' });
+  if (!dependencies.production) {
+    await app.register(swaggerUi, { routePrefix: '/documentation' });
+  }
   await app.register(websocket, { options: { maxPayload: 1_024, perMessageDeflate: false } });
   await app.register(authPlugin, {
     jwtSecret: dependencies.jwtSecret,
     authService: dependencies.authService,
   });
+  if (dependencies.auditRepository) {
+    await app.register(auditPlugin, {
+      auditRepository: dependencies.auditRepository,
+    });
+  }
 
   app.setErrorHandler((error, request, reply) => {
     const requestId = request.id;
@@ -90,6 +108,20 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
       return reply
         .code(error.statusCode)
         .send({ error: error.code, message: error.message, requestId });
+    }
+    const statusCode =
+      typeof error === 'object' && error !== null && 'statusCode' in error
+        ? error.statusCode
+        : undefined;
+    if (statusCode === 429) {
+      return reply
+        .code(429)
+        .send({ error: 'RATE_LIMITED', message: 'Limite de requisições atingido.', requestId });
+    }
+    if (statusCode === 413) {
+      return reply
+        .code(413)
+        .send({ error: 'BAD_REQUEST', message: 'Carga acima do limite.', requestId });
     }
     if (typeof error === 'object' && error !== null && 'validation' in error) {
       return reply
@@ -119,7 +151,12 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
   await app.register(batchRoutes(dependencies.batchService, dependencies.realtime));
   await app.register(syncRoutes(dependencies.syncService, dependencies.realtime));
   await app.register(uploadRoutes(dependencies.uploadService));
-  await app.register(realtimeRoutes(dependencies.realtime, dependencies.realtimeTickets));
+  await app.register(
+    realtimeRoutes(dependencies.realtime, dependencies.realtimeTickets, dependencies.authService),
+  );
+  if (dependencies.auditRepository) {
+    await app.register(auditRoutes(dependencies.auditRepository));
+  }
   await app.ready();
   return app;
 }

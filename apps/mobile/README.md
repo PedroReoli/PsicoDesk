@@ -5,7 +5,7 @@ Companion mobile offline-first do PsicoDesk, construído com Expo 58, Expo Route
 ## Execução
 
 1. Copie `.env.example` para `.env.local` e informe a URL HTTPS da API autorizada.
-2. Execute `npm ci --ignore-scripts` na raiz do monorepo.
+2. Execute `npm ci --include=dev` na raiz do monorepo.
 3. Use `npm run dev:mobile` e valide em dispositivo físico com Expo Development Build.
 
 ## Segurança e dados

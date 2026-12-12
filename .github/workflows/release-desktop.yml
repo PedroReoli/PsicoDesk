@@ -1,0 +1,77 @@
+name: Empacotar desktop Windows assinado
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    environment: desktop-signing
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          toolchain: stable
+      - run: choco install strawberryperl --yes --no-progress
+      - run: npm ci --include=dev
+      - name: Assinar e verificar MSI e NSIS
+        shell: pwsh
+        env:
+          DESKTOP_SIGNING_PFX: ${{ secrets.DESKTOP_SIGNING_PFX }}
+          DESKTOP_SIGNING_PASSWORD: ${{ secrets.DESKTOP_SIGNING_PASSWORD }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pfx = Join-Path $env:RUNNER_TEMP "psicodesk-signing.pfx"
+          $config = Join-Path $env:RUNNER_TEMP "psicodesk-signing.json"
+          try {
+            if (!$env:DESKTOP_SIGNING_PFX -or !$env:DESKTOP_SIGNING_PASSWORD) {
+              throw "Configure o certificado e a senha no ambiente desktop-signing."
+            }
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:DESKTOP_SIGNING_PFX))
+            $password = ConvertTo-SecureString $env:DESKTOP_SIGNING_PASSWORD -AsPlainText -Force
+            $certificate = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password |
+              Where-Object HasPrivateKey |
+              Select-Object -First 1
+            if (!$certificate) { throw "O certificado precisa conter uma chave privada de assinatura." }
+            @{
+              bundle = @{ windows = @{
+                certificateThumbprint = $certificate.Thumbprint
+                digestAlgorithm = "sha256"
+                timestampUrl = "http://timestamp.digicert.com"
+                tsp = $true
+              } }
+            } | ConvertTo-Json -Depth 6 | Set-Content -Path $config
+            Remove-Item Env:DESKTOP_SIGNING_PFX, Env:DESKTOP_SIGNING_PASSWORD
+            npm run tauri -- build --config $config
+            if ($LASTEXITCODE) { throw "Falha no build Tauri." }
+            $bundle = "apps/desktop/src-tauri/target/release/bundle"
+            $msi = @(Get-ChildItem "$bundle/msi/*.msi")
+            $nsis = @(Get-ChildItem "$bundle/nsis/*.exe")
+            if (!$msi -or !$nsis) { throw "MSI ou NSIS ausente." }
+            foreach ($installer in ($msi + $nsis)) {
+              if ((Get-AuthenticodeSignature $installer.FullName).Status -ne "Valid") {
+                throw "Assinatura inválida em $($installer.Name)."
+              }
+            }
+          } finally {
+            Remove-Item $pfx, $config -ErrorAction SilentlyContinue
+            if ($certificate) { Remove-Item "Cert:\CurrentUser\My\$($certificate.Thumbprint)" -ErrorAction SilentlyContinue }
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: psicodesk-windows-assinado
+          if-no-files-found: error
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
+            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe

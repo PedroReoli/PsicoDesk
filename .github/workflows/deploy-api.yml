@@ -1,0 +1,45 @@
+name: Deploy da API na VPS
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Imagem GHCR da API por digest
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: psicodesk-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+    steps:
+      - name: Executar deploy no host configurado
+        env:
+          TARGET_IMAGE: ${{ inputs.image }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          prefix="ghcr.io/${GITHUB_REPOSITORY,,}-api@sha256:"
+          [[ "$TARGET_IMAGE" == "$prefix"* && "${TARGET_IMAGE#"$prefix"}" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$DEPLOY_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ && "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          test -n "$DEPLOY_KNOWN_HOSTS"
+          test -n "$DEPLOY_SSH_KEY"
+          umask 077
+          temp_dir=$(mktemp -d)
+          trap 'rm -rf -- "$temp_dir"' EXIT
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$temp_dir/known_hosts"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$temp_dir/key"
+          ssh -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$temp_dir/known_hosts" -i "$temp_dir/key" \
+            "$DEPLOY_USER@$DEPLOY_HOST" /srv/psicodesk-api/ops/scripts/deploy-from-ci.sh "$TARGET_IMAGE"

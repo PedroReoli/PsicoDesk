@@ -10,9 +10,9 @@
   ],
   "scripts": {
     "dev": "npm run dev:desktop",
-    "dev:api": "npm run dev --workspace @psicodesk/api",
-    "dev:desktop": "npm run dev --workspace @psicodesk/desktop",
-    "dev:mobile": "npm run start --workspace @psicodesk/mobile",
+    "dev:api": "npm run build:packages && npm run dev --workspace @psicodesk/api",
+    "dev:desktop": "npm run tauri -- dev",
+    "dev:mobile": "npm run build:packages && npm run start --workspace @psicodesk/mobile",
     "build": "npm run build:packages && npm run build --workspace @psicodesk/desktop && npm run build --workspace @psicodesk/api",
     "build:packages": "npm run build --workspace @psicodesk/sync-protocol && npm run build --workspace @psicodesk/contracts",
     "typecheck": "npm run build:packages && npm run typecheck --workspace @psicodesk/sync-protocol && npm run typecheck --workspace @psicodesk/contracts && npm run typecheck --workspace @psicodesk/desktop && npm run typecheck --workspace @psicodesk/api && npm run typecheck --workspace @psicodesk/mobile",
@@ -21,13 +21,16 @@
     "test:run": "npm test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "tauri": "npm run tauri --workspace @psicodesk/desktop"
+    "tauri": "npm run tauri --workspace @psicodesk/desktop",
+    "dev:desktop:web": "npm run dev --workspace @psicodesk/desktop",
+    "ops": "node scripts/ops.mjs",
+    "doctor": "node scripts/ops.mjs doctor"
   },
   "devDependencies": {
     "prettier": "3.9.10"
   },
   "engines": {
-    "node": ">=22.12.0",
+    "node": ">=24.0.0",
     "npm": ">=11.0.0"
   }
 }

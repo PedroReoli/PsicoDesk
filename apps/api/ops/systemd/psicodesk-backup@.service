@@ -1,0 +1,13 @@
+[Unit]
+Description=Backup externo do PostgreSQL e do S3 do PsicoDesk
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=psicodesk
+UMask=0077
+WorkingDirectory=/srv/psicodesk-api/ops
+EnvironmentFile=/srv/psicodesk-api/ops/.release.env
+TimeoutStartSec=4h
+NoNewPrivileges=true

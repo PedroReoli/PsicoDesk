@@ -16,7 +16,7 @@ export class RealtimeHub {
     this.clinics.set(clinicId, clients);
     this.publish(clinicId, { type: 'device.presence', deviceId, status: 'online' }, deviceId);
     return () => {
-      clients.delete(client);
+      if (!clients.delete(client)) return;
       if (clients.size === 0) this.clinics.delete(clinicId);
       else
         this.publish(clinicId, { type: 'device.presence', deviceId, status: 'offline' }, deviceId);

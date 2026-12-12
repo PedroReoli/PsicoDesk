@@ -9,6 +9,7 @@ services:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: 8787
+      TRUSTED_PROXY: ${PSICODESK_PROXY_IP:-172.30.78.2}
     expose:
       - '8787'
     init: true
@@ -47,10 +48,15 @@ services:
     security_opt:
       - no-new-privileges:true
     networks:
-      - edge
+      edge:
+        ipv4_address: ${PSICODESK_PROXY_IP:-172.30.78.2}
 
 networks:
   edge:
+    ipam:
+      config:
+        - subnet: ${PSICODESK_EDGE_SUBNET:-172.30.78.0/24}
+          ip_range: ${PSICODESK_EDGE_DYNAMIC_RANGE:-172.30.78.128/25}
 
 volumes:
   caddy-data:

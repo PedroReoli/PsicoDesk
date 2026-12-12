@@ -64,11 +64,11 @@ export class MemoryIdentityRepository
       name: input.deviceName,
       secretHash: input.deviceSecretHash,
       status: 'active',
-      scopes,
+      scopes: [...scopes],
       signingPublicKey: input.signingPublicKey,
       signingKeyFingerprint: input.signingKeyFingerprint,
     });
-    return { scopes };
+    return { scopes: [...scopes] };
   }
 
   async listPeers(clinicId: string, deviceId: string): Promise<DevicePeer[]> {

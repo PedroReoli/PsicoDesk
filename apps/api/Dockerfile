@@ -10,7 +10,7 @@ COPY apps/desktop/package.json apps/desktop/package.json
 COPY apps/mobile/package.json apps/mobile/package.json
 COPY packages/contracts/package.json packages/contracts/package.json
 COPY packages/sync-protocol/package.json packages/sync-protocol/package.json
-RUN npm ci --ignore-scripts
+RUN npm ci --include=dev --ignore-scripts
 
 COPY packages/sync-protocol packages/sync-protocol
 COPY apps/api apps/api
@@ -40,9 +40,11 @@ COPY --from=production-dependencies --chown=node:node /workspace/packages/sync-p
 COPY --from=build --chown=node:node /workspace/apps/api/dist ./apps/api/dist
 COPY --from=build --chown=node:node /workspace/packages/sync-protocol/dist ./packages/sync-protocol/dist
 
+COPY --from=build --chown=node:node /workspace/apps/api/migrations ./apps/api/migrations
+
 USER node
 WORKDIR /workspace/apps/api
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:8787/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+  CMD ["node", "-e", "fetch('http://127.0.0.1:8787/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 CMD ["node", "dist/server.js"]

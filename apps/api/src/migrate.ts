@@ -2,16 +2,21 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadConfig } from './config.js';
+import { z } from 'zod';
 import { PostgresDatabase } from './repositories/postgres/database.js';
 
-const config = loadConfig();
-const database = new PostgresDatabase(config.DATABASE_URL);
+const database = new PostgresDatabase(z.url().parse(process.env.DATABASE_URL));
 const migrationsDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '../migrations');
 const client = await database.pool.connect();
 
 try {
   await client.query('SELECT pg_advisory_lock($1)', [8_614_207]);
+  if (process.argv.includes('--require-empty')) {
+    const existing = await client.query(
+      "SELECT 1 FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema') LIMIT 1",
+    );
+    if (existing.rows.length) throw new Error('O banco inicial precisa estar vazio.');
+  }
   await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
     version text PRIMARY KEY,
     checksum text NOT NULL,

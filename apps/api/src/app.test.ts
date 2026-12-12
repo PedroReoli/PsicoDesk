@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CreateBatch } from '@psicodesk/sync-protocol';
+import WebSocket from 'ws';
 import { buildDeterministicTestApp, deterministicFixture } from './testing/test-app.js';
 
 describe('PsicoDesk API canônica', () => {
@@ -26,6 +28,37 @@ describe('PsicoDesk API canônica', () => {
   }, 30_000);
 
   afterEach(async () => built.app.close());
+
+  it('oculta a documentação e aplica limites por IP encaminhado só pelo proxy confiável', async () => {
+    const trustedProxy = '172.30.78.2';
+    const { app } = await buildDeterministicTestApp({ production: true, trustedProxy });
+    try {
+      expect((await app.inject('/documentation/json')).statusCode).toBe(404);
+      const attempt = (remoteAddress: string, forwardedFor: string) =>
+        app.inject({
+          method: 'POST',
+          url: '/v1/auth/token',
+          remoteAddress,
+          headers: { 'x-forwarded-for': forwardedFor },
+          payload: {
+            clinicId: deterministicFixture.clinicId,
+            deviceId: deterministicFixture.senderDeviceId,
+            deviceSecret: deterministicFixture.deviceSecret,
+          },
+        });
+      for (let index = 0; index < 10; index++) {
+        expect((await attempt(trustedProxy, '192.0.2.1')).statusCode).toBe(200);
+        expect((await attempt('198.51.100.10', `192.0.2.${index + 10}`)).statusCode).toBe(200);
+      }
+      const limited = await attempt(trustedProxy, '192.0.2.1');
+      expect(limited.statusCode).toBe(429);
+      expect(limited.json().error).toBe('RATE_LIMITED');
+      expect((await attempt('198.51.100.10', '192.0.2.99')).statusCode).toBe(429);
+      expect((await attempt(trustedProxy, '192.0.2.2')).statusCode).toBe(200);
+    } finally {
+      await app.close();
+    }
+  });
 
   async function tokenFor(clinicId: string, deviceId: string): Promise<string> {
     const response = await built.app.inject({
@@ -302,12 +335,20 @@ describe('PsicoDesk API canônica', () => {
     });
     expect(issued.statusCode).toBe(200);
     const { ticket } = issued.json<{ ticket: string }>();
-    const socket = await built.app.injectWS(`/v1/realtime?ticket=${encodeURIComponent(ticket)}`);
-    socket.terminate();
-    await expect(
-      built.app.injectWS(`/v1/realtime?ticket=${encodeURIComponent(ticket)}`),
-    ).rejects.toThrow();
-    await expect(built.app.injectWS('/v1/realtime?ticket=invalid-ticket-value')).rejects.toThrow();
+    await built.app.listen({ host: '127.0.0.1', port: 0 });
+    const connect = (value: string) => {
+      const url = new URL('/v1/realtime', built.app.listeningOrigin);
+      url.protocol = 'ws:';
+      url.searchParams.set('ticket', value);
+      return new WebSocket(url, { handshakeTimeout: 3000 });
+    };
+    const socket = connect(ticket);
+    await once(socket, 'open');
+    const closed = once(socket, 'close');
+    socket.close();
+    await closed;
+    await expect(once(connect(ticket), 'open')).rejects.toThrow('401');
+    await expect(once(connect('invalid-ticket-value'), 'open')).rejects.toThrow('400');
   });
 
   it('valida upload e cobre sync legado idempotente, conflito e isolamento', async () => {

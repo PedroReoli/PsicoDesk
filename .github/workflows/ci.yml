@@ -29,7 +29,7 @@ jobs:
           cache: npm
 
       - name: Instalar dependências reproduzíveis
-        run: npm ci
+        run: npm ci --include=dev
 
       - name: Validar tipos
         run: npm run typecheck
@@ -71,7 +71,7 @@ jobs:
         run: choco install strawberryperl --yes --no-progress
 
       - name: Instalar dependências frontend
-        run: npm ci
+        run: npm ci --include=dev
 
       - name: Validar formatação Rust
         working-directory: apps/desktop/src-tauri
@@ -84,3 +84,27 @@ jobs:
       - name: Executar testes Rust
         working-directory: apps/desktop/src-tauri
         run: cargo test --lib --locked
+
+  container:
+    name: Docker, migrations e restauração
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - name: Validar configuração e execução operacional
+        run: |
+          for script in apps/api/ops/scripts/*.sh; do sh -n "$script"; done
+          PSICODESK_ENV_FILE=.env.vps.example docker compose --env-file apps/api/ops/.env.vps.example -f apps/api/ops/compose.vps.example.yaml config --quiet
+          apps/api/ops/scripts/check-container.sh
+
+  rust-audit:
+    name: Auditoria RustSec
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          toolchain: stable
+      - run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo audit --file apps/desktop/src-tauri/Cargo.lock
