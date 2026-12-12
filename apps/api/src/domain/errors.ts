@@ -20,6 +20,13 @@ export class AppError extends Error {
   }
 }
 
+/** Identifica falhas na trilha sem carregar detalhes privados do banco. */
+export class AuditWriteError extends AppError {
+  constructor() {
+    super('DEPENDENCY_UNAVAILABLE', 'Serviço temporariamente indisponível.', 503);
+  }
+}
+
 export const errors = {
   badRequest: (message: string, details?: Record<string, unknown>) =>
     new AppError('BAD_REQUEST', message, 400, details),

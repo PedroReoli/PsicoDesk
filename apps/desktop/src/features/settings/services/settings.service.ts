@@ -1,6 +1,8 @@
 import { invokeCommand } from '../../../shared/services/tauriClient';
 import type {
   AppSetting,
+  AuditResult,
+  LocalAuditPage,
   BackupInfo,
   CreateUserInput,
   ManagedUser,
@@ -11,6 +13,8 @@ import type {
   SyncStatus,
 } from '../types/settings.types';
 export const settingsService = {
+  listAudit: (sessionToken: string, before: string | null, result: AuditResult | null) =>
+    invokeCommand<LocalAuditPage>('list_local_audit_events', { sessionToken, before, result }),
   list: (sessionToken: string) => invokeCommand<AppSetting[]>('get_app_settings', { sessionToken }),
   update: (sessionToken: string, key: string, value: unknown) =>
     invokeCommand<AppSetting>('update_app_setting', { sessionToken, input: { key, value } }),

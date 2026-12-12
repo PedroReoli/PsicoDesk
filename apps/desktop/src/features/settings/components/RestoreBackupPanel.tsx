@@ -30,7 +30,10 @@ export function RestoreBackupPanel({
     <form className={styles.form} onSubmit={submit}>
       <div className={styles.danger}>
         <strong>A restauração substitui os dados atuais.</strong>
-        <p>O PsicoDesk validará a integridade da cópia antes de aplicar qualquer alteração.</p>
+        <p>
+          Esta cópia contém o banco de dados. Para restaurar também os arquivos de documentos, use
+          um backup portátil.
+        </p>
       </div>
       <Input
         label="Confirmação"

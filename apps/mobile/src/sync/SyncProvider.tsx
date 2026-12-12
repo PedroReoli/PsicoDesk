@@ -10,6 +10,8 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { useAuth } from '../auth/AuthProvider';
+import { ApiError } from '../api/client';
+import { DeviceChangedError } from '../auth/deviceLifecycle';
 import { batchStore } from '../database/batchRepository';
 import { createBatchEnvelope, verifyAndOpenBatch } from '../security/batchCrypto';
 import type { SyncCounts } from '../types/sync';
@@ -34,7 +36,7 @@ const engine = new BatchEngine(batchStore, new ApiBatchTransport(), {
   open: verifyAndOpenBatch,
 });
 export function SyncProvider({ children }: PropsWithChildren) {
-  const { credentials, getAccessToken } = useAuth();
+  const { credentials, getAccessToken, withDevice } = useAuth();
   const [online, setOnline] = useState(true);
   const [connected, setConnected] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -49,19 +51,32 @@ export function SyncProvider({ children }: PropsWithChildren) {
     setSyncing(true);
     setError(null);
     try {
-      setCounts(await engine.run(credentials, await getAccessToken()));
+      const nextCounts = await withDevice(credentials, async (commit) => {
+        try {
+          return await engine.run(credentials, await getAccessToken(), commit);
+        } catch (cause) {
+          if (!(cause instanceof ApiError) || cause.code !== 'AUTH_REQUIRED') throw cause;
+          await commit(async () => undefined);
+          return engine.run(credentials, await getAccessToken(true), commit);
+        }
+      });
+      setCounts(nextCounts);
       setProjectionVersion((value) => value + 1);
       setLastSyncAt(new Date().toISOString());
-    } catch {
+    } catch (cause) {
+      if (cause instanceof DeviceChangedError) return;
       setError('Não foi possível sincronizar agora. Os envelopes locais foram preservados.');
       setCounts(await batchStore.counts());
     } finally {
       lock.current = false;
       setSyncing(false);
     }
-  }, [credentials, online, getAccessToken]);
+  }, [credentials, online, getAccessToken, withDevice]);
   useEffect(() => {
-    void batchStore.counts().then(setCounts);
+    void batchStore
+      .counts()
+      .then(setCounts)
+      .catch(() => undefined);
     return NetInfo.addEventListener((state) => {
       setOnline(Boolean(state.isConnected && state.isInternetReachable !== false));
     });

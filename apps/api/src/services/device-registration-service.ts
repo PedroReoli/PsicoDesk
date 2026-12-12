@@ -17,6 +17,7 @@ const defaultGenerators: DeviceRegistrationGenerators = {
   now: () => new Date(),
 };
 
+/** Troca um token de provisionamento por uma identidade de dispositivo. */
 export class DeviceRegistrationService {
   constructor(
     private readonly repository: DeviceRegistrationRepository,
@@ -25,7 +26,7 @@ export class DeviceRegistrationService {
     private readonly generators: DeviceRegistrationGenerators = defaultGenerators,
   ) {}
 
-  async register(input: RegisterDeviceInput): Promise<RegisteredDevice> {
+  async register(input: RegisterDeviceInput, requestId?: string): Promise<RegisteredDevice> {
     const deviceId = this.generators.deviceId();
     const deviceSecret = this.generators.deviceSecret();
     const createdAt = this.generators.now().toISOString();
@@ -41,6 +42,7 @@ export class DeviceRegistrationService {
       signingPublicKey: input.signingPublicKey,
       signingKeyFingerprint: AuthService.fingerprintSigningKey(input.signingPublicKey),
       createdAt,
+      requestId,
     });
     if (!result) throw errors.unauthenticated();
     return {

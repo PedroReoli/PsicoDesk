@@ -6,6 +6,7 @@ interface ClientConnection {
   socket: WebSocket;
 }
 
+/** Mantém conexões em memória e distribui sinais aos dispositivos da clínica. */
 export class RealtimeHub {
   private readonly clinics = new Map<string, Set<ClientConnection>>();
 

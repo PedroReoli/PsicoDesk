@@ -40,6 +40,7 @@ export interface SyncConfig {
   peerSigningPublicKey: string;
   peerSigningKeyFingerprint: string;
   keyId: string;
+  recipientUserId: string | null;
   enabled: boolean;
 }
 export interface SyncDeviceIdentity {
@@ -60,4 +61,17 @@ export function formatBytes(bytes: number) {
   if (bytes < 1024) return `${String(bytes)} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export type AuditResult = 'success' | 'denied' | 'failure';
+
+export interface LocalAuditPage {
+  items: {
+    id: string;
+    action: string;
+    result: AuditResult;
+    actorName: string | null;
+    createdAt: string;
+  }[];
+  nextCursor: string | null;
 }

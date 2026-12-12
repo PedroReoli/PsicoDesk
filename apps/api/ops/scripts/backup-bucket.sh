@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 
+# Cria um snapshot em um destino rclone crypt separado do bucket operacional.
+# O marcador ao lado do snapshot é publicado depois da conferência dos objetos.
 : "${BACKUP_BUCKET_SOURCE:?informe o bucket de origem rclone}"
 : "${BACKUP_BUCKET_REMOTE:?informe um remote rclone crypt em outro destino}"
 for location in "$BACKUP_BUCKET_SOURCE" "$BACKUP_BUCKET_REMOTE"; do

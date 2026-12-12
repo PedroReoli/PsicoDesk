@@ -295,3 +295,42 @@ fn login_lock_state_persists_and_is_cleared_after_valid_authentication() {
     assert_eq!(cleared.failed_login_attempts, 0);
     assert!(cleared.locked_until.is_none());
 }
+
+#[test]
+fn local_audit_paginates_and_excludes_internal_metadata() {
+    let (_directory, db, _key) = test_database();
+    let owner = db
+        .insert_user("Responsável", "owner", "hash", &Role::Owner, None)
+        .expect("owner");
+    for index in 0..27 {
+        db.insert_audit_event(
+            Some(&owner.id),
+            &format!("document.event_{index}"),
+            "document",
+            Some("fixture-entity-secret"),
+            "success",
+            &json!({"secret": "fixture-body-secret"}),
+        )
+        .expect("audit event");
+    }
+    db.insert_audit_event(None, "auth.login", "user", None, "denied", &json!({}))
+        .expect("denial");
+
+    let page = db
+        .list_local_audit_events(None, Some("success"))
+        .expect("first page");
+    assert_eq!(page.items.len(), 25);
+    assert_eq!(page.items[0].action, "document.event_26");
+    let serialized = serde_json::to_string(&page).expect("public view");
+    assert!(!serialized.contains("fixture-entity-secret"));
+    assert!(!serialized.contains("fixture-body-secret"));
+    assert!(serialized.contains("Responsável"));
+
+    let next = db
+        .list_local_audit_events(page.next_cursor.as_deref(), Some("success"))
+        .expect("next page");
+    assert_eq!(next.items.len(), 2);
+    assert_eq!(next.items[0].action, "document.event_1");
+    assert!(next.next_cursor.is_none());
+    assert!(db.list_local_audit_events(Some("-1"), None).is_err());
+}

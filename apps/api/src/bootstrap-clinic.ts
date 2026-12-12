@@ -36,7 +36,6 @@ const scopes = [
   'uploads:write',
   'realtime:connect',
   'devices:read',
-  'audit:read',
 ];
 
 try {
@@ -89,6 +88,11 @@ try {
         scopes,
         input.BOOTSTRAP_ENROLLMENT_TTL_HOURS,
       ],
+    );
+    await client.query(
+      `INSERT INTO audit_events (clinic_id,action,resource_type,resource_id,result)
+       VALUES ($1,'device.bootstrap','device',$2,'success')`,
+      [input.BOOTSTRAP_CLINIC_ID, input.BOOTSTRAP_DEVICE_ID],
     );
   });
   process.stdout.write(

@@ -1,3 +1,4 @@
+mod audit;
 mod clinical;
 mod documents;
 mod finance;

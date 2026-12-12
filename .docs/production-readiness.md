@@ -16,11 +16,13 @@ Este documento separa o que é comprovado localmente do que depende de ambiente,
 | ----------------------------- | --------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------- |
 | Protocolo compartilhado       | Testes do pacote `sync-protocol` e testes dos clientes          | Validado em código                | Sem teste em rede pública                                 |
 | Mobile conversa com API       | Testes E2E HTTP contra Fastify real em porta efêmera            | Validado localmente               | Sem aparelho físico/iOS                                   |
-| Desktop conversa com API      | Testes do cliente, autenticação, batches, ACK e ticket realtime | Validado localmente               | Sem PostgreSQL/S3 reais                                   |
+| Desktop conversa com API      | Testes do cliente, autenticação, batches, ACK e ticket realtime | Validado localmente               | Integração instalada e assinada em Windows a homologar    |
 | Desktop funciona sem internet | Sync opt-in e fluxos locais cobertos pelo backend Rust          | Validado localmente               | Homologação instalada ainda depende do Windows de destino |
 | Continuidade de dados         | Backup interno, rollback e backup portátil cifrado              | Validado por testes automatizados | Exige rotina off-site do cliente                          |
-| Distribuição Windows          | MSI e NSIS podem ser gerados pelo Tauri                         | Executável localmente             | Sem certificado Authenticode; pode haver SmartScreen      |
-| Uso clínico real              | Regras de acesso, auditoria e imutabilidade implementadas       | Implementado                      | Revisão clínica, LGPD e jurídica pendentes                |
+| Distribuição Windows          | Workflow gera MSI e NSIS e verifica a assinatura e instalação   | Automação configurada             | Execução requer certificado e runner Windows              |
+| Mobile nativo                 | Workflow compila APK debug e aplicativo iOS para simulador      | Automação configurada             | Homologação física e assinatura de distribuição pendentes |
+| VPS e cofre                   | Ensaios locais PostgreSQL, S3 compatível, arquivo e rollback    | Gates reproduzíveis               | Deploy, restauração e alerta ainda dependem de staging    |
+| Uso clínico real              | Regras de acesso, auditoria, imutabilidade e recorte móvel      | Homologação pendente              | Aceite da clínica e validação de campo                    |
 
 ## Checklist do primeiro cliente local
 
@@ -34,4 +36,4 @@ Este documento separa o que é comprovado localmente do que depende de ambiente,
 
 ## Rollback
 
-Antes de uma restauração portátil, o desktop cria um backup interno de segurança. Se a importação falhar, tenta restaurar esse backup e não avança a operação. Para uma atualização de versão, preserve também uma cópia portátil externa e mantenha o instalador anterior até concluir o aceite.
+O desktop valida o backup portátil e prepara os arquivos cifrados antes de trocar o conteúdo ativo. A sincronização precisa estar fora de um ciclo em andamento para iniciar a restauração. Um registro pendente indica qual cópia interna e qual diretório de documentos devem ser recuperados se o processo interromper a troca. O aplicativo verifica esse registro ao reiniciar e recupera os dados antes de iniciar os comandos da interface. A restauração concluída encerra as sessões locais. Para uma atualização de versão, preserve uma cópia portátil externa e mantenha o instalador anterior até concluir o aceite. [Roteiro de verificação](verification-handoff.md)

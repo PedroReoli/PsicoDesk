@@ -1,3 +1,4 @@
+import type { DeviceCommit } from '../auth/deviceLifecycle.ts';
 import { ApiError, apiRequest, type ApiDependencies } from '../api/client.ts';
 import { backoffDelay, isRetryableStatus } from '../api/backoff.ts';
 import type { BatchStore } from '../database/batchRepository.ts';
@@ -97,19 +98,26 @@ export class BatchEngine {
     await this.store.queue(envelope);
     return envelope.batchId;
   }
-  async run(credentials: DeviceCredentials, token: string): Promise<SyncCounts> {
+  async run(
+    credentials: DeviceCredentials,
+    token: string,
+    commit: DeviceCommit = (work) => work(),
+  ): Promise<SyncCounts> {
     for (const envelope of await this.store.due()) {
       try {
         await this.transport.send(credentials, token, envelope);
-        await this.store.sent(envelope.batchId);
+        await commit(() => this.store.sent(envelope.batchId));
       } catch (cause) {
         const api = cause instanceof ApiError ? cause : null;
+        if (api?.code === 'AUTH_REQUIRED') throw cause;
         const retryable = !api || api.code === 'NETWORK_ERROR' || isRetryableStatus(api.status);
-        await this.store.failed(
-          envelope.batchId,
-          api?.code ?? 'BATCH_SEND_ERROR',
-          new Date(Date.now() + (retryable ? backoffDelay(1) : 0)).toISOString(),
-          !retryable,
+        await commit(() =>
+          this.store.failed(
+            envelope.batchId,
+            api?.code ?? 'BATCH_SEND_ERROR',
+            new Date(Date.now() + (retryable ? backoffDelay(1) : 0)).toISOString(),
+            !retryable,
+          ),
         );
         if (retryable) throw cause;
       }
@@ -134,7 +142,7 @@ export class BatchEngine {
           );
           continue;
         }
-        const receipt = await this.store.saveImported(envelope, plaintext);
+        const receipt = await commit(() => this.store.saveImported(envelope, plaintext));
         await this.transport.acknowledge(
           credentials,
           token,
@@ -144,7 +152,7 @@ export class BatchEngine {
         );
       }
       cursor = listing.nextCursor;
-      await this.store.setCursor(cursor);
+      await commit(() => this.store.setCursor(cursor));
       if (!listing.hasMore) break;
     }
     return this.store.counts();

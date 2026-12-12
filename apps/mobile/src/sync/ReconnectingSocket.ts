@@ -1,4 +1,4 @@
-import { apiRequest } from '../api/client';
+import { ApiError, apiRequest } from '../api/client';
 import { backoffDelay } from '../api/backoff';
 import type { DeviceCredentials } from '../types/sync';
 export type SocketFactory = (url: string) => WebSocket;
@@ -12,7 +12,7 @@ export class ReconnectingSocket {
   private timer: ReturnType<typeof setTimeout> | null = null;
   constructor(
     private readonly credentials: DeviceCredentials,
-    private readonly token: () => Promise<string>,
+    private readonly token: (refresh?: boolean) => Promise<string>,
     private readonly onMessage: (data: unknown) => void,
     private readonly onState: (connected: boolean) => void,
     private readonly factory: SocketFactory = (url) => new WebSocket(url),
@@ -39,16 +39,18 @@ export class ReconnectingSocket {
         void this.connect();
       }, backoffDelay(this.attempt));
   }
-  private async connect() {
+  private async connect(refresh = false): Promise<void> {
     if (this.stopped) return;
     try {
-      const accessToken = await this.token();
+      const accessToken = await this.token(refresh);
+      if (this.stopped) return;
       const response = await apiRequest<unknown>('/v1/realtime/ticket', {
         baseUrl: this.credentials.serverUrl,
         method: 'POST',
         token: accessToken,
         retries: 0,
       });
+      if (this.stopped) return;
       const item = response as { ticket?: unknown; expiresAt?: unknown };
       if (
         typeof item.ticket !== 'string' ||
@@ -79,7 +81,10 @@ export class ReconnectingSocket {
       };
       this.socket.onerror = () => this.socket?.close();
       this.socket.onclose = () => this.schedule();
-    } catch {
+    } catch (cause) {
+      if (this.stopped) return;
+      if (!refresh && cause instanceof ApiError && cause.code === 'AUTH_REQUIRED')
+        return this.connect(true);
       this.schedule();
     }
   }

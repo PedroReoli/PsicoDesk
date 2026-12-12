@@ -12,6 +12,7 @@ export interface S3StorageConfig {
   forcePathStyle: boolean;
 }
 
+/** Assina operações de duração curta no bucket configurado. */
 export class S3StorageAdapter implements StorageAdapter {
   private readonly client: S3Client;
 

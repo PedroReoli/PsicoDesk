@@ -11,6 +11,7 @@ import {
   verify,
 } from 'node:crypto';
 import { batchSigningPayload } from '@psicodesk/sync-protocol';
+import { PostgresDatabase } from './dist/repositories/postgres/database.js';
 
 const baseUrl = `http://127.0.0.1:${process.env.PORT ?? '8787'}`;
 const clinicId = '7ea01275-97f4-4220-a5ca-482db13def06';
@@ -148,6 +149,63 @@ const written = await fetch(upload.url, {
   signal: AbortSignal.timeout(10_000),
 });
 assert.ok(written.ok, `S3 retornou ${written.status}`);
+
+const database = new PostgresDatabase(process.env.DATABASE_URL);
+try {
+  const failedBatch = { ...envelope, batchId: randomUUID() };
+  failedBatch.signature = sign(
+    null,
+    batchSigningPayload(failedBatch),
+    senderKeys.privateKey,
+  ).toString('base64');
+  await database.query(
+    "ALTER TABLE audit_events ADD CONSTRAINT fixture_audit_failure CHECK (action <> 'batch.create') NOT VALID",
+  );
+  try {
+    await request('/v1/batches', {
+      method: 'POST',
+      token: sender,
+      status: 503,
+      headers: { 'idempotency-key': failedBatch.batchId },
+      body: failedBatch,
+    });
+    const rows = await database.query('SELECT 1 FROM batches WHERE clinic_id=$1 AND batch_id=$2', [
+      clinicId,
+      failedBatch.batchId,
+    ]);
+    assert.equal(rows.rowCount, 0, 'falha de auditoria precisa reverter o lote');
+  } finally {
+    await database.query('ALTER TABLE audit_events DROP CONSTRAINT fixture_audit_failure');
+  }
+} finally {
+  await database.close();
+}
 execFileSync(process.execPath, ['dist/maintenance.js', 'revoke-device', clinicId, originDeviceId]);
 await request('/v1/devices/peers', { token: sender, status: 401 });
-console.log('Sincronização cifrada, confirmação, S3 e revogação validados.');
+await request('/v1/audit/events', { token: recipient, status: 403 });
+const auditorId = randomUUID();
+const auditorSecret = randomBytes(32).toString('base64url');
+execFileSync(
+  process.execPath,
+  ['dist/maintenance.js', 'provision-auditor', clinicId, auditorId, 'CI auditor'],
+  { env: { ...process.env, AUDITOR_DEVICE_SECRET: auditorSecret } },
+);
+const auditor = await authenticate(auditorId, auditorSecret);
+await request('/v1/batches', { token: auditor, status: 403 });
+const audit = await request('/v1/audit/events', { token: auditor });
+for (const action of [
+  'device.revoked',
+  'device.register',
+  'batch.payload_read',
+  'batch.acknowledge',
+  'upload.presign',
+]) {
+  assert.ok(
+    audit.items.some((event) => event.action === action),
+    action,
+  );
+}
+const summary = await request('/v1/audit/summary', { token: auditor });
+assert.ok(summary.totals.success >= 5);
+assert.ok(summary.totals.denied >= 1);
+console.log('Sincronização, S3, revogação e rollback por falha de auditoria validados.');

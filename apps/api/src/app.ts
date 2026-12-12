@@ -7,7 +7,7 @@ import helmet from '@fastify/helmet';
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import { ZodError } from 'zod';
-import { AppError } from './domain/errors.js';
+import { AppError, AuditWriteError } from './domain/errors.js';
 import { authPlugin } from './plugins/auth.js';
 import { auditPlugin } from './plugins/audit.js';
 import type { HealthRepository } from './repositories/contracts.js';
@@ -45,6 +45,7 @@ export interface AppDependencies {
   logger?: FastifyBaseLogger | boolean;
 }
 
+/** Monta a API com dependências injetadas e retorna a instância pronta para ouvir ou receber testes. */
 export async function buildApp(dependencies: AppDependencies): Promise<FastifyInstance> {
   const app = Fastify({
     logger: dependencies.logger ?? {
@@ -66,6 +67,7 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
         censor: '[REDACTED]',
       },
     },
+    requestIdHeader: false,
     genReqId: () => randomUUID(),
     bodyLimit: 28 * 1024 * 1024,
     trustProxy: dependencies.trustedProxy ?? false,
@@ -85,7 +87,7 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
       ? false
       : ['http://localhost:1420', 'http://localhost:5173', 'http://localhost:3000'],
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-    allowedHeaders: ['Authorization', 'Content-Type'],
+    allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key'],
     maxAge: 86400,
   });
   if (!dependencies.production) {
@@ -110,6 +112,12 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
 
   app.setErrorHandler((error, request, reply) => {
     const requestId = request.id;
+    if (error instanceof AuditWriteError) {
+      request.log.error(
+        { action: request.routeOptions.config.auditAction, requestId },
+        'audit record failed',
+      );
+    }
     if (error instanceof ZodError) {
       return reply
         .code(400)

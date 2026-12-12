@@ -1,0 +1,12 @@
+[Unit]
+OnFailure=psicodesk-ops-alert@audit-monitor.service
+Description=Verificar falhas recentes de auditoria da API PsicoDesk
+
+[Service]
+Type=oneshot
+User=psicodesk
+UMask=0077
+WorkingDirectory=/srv/psicodesk-api/ops
+EnvironmentFile=/srv/psicodesk-api/ops/.release.env
+ExecStart=/srv/psicodesk-api/ops/scripts/monitor-audit.sh
+NoNewPrivileges=true

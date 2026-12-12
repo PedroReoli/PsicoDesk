@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import type { HealthRepository } from '../repositories/contracts.js';
 
+/** Expõe a saúde do processo e a prontidão das dependências da API. */
 export function healthRoutes(repository: HealthRepository): FastifyPluginAsync {
   return async (app) => {
     app.get(

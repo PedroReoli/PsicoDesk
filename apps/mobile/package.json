@@ -10,7 +10,7 @@
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit && npm run test:integration",
-    "test:unit": "node --experimental-transform-types --test src/api/backoff.test.ts src/api/client.test.ts src/api/config.test.ts src/auth/deviceCleanup.test.ts src/auth/provisioningValidation.test.ts src/database/projectionMaterializer.test.ts src/security/base64.test.ts src/security/batchSigning.test.ts src/security/permissions.test.ts src/sync/BatchEngine.test.ts",
+    "test:unit": "node --experimental-transform-types --test src/api/backoff.test.ts src/api/client.test.ts src/api/config.test.ts src/auth/deviceCleanup.test.ts src/auth/deviceLifecycle.test.ts src/privacy/reminder.test.ts src/auth/provisioningValidation.test.ts src/database/projectionMaterializer.test.ts src/security/base64.test.ts src/security/batchSigning.test.ts src/security/permissions.test.ts src/sync/BatchEngine.test.ts",
     "test:integration": "npm run build --workspace @psicodesk/api && node --experimental-transform-types --test src/integration/api.e2e.test.ts"
   },
   "dependencies": {
@@ -20,8 +20,12 @@
     "expo": "58.0.22",
     "expo-constants": "58.0.14",
     "expo-crypto": "58.0.7",
-    "expo-router": "58.0.29",
+    "expo-dev-client": "58.0.23",
     "expo-linking": "58.0.15",
+    "expo-local-authentication": "58.0.3",
+    "expo-notifications": "58.1.11",
+    "expo-router": "58.0.29",
+    "expo-screen-capture": "58.0.6",
     "expo-secure-store": "58.0.2",
     "expo-sqlite": "58.0.15",
     "expo-status-bar": "58.0.4",

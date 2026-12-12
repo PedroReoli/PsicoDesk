@@ -12,6 +12,7 @@ use crate::{
     error::{AppError, CommandError, CommandResult},
     infrastructure::{backup, portable_backup},
     state::AppState,
+    sync::SyncRuntime,
 };
 
 #[derive(Deserialize)]
@@ -71,6 +72,7 @@ pub fn list_backups(
 #[tauri::command(rename_all = "camelCase")]
 pub fn restore_backup(
     state: State<'_, AppState>,
+    runtime: State<'_, SyncRuntime>,
     session_token: String,
     input: RestoreBackupInput,
 ) -> CommandResult<()> {
@@ -79,6 +81,7 @@ pub fn restore_backup(
     if input.confirmation != "RESTAURAR BACKUP" {
         return Err(AppError::Validation("Digite RESTAURAR BACKUP para confirmar.".into()).into());
     }
+    let _sync = runtime.pause_for_local_change().map_err(AppError::from)?;
     let mut db = state
         .database
         .lock()
@@ -106,6 +109,8 @@ pub fn restore_backup(
         &input.backup_id,
     )
     .map_err(CommandError::from)?;
+    crate::sync::initialize_connection(&db.connection).map_err(AppError::from)?;
+    state.sessions.clear().map_err(CommandError::from)?;
     Ok(())
 }
 
@@ -160,6 +165,7 @@ pub fn list_portable_backups(
 pub fn restore_portable_backup(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
+    runtime: State<'_, SyncRuntime>,
     session_token: String,
     input: RestorePortableBackupInput,
 ) -> CommandResult<()> {
@@ -172,13 +178,11 @@ pub fn restore_portable_backup(
         .into());
     }
     let directory = portable_directory(&app).map_err(CommandError::from)?;
-    let internal_directory = state.data_dir.join("backups");
+    let _sync = runtime.pause_for_local_change().map_err(AppError::from)?;
     let mut db = state
         .database
         .lock()
         .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?;
-    let safety = backup::create(&db, state.database_key.as_slice(), &internal_directory)
-        .map_err(CommandError::from)?;
     let result = portable_backup::restore(
         &mut db,
         state.database_key.as_slice(),
@@ -186,42 +190,35 @@ pub fn restore_portable_backup(
         &directory,
         &input.backup_id,
         &input.passphrase,
+        |restored, safety| {
+            crate::sync::initialize_connection(&restored.connection).map_err(AppError::from)?;
+            audit::record(
+                restored,
+                None,
+                "backup.portable_restore",
+                "backup",
+                Some(&input.backup_id),
+                "success",
+                json!({"safetyBackupId":safety.id,"operatorId":principal.user_id}),
+            )
+        },
     );
     if let Err(error) = result {
-        backup::restore(
-            &mut db,
-            state.database_key.as_slice(),
-            &internal_directory,
-            &safety.id,
-        )
-        .map_err(|_| {
-            CommandError::from(AppError::Internal(
-                "portable restore and safety rollback failed".into(),
-            ))
-        })?;
-        audit::record(
-            &db,
-            Some(&principal),
-            "backup.portable_restore",
-            "backup",
-            Some(&input.backup_id),
-            "denied",
-            json!({"reason":"validation_failed"}),
-        )
-        .map_err(CommandError::from)?;
+        if !portable_backup::has_interrupted_restore(&state.data_dir)? {
+            audit::record(
+                &db,
+                Some(&principal),
+                "backup.portable_restore",
+                "backup",
+                Some(&input.backup_id),
+                "failure",
+                json!({}),
+            )
+            .map_err(CommandError::from)?;
+        }
         return Err(CommandError::from(error));
     }
     state.sessions.clear().map_err(CommandError::from)?;
-    audit::record(
-        &db,
-        Some(&principal),
-        "backup.portable_restore",
-        "backup",
-        Some(&input.backup_id),
-        "success",
-        json!({"safetyBackupId":safety.id}),
-    )
-    .map_err(CommandError::from)?;
     Ok(())
 }
 

@@ -58,6 +58,9 @@ A CI cobre tipagem, lint, testes, build web, backend Rust e ensaio de imagem com
 
 ## Documentação
 
+- [Roteiro de verificação para IA](.docs/verification-handoff.md)
+- [Publicar a API na VPS](.docs/deploy-rapido.md)
+- [Índice da documentação técnica](.docs/README.md)
 - [Software Design Document](.docs/software-design-document.md)
 - [Decisões em aberto](.docs/open-decisions.md)
 - [ADRs](.docs/decisions/)

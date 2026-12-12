@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use chrono::Utc;
-use rusqlite::{params, Connection, OptionalExtension, Transaction};
+use chrono::{DateTime, Utc};
+use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde_json::Value;
 use uuid::Uuid;
 use zeroize::Zeroizing;
@@ -10,7 +10,7 @@ use crate::state::AppState;
 
 use super::{
     models::{BatchEnvelope, QueueItem, SyncConfig, TransferItem},
-    SyncError,
+    projection, SyncError,
 };
 
 #[derive(Clone)]
@@ -44,28 +44,44 @@ pub fn initialize_schema(state: &AppState) -> Result<(), SyncError> {
         .database
         .lock()
         .map_err(|_| SyncError::State("database lock poisoned".into()))?;
-    database
-        .connection
-        .execute_batch(include_str!("../../migrations/0002_sync.sql"))?;
-    ensure_config_column(
-        &database.connection,
-        "target_device_id",
-        "TEXT NOT NULL DEFAULT ''",
-    )?;
-    ensure_config_column(&database.connection, "key_id", "TEXT NOT NULL DEFAULT ''")?;
-    database.connection.execute_batch(
+    initialize_connection(&database.connection)
+}
+
+pub fn initialize_connection(connection: &Connection) -> Result<(), SyncError> {
+    connection.execute_batch(include_str!("../../migrations/0002_sync.sql"))?;
+    ensure_config_column(connection, "target_device_id", "TEXT NOT NULL DEFAULT ''")?;
+    ensure_config_column(connection, "key_id", "TEXT NOT NULL DEFAULT ''")?;
+    connection.execute_batch(
         "CREATE TABLE IF NOT EXISTS sync_outbox(id INTEGER PRIMARY KEY CHECK(id=1), batch_id TEXT NOT NULL UNIQUE, envelope_json TEXT NOT NULL, queue_ids_json TEXT NOT NULL, created_at TEXT NOT NULL);",
     )?;
     ensure_config_column(
-        &database.connection,
+        connection,
         "peer_signing_public_key",
         "TEXT NOT NULL DEFAULT ''",
     )?;
     ensure_config_column(
-        &database.connection,
+        connection,
         "peer_signing_key_fingerprint",
         "TEXT NOT NULL DEFAULT ''",
     )?;
+    let transaction = connection.unchecked_transaction()?;
+    for (version, migration) in [
+        (
+            4,
+            include_str!("../../migrations/0004_charge_queue_revision.sql"),
+        ),
+        (5, include_str!("../../migrations/0005_sync_recipient.sql")),
+    ] {
+        let current: bool = transaction.query_row(
+            "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version=?1)",
+            [version],
+            |row| row.get(0),
+        )?;
+        if !current {
+            transaction.execute_batch(migration)?;
+        }
+    }
+    transaction.commit()?;
     Ok(())
 }
 
@@ -89,7 +105,7 @@ fn ensure_config_column(
 pub fn get_config(connection: &Connection) -> Result<Option<SyncConfig>, SyncError> {
     connection
         .query_row(
-            "SELECT endpoint, clinic_id, device_id, target_device_id, peer_signing_public_key, peer_signing_key_fingerprint, key_id, enabled FROM sync_config WHERE id = 1",
+            "SELECT endpoint, clinic_id, device_id, target_device_id, peer_signing_public_key, peer_signing_key_fingerprint, key_id, enabled, recipient_user_id FROM sync_config WHERE id = 1",
             [],
             |row| {
                 Ok(SyncConfig {
@@ -101,6 +117,7 @@ pub fn get_config(connection: &Connection) -> Result<Option<SyncConfig>, SyncErr
                     peer_signing_key_fingerprint: row.get(5)?,
                     key_id: row.get(6)?,
                     enabled: row.get::<_, i64>(7)? == 1,
+                    recipient_user_id: row.get(8)?,
                 })
             },
         )
@@ -109,13 +126,54 @@ pub fn get_config(connection: &Connection) -> Result<Option<SyncConfig>, SyncErr
 }
 
 pub fn save_config(connection: &Connection, config: &SyncConfig) -> Result<(), SyncError> {
-    connection.execute(
-        "INSERT INTO sync_config(id, endpoint, clinic_id, device_id, trusted_server_public_key, enabled, updated_at, target_device_id, peer_signing_public_key, peer_signing_key_fingerprint, key_id)
-         VALUES (1, ?1, ?2, ?3, '', ?4, ?5, ?6, ?7, ?8, ?9)
+    let transaction = connection.unchecked_transaction()?;
+    let previous = get_config(&transaction)?;
+    let saved_scope: Option<String> = transaction
+        .query_row(
+            "SELECT recipient_scope FROM sync_config WHERE id=1",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?
+        .flatten();
+    let scope = config
+        .recipient_user_id
+        .as_deref()
+        .map(|id| projection::recipient_scope(&transaction, id).map(|(_, scope)| scope))
+        .transpose()?;
+    if config.enabled && scope.is_none() {
+        return Err(SyncError::InvalidConfig(
+            "Selecione o usuário local do celular.".into(),
+        ));
+    }
+    let changed = previous.as_ref().is_none_or(|previous| {
+        previous.recipient_user_id != config.recipient_user_id
+            || previous.target_device_id != config.target_device_id
+            || previous.peer_signing_key_fingerprint != config.peer_signing_key_fingerprint
+            || previous.key_id != config.key_id
+            || previous.clinic_id != config.clinic_id
+            || previous.device_id != config.device_id
+            || previous.endpoint != config.endpoint
+            || saved_scope != scope
+    });
+    if changed
+        && scope.is_some()
+        && previous.as_ref().is_some_and(|previous| {
+            previous.target_device_id == config.target_device_id
+                || previous.peer_signing_key_fingerprint == config.peer_signing_key_fingerprint
+                || previous.key_id == config.key_id
+        })
+    {
+        return Err(SyncError::InvalidConfig("Use um novo dispositivo, uma nova identidade pública e uma nova chave de sincronização.".into()));
+    }
+    transaction.execute(
+        "INSERT INTO sync_config(id, endpoint, clinic_id, device_id, trusted_server_public_key, enabled, updated_at, target_device_id, peer_signing_public_key, peer_signing_key_fingerprint, key_id, recipient_user_id, recipient_scope)
+         VALUES (1, ?1, ?2, ?3, '', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
          ON CONFLICT(id) DO UPDATE SET endpoint=excluded.endpoint, clinic_id=excluded.clinic_id,
          device_id=excluded.device_id, enabled=excluded.enabled, updated_at=excluded.updated_at,
          target_device_id=excluded.target_device_id, peer_signing_public_key=excluded.peer_signing_public_key,
-         peer_signing_key_fingerprint=excluded.peer_signing_key_fingerprint, key_id=excluded.key_id",
+         peer_signing_key_fingerprint=excluded.peer_signing_key_fingerprint, key_id=excluded.key_id,
+         recipient_user_id=excluded.recipient_user_id, recipient_scope=excluded.recipient_scope",
         params![
             config.endpoint,
             config.clinic_id,
@@ -126,12 +184,25 @@ pub fn save_config(connection: &Connection, config: &SyncConfig) -> Result<(), S
             config.peer_signing_public_key,
             config.peer_signing_key_fingerprint,
             config.key_id,
+            config.recipient_user_id,
+            scope,
         ],
     )?;
+    if changed {
+        transaction.execute_batch(
+            "DELETE FROM sync_outbox;
+             DELETE FROM sync_cursors;
+             UPDATE sync_queue SET status='pending', attempts=0, next_attempt_at=NULL;
+             INSERT OR IGNORE INTO sync_queue(id,entity_type,entity_id,revision,operation,payload_json,created_at,updated_at)
+             SELECT lower(hex(randomblob(16))),entity_type,entity_id,revision,'upsert',payload_json,created_at,created_at
+             FROM sync_projection_source;",
+        )?;
+    }
+    transaction.commit()?;
     Ok(())
 }
 
-pub fn save_outbox(
+fn save_outbox(
     connection: &Connection,
     envelope: &BatchEnvelope,
     queue_ids: &[String],
@@ -140,9 +211,7 @@ pub fn save_outbox(
     Ok(())
 }
 
-pub fn load_outbox(
-    connection: &Connection,
-) -> Result<Option<(BatchEnvelope, Vec<String>)>, SyncError> {
+fn load_outbox(connection: &Connection) -> Result<Option<(BatchEnvelope, Vec<String>)>, SyncError> {
     let row: Option<(String, String)> = connection
         .query_row(
             "SELECT envelope_json,queue_ids_json FROM sync_outbox WHERE id=1",
@@ -159,18 +228,84 @@ pub fn load_outbox(
     .transpose()
 }
 
-pub fn clear_outbox(connection: &Connection, batch_id: &str) -> Result<(), SyncError> {
-    connection.execute(
+pub fn prepare_outbox(
+    connection: &mut Connection,
+    config: &SyncConfig,
+    build: impl FnOnce(&[QueueItem]) -> Result<BatchEnvelope, SyncError>,
+) -> Result<Option<(BatchEnvelope, Vec<String>)>, SyncError> {
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let role = projection::require_recipient(&transaction, config)?;
+    let user_id = config.recipient_user_id.as_deref().unwrap_or_default();
+    if let Some((envelope, ids)) = load_outbox(&transaction)? {
+        let current_peer = envelope.origin_device_id == config.device_id
+            && envelope.target_device_id == config.target_device_id
+            && envelope.encryption.key_id == config.key_id;
+        let active = DateTime::parse_from_rfc3339(&envelope.expires_at)
+            .is_ok_and(|expiry| expiry.with_timezone(&Utc) > Utc::now());
+        if !current_peer {
+            return Err(SyncError::InvalidConfig(
+                "Há um lote pendente do pareamento anterior. Restaure o pareamento antes de enviar.".into(),
+            ));
+        }
+        let mut permitted = transaction.prepare(&format!(
+            "SELECT EXISTS(SELECT 1 FROM sync_queue q JOIN sync_projection_source s USING(entity_type,entity_id)
+             WHERE q.id=?3 AND {})", projection::ALLOWED,
+        ))?;
+        let mut ids_allowed = true;
+        for id in &ids {
+            ids_allowed &=
+                permitted.query_row(params![role, user_id, id], |row| row.get::<_, bool>(0))?;
+        }
+        drop(permitted);
+        if active && ids_allowed {
+            transaction.commit()?;
+            return Ok(Some((envelope, ids)));
+        }
+        transaction.execute("DELETE FROM sync_outbox WHERE id=1", [])?;
+    }
+    // Recupera filas de versões que persistiam o status antes de gravar o lote.
+    transaction.execute(
+        "UPDATE sync_queue SET status='pending', next_attempt_at=NULL WHERE status='sending'",
+        [],
+    )?;
+    let queue = load_pending(&transaction, &role, user_id, 100)?;
+    let outbox = if queue.is_empty() {
+        None
+    } else {
+        let envelope = build(&queue)?;
+        let ids: Vec<_> = queue.into_iter().map(|item| item.queue_id).collect();
+        mark_sending(&transaction, &ids)?;
+        save_outbox(&transaction, &envelope, &ids)?;
+        Some((envelope, ids))
+    };
+    transaction.commit()?;
+    Ok(outbox)
+}
+
+pub fn complete_outbox(
+    connection: &mut Connection,
+    batch_id: &str,
+    ids: &[String],
+    cursor: &str,
+) -> Result<(), SyncError> {
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let removed = transaction.execute(
         "DELETE FROM sync_outbox WHERE id=1 AND batch_id=?1",
         [batch_id],
     )?;
+    if removed != 0 {
+        mark_sent(&transaction, ids, cursor)?;
+    }
+    transaction.commit()?;
     Ok(())
 }
 
-pub fn pending_count(connection: &Connection) -> Result<u64, SyncError> {
+pub fn pending_count(connection: &Connection, config: &SyncConfig) -> Result<u64, SyncError> {
+    let role = projection::require_recipient(connection, config)?;
     let count: i64 = connection.query_row(
-        "SELECT COUNT(*) FROM sync_queue WHERE status IN ('pending', 'failed')",
-        [],
+        &format!("SELECT COUNT(*) FROM sync_queue q JOIN sync_projection_source s USING(entity_type,entity_id)
+                  WHERE q.status IN ('pending', 'failed', 'sending') AND {}", projection::ALLOWED),
+        params![role, config.recipient_user_id],
         |row| row.get(0),
     )?;
     Ok(count.max(0) as u64)
@@ -185,25 +320,34 @@ pub fn conflict_count(connection: &Connection) -> Result<u64, SyncError> {
     Ok(count.max(0) as u64)
 }
 
-pub fn load_pending(connection: &Connection, limit: usize) -> Result<Vec<QueueItem>, SyncError> {
-    let mut statement = connection.prepare(
-        "SELECT id, entity_type, entity_id, revision, operation, payload_json
-         FROM sync_queue
-         WHERE status IN ('pending', 'failed')
-           AND (next_attempt_at IS NULL OR next_attempt_at <= ?1)
-         ORDER BY created_at ASC LIMIT ?2",
+fn load_pending(
+    connection: &Connection,
+    role: &str,
+    user_id: &str,
+    limit: usize,
+) -> Result<Vec<QueueItem>, SyncError> {
+    let mut statement = connection.prepare(&format!(
+        "SELECT q.id, q.entity_type, q.entity_id, q.revision, q.operation, s.payload_json
+         FROM sync_queue q JOIN sync_projection_source s USING(entity_type,entity_id)
+         WHERE q.status IN ('pending', 'failed') AND
+           (q.next_attempt_at IS NULL OR q.next_attempt_at <= ?3) AND {}
+         ORDER BY q.created_at ASC, q.id ASC LIMIT ?4",
+        projection::ALLOWED,
+    ))?;
+    let rows = statement.query_map(
+        params![role, user_id, Utc::now().to_rfc3339(), limit as i64],
+        |row| {
+            let payload: String = row.get(5)?;
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+                payload,
+            ))
+        },
     )?;
-    let rows = statement.query_map(params![Utc::now().to_rfc3339(), limit as i64], |row| {
-        let payload: String = row.get(5)?;
-        Ok((
-            row.get(0)?,
-            row.get(1)?,
-            row.get(2)?,
-            row.get(3)?,
-            row.get(4)?,
-            payload,
-        ))
-    })?;
     rows.map(|row| {
         let (queue_id, entity_type, entity_id, revision, operation, payload) = row?;
         Ok(QueueItem {
@@ -218,7 +362,7 @@ pub fn load_pending(connection: &Connection, limit: usize) -> Result<Vec<QueueIt
     .collect()
 }
 
-pub fn mark_sending(connection: &Connection, ids: &[String]) -> Result<(), SyncError> {
+fn mark_sending(connection: &Connection, ids: &[String]) -> Result<(), SyncError> {
     for id in ids {
         connection.execute(
             "UPDATE sync_queue SET status='sending', updated_at=?2 WHERE id=?1",
@@ -228,31 +372,15 @@ pub fn mark_sending(connection: &Connection, ids: &[String]) -> Result<(), SyncE
     Ok(())
 }
 
-pub fn mark_sent(connection: &Connection, ids: &[String], cursor: &str) -> Result<(), SyncError> {
+fn mark_sent(connection: &Connection, ids: &[String], cursor: &str) -> Result<(), SyncError> {
     let now = Utc::now().to_rfc3339();
     for id in ids {
         connection.execute(
-            "UPDATE sync_queue SET status='sent', updated_at=?2 WHERE id=?1",
+            "UPDATE sync_queue SET status='sent', updated_at=?2 WHERE id=?1 AND status IN ('sending', 'failed')",
             params![id, now],
         )?;
     }
     set_cursor(connection, "push", cursor)?;
-    Ok(())
-}
-
-pub fn mark_failed(connection: &Connection, ids: &[String]) -> Result<(), SyncError> {
-    let now = Utc::now();
-    for id in ids {
-        connection.execute(
-            "UPDATE sync_queue SET status='failed', attempts=attempts+1,
-             next_attempt_at=?2, updated_at=?3 WHERE id=?1",
-            params![
-                id,
-                (now + chrono::Duration::minutes(2)).to_rfc3339(),
-                now.to_rfc3339()
-            ],
-        )?;
-    }
     Ok(())
 }
 
@@ -619,6 +747,35 @@ mod tests {
     }
 
     #[test]
+    fn charge_upgrade_requeues_previously_sent_payments_and_advances_revision() {
+        let connection = database();
+        connection.execute_batch(
+            "INSERT INTO users(id,display_name,username,password_hash,role,status,created_at,updated_at)
+             VALUES ('u1','Operador','operador','hash','owner','active','2026-01-01','2026-01-01');
+             INSERT INTO patients(id,full_name,status,created_at,updated_at)
+             VALUES ('p1','Paciente Teste','active','2026-01-01','2026-01-01');
+             INSERT INTO charges(id,patient_id,description,amount_minor,due_date,status,created_by,created_at,updated_at)
+             VALUES ('c1','p1','Sessão',10000,'2026-01-01','pending','u1','2026-01-01','2026-01-01');
+             UPDATE sync_queue SET status='sent' WHERE entity_id='c1';",
+        ).unwrap();
+
+        initialize_connection(&connection).unwrap();
+        initialize_connection(&connection).unwrap();
+        let charge_state = || {
+            connection.query_row(
+            "SELECT revision, status, json_extract(payload_json, '$.status') FROM sync_queue WHERE entity_id='c1'",
+            [],
+            |row| Ok((row.get::<_,i64>(0)?, row.get::<_,String>(1)?, row.get::<_,String>(2)?)),
+        ).unwrap()
+        };
+        assert_eq!(charge_state(), (2, "pending".into(), "pending".into()));
+        connection
+            .execute("UPDATE charges SET status='paid' WHERE id='c1'", [])
+            .unwrap();
+        assert_eq!(charge_state(), (3, "pending".into(), "paid".into()));
+    }
+
+    #[test]
     fn ack_failure_replays_seen_batch_before_advancing_cursor() {
         let mut connection = database();
         advance_pull_cursor(&connection, "0").expect("initial cursor");
@@ -660,15 +817,22 @@ mod tests {
 
     #[test]
     fn lost_push_response_reuses_persisted_batch_envelope() {
-        let connection = database();
-        connection.execute_batch("CREATE TABLE IF NOT EXISTS sync_outbox(id INTEGER PRIMARY KEY CHECK(id=1), batch_id TEXT NOT NULL UNIQUE, envelope_json TEXT NOT NULL, queue_ids_json TEXT NOT NULL, created_at TEXT NOT NULL);").expect("outbox");
-        let envelope = BatchEnvelope {
+        let mut connection = database();
+        initialize_connection(&connection).unwrap();
+        connection.execute_batch(
+            "INSERT INTO users(id,display_name,username,password_hash,role,status,created_at,updated_at)
+             VALUES ('op','Operador','operador','hash','owner','active','2026-01-01','2026-01-01');
+             INSERT INTO patients(id,full_name,status,created_at,updated_at)
+             VALUES ('patient-1','Paciente Teste','active','2026-01-01','2026-01-01');
+             UPDATE sync_queue SET id='queue-1', status='sending' WHERE entity_id='patient-1';"
+        ).unwrap();
+        let mut envelope = BatchEnvelope {
             schema_version: 1,
             batch_id: "6b43390a-9089-45ad-920b-a9d1af4d70c9".into(),
             origin_device_id: "ee4e9f12-0a1f-4e59-aac6-44277b5786e9".into(),
             target_device_id: "18cc9817-dbd6-4fc0-89a4-eda41c00e098".into(),
             created_at: "2026-11-02T12:00:00Z".into(),
-            expires_at: "2026-11-02T12:10:00Z".into(),
+            expires_at: (Utc::now() + chrono::Duration::minutes(10)).to_rfc3339(),
             content_hash: "a".repeat(64),
             signature: "sig".into(),
             signer_public_key: "pub".into(),
@@ -679,16 +843,125 @@ mod tests {
             },
             payload_base64: "payload".into(),
         };
-        let ids = vec!["queue-1".to_string()];
-        save_outbox(&connection, &envelope, &ids).expect("persist before post");
-        let (retried, retried_ids) = load_outbox(&connection)
-            .expect("load after restart")
-            .expect("outbox");
+        let config = SyncConfig {
+            endpoint: "https://example.test".into(),
+            clinic_id: "fixture".into(),
+            device_id: envelope.origin_device_id.clone(),
+            target_device_id: envelope.target_device_id.clone(),
+            peer_signing_public_key: "fixture".into(),
+            peer_signing_key_fingerprint: "fixture".into(),
+            key_id: envelope.encryption.key_id.clone(),
+            recipient_user_id: Some("op".into()),
+            enabled: true,
+        };
+        save_config(&connection, &config).unwrap();
+        let (_, ids) = prepare_outbox(&mut connection, &config, |queue| {
+            assert_eq!(queue[0].queue_id, "queue-1");
+            Ok(envelope.clone())
+        })
+        .unwrap()
+        .unwrap();
+        let (retried, retried_ids) =
+            prepare_outbox(&mut connection, &config, |_| panic!("must reuse"))
+                .unwrap()
+                .unwrap();
         assert_eq!(retried.batch_id, envelope.batch_id);
         assert_eq!(
             serde_json::to_string(&retried).unwrap(),
             serde_json::to_string(&envelope).unwrap()
         );
         assert_eq!(retried_ids, ids);
+
+        connection
+            .execute(
+                "UPDATE sync_queue SET status='pending', revision=2 WHERE id='queue-1'",
+                [],
+            )
+            .unwrap();
+        complete_outbox(&mut connection, &envelope.batch_id, &ids, "12").unwrap();
+        assert_eq!(
+            load_pending(&connection, "owner", "op", 100).unwrap()[0].revision,
+            2
+        );
+
+        envelope.expires_at = "2026-01-01T00:00:00Z".into();
+        save_outbox(&connection, &envelope, &ids).unwrap();
+        let (replacement, _) = prepare_outbox(&mut connection, &config, |queue| {
+            assert_eq!(queue[0].revision, 2);
+            envelope.batch_id = Uuid::new_v4().to_string();
+            Ok(envelope.clone())
+        })
+        .unwrap()
+        .unwrap();
+        assert_ne!(replacement.batch_id, retried.batch_id);
+        assert_eq!(pending_count(&connection, &config).unwrap(), 1);
+    }
+
+    #[test]
+    fn projection_uses_the_active_local_role_and_current_patient_link() {
+        let connection = database();
+        initialize_connection(&connection).unwrap();
+        connection.execute_batch(
+            "INSERT INTO users(id,display_name,username,password_hash,role,status,created_at,updated_at)
+             VALUES ('psi','Psicóloga','psicologa','hash','psychologist','active','2026-01-01','2026-01-01'),
+                    ('adm','Financeiro','financeiro','hash','finance','active','2026-01-01','2026-01-01');
+             INSERT INTO patients(id,full_name,email_ciphertext,created_at,updated_at)
+             VALUES ('p1','Paciente 1','contact-fixture','2026-01-01','2026-01-01'),
+                    ('p2','Paciente 2','contact-fixture','2026-01-01','2026-01-01');
+             INSERT INTO patient_professionals(patient_id,professional_id,created_at)
+             VALUES ('p1','psi','2026-01-01');
+             INSERT INTO clinical_records(id,patient_id,author_id,body_ciphertext,content_hash,created_at)
+             VALUES ('r1','p1','psi','linked-record','hash-1','2026-01-01'),
+                    ('r2','p2','psi','outside-record','hash-2','2026-01-01');
+             INSERT INTO charges(id,patient_id,description,amount_minor,due_date,created_by,created_at,updated_at)
+             VALUES ('c1','p1','private-description',10000,'2026-01-01','adm','2026-01-01','2026-01-01');"
+        ).unwrap();
+        let config = SyncConfig {
+            endpoint: "https://example.test".into(),
+            clinic_id: "clinic".into(),
+            device_id: "desktop".into(),
+            target_device_id: "phone".into(),
+            peer_signing_public_key: "public".into(),
+            peer_signing_key_fingerprint: "fingerprint".into(),
+            key_id: "key-v1".into(),
+            recipient_user_id: Some("psi".into()),
+            enabled: true,
+        };
+        save_config(&connection, &config).unwrap();
+        let role = projection::require_recipient(&connection, &config).unwrap();
+        let mut items = load_pending(&connection, &role, "psi", 100).unwrap();
+        items.sort_by_key(|item| item.entity_id.clone());
+        assert_eq!(
+            items
+                .iter()
+                .map(|item| item.entity_id.as_str())
+                .collect::<Vec<_>>(),
+            ["p1", "r1"]
+        );
+        assert!(!items[0].payload.to_string().contains("contact-fixture"));
+        assert_eq!(items[1].payload["bodyCiphertext"], "linked-record");
+        let finance = load_pending(&connection, "finance", "adm", 100).unwrap();
+        assert_eq!(finance.len(), 1);
+        assert_eq!(finance[0].entity_id, "c1");
+        assert!(finance[0].payload.get("description").is_none());
+        projection::bind_key(&connection, &config, &[7; 32]).unwrap();
+        connection
+            .execute(
+                "DELETE FROM patient_professionals WHERE professional_id='psi'",
+                [],
+            )
+            .unwrap();
+        assert!(projection::require_recipient(&connection, &config).is_err());
+        assert!(save_config(&connection, &config).is_err());
+
+        let renewed = SyncConfig {
+            target_device_id: "another-phone".into(),
+            key_id: "key-v2".into(),
+            peer_signing_key_fingerprint: "another-fingerprint".into(),
+            ..config
+        };
+        save_config(&connection, &renewed).unwrap();
+        assert!(projection::bind_key(&connection, &renewed, &[7; 32]).is_err());
+        projection::bind_key(&connection, &renewed, &[8; 32]).unwrap();
     }
 }

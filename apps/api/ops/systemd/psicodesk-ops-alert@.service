@@ -1,0 +1,13 @@
+[Unit]
+Description=Notificar evento operacional do PsicoDesk (%I)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=psicodesk
+UMask=0077
+WorkingDirectory=/srv/psicodesk-api/ops
+EnvironmentFile=/srv/psicodesk-api/ops/.release.env
+ExecCondition=/bin/sh -c 'test -n "$$OPS_ALERT_WEBHOOK_FILE"'
+ExecStart=/srv/psicodesk-api/ops/scripts/notify-ops.sh %I
+NoNewPrivileges=true

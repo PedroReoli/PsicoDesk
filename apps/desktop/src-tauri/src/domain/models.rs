@@ -326,3 +326,20 @@ pub struct RestoreBackupInput {
     pub backup_id: String,
     pub confirmation: String,
 }
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalAuditEvent {
+    pub id: String,
+    pub action: String,
+    pub result: String,
+    pub created_at: String,
+    pub actor_name: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalAuditPage {
+    pub items: Vec<LocalAuditEvent>,
+    pub next_cursor: Option<String>,
+}

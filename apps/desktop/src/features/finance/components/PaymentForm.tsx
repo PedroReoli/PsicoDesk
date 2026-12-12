@@ -1,6 +1,7 @@
 import { useState, type SyntheticEvent } from 'react';
 import { Button } from '../../../design-system/primitives/Button';
 import { Input } from '../../../design-system/primitives/Input';
+import { toLocalDateTimeInput } from '../../../shared/localDateTime';
 import {
   formatCurrency,
   parseCurrencyToMinor,
@@ -26,7 +27,7 @@ export function PaymentForm({
 }) {
   const [amount, setAmount] = useState((balanceMinor / 100).toFixed(2).replace('.', ','));
   const [method, setMethod] = useState<PaymentMethod>('pix');
-  const [paidAt, setPaidAt] = useState(() => new Date().toISOString().slice(0, 16));
+  const [paidAt, setPaidAt] = useState(() => toLocalDateTimeInput(new Date()));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

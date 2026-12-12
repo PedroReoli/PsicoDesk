@@ -2,6 +2,8 @@
 
 Revisão de 11 de dezembro de 2026. Escopo do checkout atual, incluindo desktop Windows, API, mobile, sincronização, distribuição e backups. A revisão considera as automações de operação já presentes no workspace.
 
+Este relatório registra os achados da revisão original. Consulte o roteiro de verificação para conferir as mudanças posteriores, os testes executados e as pendências atuais. [Roteiro de verificação](verification-handoff.md)
+
 ## Resumo executivo
 
 A próxima entrega deve priorizar a recuperação dos dados no desktop, que é a fonte de registro da clínica. Para a sincronização, os maiores ganhos vêm de garantir que cada alteração chegue ao destinatário autorizado e que o sistema consiga recuperar a fila depois de uma falha ou de um período offline. No uso diário, a entrada de horário do financeiro, a troca de profissional responsável e a busca em bases maiores merecem correção antes de novas telas.

@@ -8,16 +8,20 @@ Companion mobile offline-first do PsicoDesk, construído com Expo 58, Expo Route
 2. Execute `npm ci --include=dev` na raiz do monorepo.
 3. Use `npm run dev:mobile` e valide em dispositivo físico com Expo Development Build.
 
+Para gerar a build de desenvolvimento na sua máquina, use `npm run android --workspace @psicodesk/mobile` com Android SDK e JDK, ou `npm run ios --workspace @psicodesk/mobile` no macOS com Xcode e CocoaPods. O workflow manual empacota o APK debug e o aplicativo iOS para simulador. Com a build instalada, inicie o Metro pela raiz com `npm run dev:mobile`. [Workflow de homologação](../../.github/workflows/mobile-homologation.yml)
+
 ## Segurança e dados
 
 - Tokens são armazenados no `expo-secure-store` e removidos no logout.
 - O SQLite contém cache e fila de mutações; logout limpa os dados protegidos.
 - O backup automático Android fica desabilitado para não copiar dados clínicos locais; o cache e os payloads da fila também são cifrados individualmente.
-- A autorização visual segue os papéis do desktop, mas a API continua sendo a fronteira real de segurança.
+- O aparelho pode exigir biometria ou código do sistema ao abrir ou voltar do segundo plano. O app protege a captura de tela e a prévia do seletor de apps durante o pareamento conforme os recursos da plataforma.
+- A sincronização pode ter um lembrete diário local com texto genérico. O horário e a permissão são controlados no aparelho.
+- O desprovisionamento exige confirmação, limpa dados locais e invalida gravações do pareamento anterior. Se a limpeza ficar incompleta, a tela de entrada permite retomá-la.
 - WebSocket usa ticket efêmero, evitando token de acesso na URL.
 - Mutações recebem chave de idempotência e permanecem na fila durante indisponibilidade.
 - Operações rejeitadas de forma permanente deixam de repetir após um limite e aparecem como pendência que requer atenção, sem salvar a mensagem externa no banco.
-- A interface filtra campos por papel, mas a API continua responsável pela autorização e pela projeção mínima de cada resposta.
+- O papel no celular controla a interface. O desktop vincula o pareamento a um usuário local ativo e filtra a entrega por papel e vínculo clínico antes da cifra. A API verifica a identidade, a clínica, as permissões de transporte e o destinatário.
 
 ## Contrato esperado da API
 
@@ -25,4 +29,4 @@ O cliente espera os recursos clínicos versionados e os endpoints de autenticaç
 
 ## Validação pendente
 
-Tipagem e testes unitários fazem parte dos gates do monorepo. Build nativo distribuível, testes no runtime nativo, biometria, notificações e validação em aparelho físico permanecem pendentes.
+Tipagem, testes unitários, testes HTTP e exportação de bundles fazem parte dos gates do monorepo. Use a build nativa para confirmar biometria, captura de tela, entrega do lembrete e desprovisionamento em aparelho físico. A assinatura para distribuição depende das credenciais da plataforma. [Roteiro de verificação](../../.docs/verification-handoff.md#mobile)

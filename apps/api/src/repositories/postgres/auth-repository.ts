@@ -13,14 +13,16 @@ interface DeviceRow {
   signing_key_fingerprint: string | null;
 }
 
+/** Consulta credenciais e atividade do dispositivo pela chave composta de clínica e dispositivo. */
 export class PostgresAuthRepository implements AuthRepository {
   constructor(private readonly database: DatabaseClient) {}
 
   async findDevice(clinicId: string, deviceId: string): Promise<DeviceIdentity | null> {
     const result = await this.database.query<DeviceRow>(
-      `SELECT clinic_id, id AS device_id, secret_hash, status, scopes, name,
-              signing_public_key, signing_key_fingerprint
-       FROM devices WHERE clinic_id = $1 AND id = $2`,
+      `SELECT d.clinic_id, d.id AS device_id, d.secret_hash, d.status, d.scopes, d.name,
+              d.signing_public_key, d.signing_key_fingerprint
+       FROM devices d JOIN clinics c ON c.id=d.clinic_id
+       WHERE d.clinic_id=$1 AND d.id=$2 AND c.status='active'`,
       [clinicId, deviceId],
     );
     const row = result.rows[0];

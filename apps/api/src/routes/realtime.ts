@@ -9,6 +9,7 @@ import { securedResponses } from './schemas.js';
 const ticketQuerySchema = z.object({ ticket: z.string().min(32).max(512) });
 const CONNECTION_TTL_MS = 5 * 60_000;
 
+/** Emite tickets de uso único e revalida a identidade do dispositivo no upgrade WebSocket. */
 export function realtimeRoutes(
   hub: RealtimeHub,
   ticketService: RealtimeTicketService,
@@ -19,7 +20,11 @@ export function realtimeRoutes(
       '/v1/realtime/ticket',
       {
         preValidation: [app.authenticate],
-        config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+        config: {
+          auditAction: 'realtime.ticket_issue',
+          requireAudit: true,
+          rateLimit: { max: 20, timeWindow: '1 minute' },
+        },
         schema: {
           tags: ['realtime'],
           summary: 'Emitir ticket WebSocket efêmero e de uso único',

@@ -60,6 +60,7 @@ pub fn run() {
             commands::documents::generate_document,
             commands::documents::export_document,
             commands::reports::get_dashboard_report,
+            commands::audit::list_local_audit_events,
             commands::settings::get_app_settings,
             commands::settings::get_session_policy,
             commands::settings::update_app_setting,

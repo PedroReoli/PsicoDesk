@@ -97,11 +97,15 @@ impl SyncRuntime {
             .unwrap_or_default();
         status.running = self.inner.running.load(Ordering::Acquire);
         if let Ok(connection) = database.open() {
-            status.pending_items = repository::pending_count(&connection).unwrap_or(0);
+            status.pending_items = 0;
             status.conflicts = repository::conflict_count(&connection).unwrap_or(0);
             if let Ok(config) = repository::get_config(&connection) {
                 status.configured = config.is_some();
-                status.enabled = config.is_some_and(|value| value.enabled);
+                status.enabled = config.as_ref().is_some_and(|value| value.enabled);
+                if let Some(config) = config.as_ref().filter(|config| config.enabled) {
+                    status.pending_items =
+                        repository::pending_count(&connection, config).unwrap_or(0);
+                }
             }
         }
         status
@@ -119,6 +123,12 @@ impl SyncRuntime {
                 "Ative a sincronização antes de iniciar.".into(),
             ));
         }
+        if self.inner.running.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        let _guard = self.inner.sync_lock.try_lock().map_err(|_| {
+            SyncError::InvalidConfig("Aguarde a operação local em andamento.".into())
+        })?;
         if self
             .inner
             .running
@@ -168,6 +178,17 @@ impl SyncRuntime {
         });
     }
 
+    pub fn pause_for_local_change(&self) -> Result<tokio::sync::MutexGuard<'_, ()>, SyncError> {
+        let guard = self.inner.sync_lock.try_lock().map_err(|_| {
+            SyncError::InvalidConfig(
+                "Aguarde a sincronização atual antes de alterar a configuração ou restaurar."
+                    .into(),
+            )
+        })?;
+        self.stop();
+        Ok(guard)
+    }
+
     pub async fn sync_now(&self) -> Result<(), SyncError> {
         let context = self
             .inner
@@ -182,7 +203,7 @@ impl SyncRuntime {
     }
 
     async fn periodic_loop(&self, context: WorkerContext) {
-        while self.inner.running.load(Ordering::Acquire) {
+        while self.is_current(&context) {
             if let Err(error) = self.run_serialized(&context).await {
                 self.record_failure(&error);
                 warn!(module = "sync", "ciclo de sincronização falhou");
@@ -193,7 +214,7 @@ impl SyncRuntime {
 
     async fn websocket_loop(&self, context: WorkerContext) {
         let mut attempt = 0u32;
-        while self.inner.running.load(Ordering::Acquire) {
+        while self.is_current(&context) {
             let ticket = match SyncClient::new() {
                 Ok(client) => match access_token(&context, &client, false).await {
                     Ok(token) => match client.realtime_ticket(&context.config, &token).await {
@@ -212,10 +233,13 @@ impl SyncRuntime {
             match ticket.and_then(|ticket| websocket_request(&context, &ticket.ticket)) {
                 Ok(request) => match connect_async(request).await {
                     Ok((mut stream, _)) => {
+                        if !self.is_current(&context) {
+                            break;
+                        }
                         attempt = 0;
                         self.update_status(|status| status.websocket_connected = true);
                         info!(module = "sync", "canal de sinalização conectado");
-                        while self.inner.running.load(Ordering::Acquire) {
+                        while self.is_current(&context) {
                             match timeout(Duration::from_secs(45), stream.next()).await {
                                 Ok(Some(Ok(message))) if message.is_text() => {
                                     if is_sync_signal(message.to_text().unwrap_or_default()) {
@@ -236,10 +260,10 @@ impl SyncRuntime {
                 },
                 Err(error) => self.record_failure(&error),
             }
-            self.update_status(|status| status.websocket_connected = false);
-            if !self.inner.running.load(Ordering::Acquire) {
+            if !self.is_current(&context) {
                 break;
             }
+            self.update_status(|status| status.websocket_connected = false);
             attempt = attempt.saturating_add(1).min(6);
             sleep(reconnect_delay(attempt)).await;
         }
@@ -247,12 +271,24 @@ impl SyncRuntime {
 
     async fn run_serialized(&self, context: &WorkerContext) -> Result<(), SyncError> {
         let _guard = self.inner.sync_lock.lock().await;
+        if !self.is_current(context) {
+            return Ok(());
+        }
         run_once(context).await?;
         self.update_status(|status| {
             status.last_sync_at = Some(Utc::now().to_rfc3339());
             status.last_error = None;
         });
         Ok(())
+    }
+
+    fn is_current(&self, context: &WorkerContext) -> bool {
+        self.inner.running.load(Ordering::Acquire)
+            && self.inner.context.lock().is_ok_and(|current| {
+                current
+                    .as_ref()
+                    .is_some_and(|active| Arc::ptr_eq(&active.token_cache, &context.token_cache))
+            })
     }
 
     fn record_failure(&self, error: &SyncError) {
@@ -264,6 +300,7 @@ impl SyncRuntime {
                 "O serviço de sincronização está indisponível.".to_string()
             }
             SyncError::InvalidBatch(_) => "Um lote remoto inválido foi rejeitado.".to_string(),
+            SyncError::InvalidConfig(message) => message.clone(),
             _ => "Não foi possível concluir a sincronização.".to_string(),
         };
         self.update_status(|status| status.last_error = Some(message));
@@ -279,37 +316,20 @@ impl SyncRuntime {
 async fn run_once(context: &WorkerContext) -> Result<(), SyncError> {
     let client = SyncClient::new()?;
     validate_paired_peer(context, &client).await?;
-    let connection = context.database.open()?;
-    let existing_outbox = repository::load_outbox(&connection)?;
-    let (queue_ids, envelope) = if let Some((envelope, ids)) = existing_outbox {
-        (ids, Some(envelope))
-    } else {
-        let queue = repository::load_pending(&connection, 100)?;
-        let ids: Vec<String> = queue.iter().map(|item| item.queue_id.clone()).collect();
-        if queue.is_empty() {
-            (ids, None)
-        } else {
-            let envelope = build_envelope(context, &queue)?;
-            repository::mark_sending(&connection, &ids)?;
-            repository::save_outbox(&connection, &envelope, &ids)?;
-            (ids, Some(envelope))
-        }
-    };
+    let mut connection = context.database.open()?;
+    let outbox = repository::prepare_outbox(&mut connection, &context.config, |queue| {
+        build_envelope(context, queue)
+    })?;
     drop(connection);
 
-    if let Some(envelope) = envelope {
-        match push_with_refresh(context, &client, &envelope).await {
-            Ok(response) => {
-                let connection = context.database.open()?;
-                repository::mark_sent(&connection, &queue_ids, &response.delivery_cursor)?;
-                repository::clear_outbox(&connection, &envelope.batch_id)?;
-            }
-            Err(error) => {
-                let connection = context.database.open()?;
-                repository::mark_failed(&connection, &queue_ids)?;
-                return Err(error);
-            }
-        }
+    if let Some((envelope, ids)) = outbox {
+        let response = push_with_refresh(context, &client, &envelope).await?;
+        repository::complete_outbox(
+            &mut context.database.open()?,
+            &envelope.batch_id,
+            &ids,
+            &response.delivery_cursor,
+        )?;
     }
 
     let connection = context.database.open()?;

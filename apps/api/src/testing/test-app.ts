@@ -10,9 +10,9 @@ import { RealtimeHub } from '../services/realtime-hub.js';
 import { RealtimeTicketService } from '../services/realtime-ticket-service.js';
 import { SyncService } from '../services/sync-service.js';
 import { UploadService } from '../services/upload-service.js';
-import { PostgresAuditRepository } from '../repositories/postgres/audit-repository.js';
 import {
   DeterministicStorage,
+  MemoryAuditRepository,
   MemoryBatchRepository,
   MemoryIdentityRepository,
   MemorySyncRepository,
@@ -43,12 +43,15 @@ const allScopes: readonly Scope[] = [
   'uploads:write',
   'realtime:connect',
   'devices:read',
+  'audit:read',
 ];
 
+/** Monta a API com dependências em memória e identidades conhecidas pelos testes. */
 export async function buildDeterministicTestApp(
-  options: Pick<AppDependencies, 'production' | 'trustedProxy'> & {
-    logger?: FastifyBaseLogger | boolean;
-  } = {},
+  options: Pick<AppDependencies, 'production' | 'trustedProxy'> &
+    Partial<Pick<AppDependencies, 'auditRepository'>> & {
+      logger?: FastifyBaseLogger | boolean;
+    } = {},
 ) {
   const identities = new MemoryIdentityRepository();
   const authService = new AuthService(
@@ -60,6 +63,7 @@ export async function buildDeterministicTestApp(
     deviceId: string,
     name: string,
     signingPublicKey: string,
+    scopes: readonly Scope[] = allScopes,
   ) => {
     const fingerprint = AuthService.fingerprintSigningKey(signingPublicKey);
     identities.seedDevice({
@@ -68,7 +72,7 @@ export async function buildDeterministicTestApp(
       name,
       secretHash: authService.hashSecret(deterministicFixture.deviceSecret),
       status: 'active',
-      scopes: [...allScopes],
+      scopes: [...scopes],
       signingPublicKey,
       signingKeyFingerprint: fingerprint,
     });
@@ -84,6 +88,7 @@ export async function buildDeterministicTestApp(
     deterministicFixture.receiverDeviceId,
     'Mobile receiver',
     deterministicFixture.receiverPublicKey,
+    allScopes.filter((scope) => scope !== 'audit:read'),
   );
   seedDevice(
     deterministicFixture.otherClinicId,
@@ -105,7 +110,7 @@ export async function buildDeterministicTestApp(
   identities.seedEnrollment(
     deterministicFixture.clinicId,
     registrationService.hashEnrollmentToken(deterministicFixture.enrollmentToken),
-    allScopes,
+    allScopes.filter((scope) => scope !== 'audit:read'),
   );
 
   let ticketSequence = 0;
@@ -129,7 +134,7 @@ export async function buildDeterministicTestApp(
     batchService: new BatchService(batches, () => new Date(deterministicFixture.now).getTime()),
     syncService: new SyncService(sync),
     uploadService: new UploadService(new DeterministicStorage()),
-    auditRepository: {} as any,
+    auditRepository: new MemoryAuditRepository(),
     realtime,
     realtimeTickets,
     logger: false,
@@ -142,6 +147,7 @@ export async function buildDeterministicTestApp(
   };
 }
 
+/** Abre um servidor de teste em porta efêmera para exercitar o transporte HTTP real. */
 export async function startDeterministicTestServer() {
   const built = await buildDeterministicTestApp();
   await built.app.listen({ host: '127.0.0.1', port: 0 });

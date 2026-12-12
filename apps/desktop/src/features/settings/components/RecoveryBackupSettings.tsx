@@ -9,7 +9,7 @@ import styles from '../styles/settings.module.css';
 import { formatBytes, type PortableBackupInfo, type RecoveryCode } from '../types/settings.types';
 
 export function RecoveryBackupSettings() {
-  const { session } = useAuthSession();
+  const { session, logout } = useAuthSession();
   const [backups, setBackups] = useState<PortableBackupInfo[]>([]);
   const [exportOpen, setExportOpen] = useState(false);
   const [selected, setSelected] = useState<PortableBackupInfo | null>(null);
@@ -81,6 +81,7 @@ export function RecoveryBackupSettings() {
       );
       setSelected(null);
       clearSecrets();
+      await logout();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível restaurar o backup.');
     } finally {

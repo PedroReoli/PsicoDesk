@@ -43,8 +43,11 @@ jobs:
       - name: Gerar builds
         run: npm run build
 
-      - name: Auditar dependências de produção
-        run: npm audit --omit=dev --audit-level=high
+      - name: Compilar bundles Android e iOS
+        run: npm exec --workspace @psicodesk/mobile -- expo export --platform android --platform ios --output-dir "$RUNNER_TEMP/psicodesk-mobile-export"
+
+      - name: Auditar dependências da aplicação e da toolchain
+        run: npm audit --include=dev --audit-level=high
 
   rust:
     name: Rust, SQLCipher e testes locais
@@ -93,9 +96,31 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - name: Validar configuração e execução operacional
         run: |
-          for script in apps/api/ops/scripts/*.sh; do sh -n "$script"; done
+          for script in apps/api/ops/scripts/*.sh; do bash -n "$script"; done
           PSICODESK_ENV_FILE=.env.vps.example docker compose --env-file apps/api/ops/.env.vps.example -f apps/api/ops/compose.vps.example.yaml config --quiet
+          apps/api/ops/tests/release-flow.sh
+          apps/api/ops/tests/vps-bootstrap.sh
           apps/api/ops/scripts/check-container.sh
+
+  postgres-operations:
+    name: Migrations, permissões e arquivo da auditoria
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install --yes postgresql-16 postgresql-client-16 age rclone
+      - run: npm ci --include=dev
+      - run: npm run build:packages && npm run build --workspace @psicodesk/api
+      - name: Ensaiar em cluster PostgreSQL descartável
+        env:
+          POSTGRES_SERVER_BIN: /usr/lib/postgresql/16/bin
+        run: |
+          export PATH="$POSTGRES_SERVER_BIN:$PATH"
+          apps/api/ops/tests/postgres-operations.sh
 
   rust-audit:
     name: Auditoria RustSec

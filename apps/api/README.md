@@ -46,6 +46,7 @@ O backup PostgreSQL cobre os envelopes, identidades e metadados armazenados no b
 - `/v1/sync/push` e `/v1/sync/pull`: contrato legado/deprecated; clientes novos usam batches.
 - `POST /v1/uploads/presign`: upload privado com MIME, extensão, nome e tamanho validados.
 - `POST /v1/realtime/ticket` e `GET /v1/realtime?ticket=...`: WebSocket com ticket de 60 segundos e uso único.
+- `GET /v1/audit/events` e `GET /v1/audit/summary` consultam a trilha da clínica com uma identidade dedicada. [Contrato de auditoria](../../.docs/audit-validation.md)
 - `/documentation`: interface OpenAPI disponível fora de produção.
 
 ## Segurança operacional

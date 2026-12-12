@@ -23,6 +23,12 @@ import type {
   HealthRepository,
   SyncRepository,
 } from '../repositories/contracts.js';
+import type {
+  AuditQuery,
+  AuditRepository,
+  AuditRequest,
+  AuditResult,
+} from '../repositories/postgres/audit-repository.js';
 
 export class MemoryIdentityRepository
   implements AuthRepository, DeviceRegistrationRepository, DeviceDirectoryRepository
@@ -295,6 +301,52 @@ export class ToggleHealthRepository implements HealthRepository {
   async ping() {
     if (!this.available) throw new Error('database unavailable');
     return true;
+  }
+}
+
+export class MemoryAuditRepository implements AuditRepository {
+  private events: Array<{
+    clinicId: string;
+    id: string;
+    deviceId: string;
+    action: string;
+    result: AuditResult;
+    requestId: string | null;
+    createdAt: Date;
+  }> = [];
+
+  async record({ principal, action, requestId, status }: AuditRequest) {
+    this.events.push({
+      clinicId: principal.clinicId,
+      deviceId: principal.deviceId,
+      id: String(this.events.length + 1),
+      action,
+      result: status < 400 ? 'success' : status < 500 ? 'denied' : 'failure',
+      requestId: requestId ?? null,
+      createdAt: new Date(),
+    });
+  }
+
+  async list(clinicId: string, query: AuditQuery) {
+    const before = query.before === undefined ? null : BigInt(query.before);
+    return this.events
+      .filter(
+        (event) =>
+          event.clinicId === clinicId &&
+          (before === null || BigInt(event.id) < before) &&
+          (!query.result || event.result === query.result),
+      )
+      .reverse()
+      .slice(0, query.limit + 1)
+      .map(({ clinicId: _clinicId, ...event }) => event);
+  }
+
+  async summarize(clinicId: string, since: Date) {
+    const totals = { success: 0, denied: 0, failure: 0 };
+    for (const event of this.events) {
+      if (event.clinicId === clinicId && event.createdAt >= since) totals[event.result]++;
+    }
+    return totals;
   }
 }
 

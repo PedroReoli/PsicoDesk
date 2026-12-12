@@ -32,3 +32,17 @@ export async function readDevice(): Promise<StoredDevice | null> {
 export async function deleteDevice() {
   await SecureStore.deleteItemAsync(DEVICE_KEY);
 }
+
+const CLEANUP_KEY = 'psicodesk.mobile.cleanup-pending.v1';
+export async function wasCleanupInterrupted() {
+  return (await SecureStore.getItemAsync(CLEANUP_KEY)) === '1';
+}
+export async function markCleanupPending(pending: boolean) {
+  if (pending) {
+    await SecureStore.setItemAsync(CLEANUP_KEY, '1', {
+      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+    });
+  } else {
+    await SecureStore.deleteItemAsync(CLEANUP_KEY);
+  }
+}

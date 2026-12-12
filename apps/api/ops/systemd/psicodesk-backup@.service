@@ -2,6 +2,7 @@
 Description=Backup externo do PostgreSQL e do S3 do PsicoDesk
 Wants=network-online.target
 After=network-online.target
+OnFailure=psicodesk-ops-alert@backup-%i.service
 
 [Service]
 Type=oneshot
@@ -11,3 +12,4 @@ WorkingDirectory=/srv/psicodesk-api/ops
 EnvironmentFile=/srv/psicodesk-api/ops/.release.env
 TimeoutStartSec=4h
 NoNewPrivileges=true
+ExecStart=/srv/psicodesk-api/ops/scripts/backup-%i.sh

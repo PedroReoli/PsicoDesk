@@ -1,12 +1,19 @@
 import type { SyncChange, SyncConflict, SyncPush } from '@psicodesk/sync-protocol';
 import type { PullOutcome, PushOutcome } from '../../domain/types.js';
 import type { SyncRepository } from '../contracts.js';
+import { recordAudit } from './audit-repository.js';
 import type { PostgresDatabase } from './database.js';
 
+/** Mantém as mudanças cifradas e os conflitos de revisão do protocolo legado. */
 export class PostgresSyncRepository implements SyncRepository {
   constructor(private readonly database: PostgresDatabase) {}
 
-  async push(clinicId: string, deviceId: string, input: SyncPush): Promise<PushOutcome> {
+  async push(
+    clinicId: string,
+    deviceId: string,
+    input: SyncPush,
+    requestId?: string,
+  ): Promise<PushOutcome> {
     return this.database.transaction(async (client) => {
       const acceptedChangeIds: string[] = [];
       const conflicts: SyncConflict[] = [];
@@ -87,6 +94,12 @@ export class PostgresSyncRepository implements SyncRepository {
         acceptedChangeIds.push(change.changeId);
         cursor = maxCursor(cursor, inserted.rows[0]!.cursor);
       }
+      await recordAudit(client, {
+        principal: { clinicId, deviceId },
+        action: 'sync.legacy_push',
+        requestId,
+        status: 200,
+      });
       return { acceptedChangeIds, conflicts, cursor };
     });
   }

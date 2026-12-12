@@ -18,6 +18,7 @@ import {
 
 const paramsSchema = z.object({ id: z.uuid() });
 
+/** Registra a entrega de envelopes cifrados e os ACKs dos dispositivos de origem e destino. */
 export function batchRoutes(service: BatchService, realtime: RealtimeHub): FastifyPluginAsync {
   return async (app) => {
     app.get(
@@ -47,7 +48,11 @@ export function batchRoutes(service: BatchService, realtime: RealtimeHub): Fasti
       '/v1/batches',
       {
         preValidation: [app.authenticate],
-        config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+        config: {
+          auditAction: 'batch.create',
+          auditInTransaction: true,
+          rateLimit: { max: 30, timeWindow: '1 minute' },
+        },
         schema: {
           tags: ['batches'],
           summary: 'Enviar carga cifrada idempotente',
@@ -73,6 +78,7 @@ export function batchRoutes(service: BatchService, realtime: RealtimeHub): Fasti
           request.principal,
           key,
           createBatchSchema.parse(request.body),
+          request.id,
         );
         realtime.publish(
           request.principal.clinicId,
@@ -100,6 +106,7 @@ export function batchRoutes(service: BatchService, realtime: RealtimeHub): Fasti
     app.get(
       '/v1/batches/:id/payload',
       {
+        config: { auditAction: 'batch.payload_read', auditInTransaction: true },
         preValidation: [app.authenticate],
         schema: {
           tags: ['batches'],
@@ -116,11 +123,13 @@ export function batchRoutes(service: BatchService, realtime: RealtimeHub): Fasti
           },
         },
       },
-      async (request) => service.payload(request.principal, paramsSchema.parse(request.params).id),
+      async (request) =>
+        service.payload(request.principal, paramsSchema.parse(request.params).id, request.id),
     );
     app.post(
       '/v1/batches/:id/ack',
       {
+        config: { auditAction: 'batch.acknowledge', auditInTransaction: true },
         preValidation: [app.authenticate],
         schema: {
           tags: ['batches'],
@@ -145,11 +154,13 @@ export function batchRoutes(service: BatchService, realtime: RealtimeHub): Fasti
           request.principal,
           paramsSchema.parse(request.params).id,
           acknowledgeBatchSchema.parse(request.body),
+          request.id,
         ),
     );
     app.delete(
       '/v1/batches/:id',
       {
+        config: { auditAction: 'batch.delete', auditInTransaction: true },
         preValidation: [app.authenticate],
         schema: {
           tags: ['batches'],
@@ -160,7 +171,7 @@ export function batchRoutes(service: BatchService, realtime: RealtimeHub): Fasti
         },
       },
       async (request, reply) => {
-        await service.remove(request.principal, paramsSchema.parse(request.params).id);
+        await service.remove(request.principal, paramsSchema.parse(request.params).id, request.id);
         return reply.code(204).send();
       },
     );

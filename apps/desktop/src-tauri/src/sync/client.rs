@@ -280,6 +280,7 @@ mod tests {
             peer_signing_public_key: "unused".into(),
             peer_signing_key_fingerprint: "0".repeat(64),
             key_id: "clinic-key:v1".into(),
+            recipient_user_id: None,
             enabled: true,
         }
     }

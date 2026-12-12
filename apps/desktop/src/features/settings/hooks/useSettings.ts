@@ -4,7 +4,7 @@ import { useAuthSession } from '../../auth/hooks/useAuthSession';
 import { settingsService } from '../services/settings.service';
 import type { AppSetting, BackupInfo, CreateUserInput, ManagedUser } from '../types/settings.types';
 export function useSettings() {
-  const { session } = useAuthSession();
+  const { session, logout } = useAuthSession();
   const [settings, setSettings] = useState<AppSetting[]>([]);
   const [backups, setBackups] = useState<BackupInfo[]>([]);
   const [users, setUsers] = useState<ManagedUser[]>([]);
@@ -50,6 +50,7 @@ export function useSettings() {
   async function restore(backupId: string, confirmation: string) {
     if (!session) throw new Error('Sessão expirada.');
     await settingsService.restoreBackup(session.token, backupId, confirmation);
+    await logout();
   }
   async function createUser(input: CreateUserInput) {
     if (!session) throw new Error('Sessão expirada.');

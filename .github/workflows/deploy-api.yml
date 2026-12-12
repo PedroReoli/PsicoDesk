@@ -3,27 +3,52 @@ name: Deploy da API na VPS
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: Ambiente GitHub com o host e as credenciais da VPS
+        type: choice
+        required: true
+        default: staging
+        options:
+          - staging
+          - production
       image:
         description: Imagem GHCR da API por digest
         required: true
         type: string
+      preflight_only:
+        description: Conferir a configuração do host sem publicar
+        required: true
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      target:
+        required: true
+        type: string
+      image:
+        required: true
+        type: string
+      preflight_only:
+        type: boolean
+        default: false
 
 permissions: {}
 
 concurrency:
-  group: psicodesk-production
+  group: psicodesk-deploy-${{ inputs.target }}
   cancel-in-progress: false
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (inputs.target == 'staging' || inputs.target == 'production')
     runs-on: ubuntu-latest
-    environment: production
+    environment: ${{ inputs.target }}
     timeout-minutes: 45
     steps:
       - name: Executar deploy no host configurado
         env:
           TARGET_IMAGE: ${{ inputs.image }}
+          PREFLIGHT_ONLY: ${{ inputs.preflight_only }}
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
           DEPLOY_USER: ${{ vars.DEPLOY_USER }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
@@ -40,6 +65,12 @@ jobs:
           trap 'rm -rf -- "$temp_dir"' EXIT
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$temp_dir/known_hosts"
           printf '%s\n' "$DEPLOY_SSH_KEY" > "$temp_dir/key"
-          ssh -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$temp_dir/known_hosts" -i "$temp_dir/key" \
-            "$DEPLOY_USER@$DEPLOY_HOST" /srv/psicodesk-api/ops/scripts/deploy-from-ci.sh "$TARGET_IMAGE"
+          ssh_options=(-o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+            -o "UserKnownHostsFile=$temp_dir/known_hosts" -i "$temp_dir/key" "$DEPLOY_USER@$DEPLOY_HOST")
+          # O argumento é o digest validado acima e é expandido no runner.
+          # shellcheck disable=SC2029
+          ssh "${ssh_options[@]}" /srv/psicodesk-api/ops/scripts/deploy-from-ci.sh --dry-run "$TARGET_IMAGE"
+          if [[ "$PREFLIGHT_ONLY" == false ]]; then
+            # shellcheck disable=SC2029
+            ssh "${ssh_options[@]}" /srv/psicodesk-api/ops/scripts/deploy-from-ci.sh "$TARGET_IMAGE"
+          fi

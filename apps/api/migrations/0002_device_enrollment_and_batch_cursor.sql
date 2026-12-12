@@ -11,7 +11,7 @@ CREATE TABLE device_enrollments (
   CHECK (cardinality(scopes) > 0),
   CHECK (scopes <@ ARRAY[
     'batches:read', 'batches:write', 'sync:read', 'sync:write',
-    'uploads:write', 'realtime:connect', 'devices:read', 'audit:read'
+    'uploads:write', 'realtime:connect', 'devices:read'
   ]::text[])
 );
 

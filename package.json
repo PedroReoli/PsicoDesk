@@ -29,6 +29,12 @@
   "devDependencies": {
     "prettier": "3.9.10"
   },
+  "overrides": {
+    "glob": "15.0.3",
+    "@expo/fingerprint": {
+      "minimatch": "11.0.12"
+    }
+  },
   "engines": {
     "node": ">=24.0.0",
     "npm": ">=11.0.0"

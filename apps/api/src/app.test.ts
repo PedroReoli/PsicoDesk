@@ -351,7 +351,7 @@ describe('PsicoDesk API canônica', () => {
     await expect(once(connect('invalid-ticket-value'), 'open')).rejects.toThrow('400');
   });
 
-  it('valida upload e cobre sync legado idempotente, conflito e isolamento', async () => {
+  it('valida arquivo, limite e combinação de MIME e extensão no upload', async () => {
     const invalid = await built.app.inject({
       method: 'POST',
       url: '/v1/uploads/presign',
@@ -377,10 +377,72 @@ describe('PsicoDesk API canônica', () => {
     });
     expect(upload.statusCode).toBe(200);
     expect(upload.json().requiredHeaders['content-type']).toBe('application/octet-stream');
-    expect(
-      (await built.app.inject({ method: 'GET', url: '/v1/sync/pull?cursor=0' })).statusCode,
-    ).toBe(401);
+    const oversize = await built.app.inject({
+      method: 'POST',
+      url: '/v1/uploads/presign',
+      headers: bearer(senderToken),
+      payload: {
+        fileName: 'big.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 21 * 1024 * 1024,
+        purpose: 'document',
+      },
+    });
+    expect(oversize.statusCode).toBe(400);
+    const badMime = await built.app.inject({
+      method: 'POST',
+      url: '/v1/uploads/presign',
+      headers: bearer(senderToken),
+      payload: {
+        fileName: 'doc.pdf',
+        mimeType: 'image/png',
+        sizeBytes: 100,
+        purpose: 'document',
+      },
+    });
+    expect(badMime.statusCode).toBe(400);
+  });
 
+  it('rejeita autenticacao com dispositivo nao registrado ou secret invalido', async () => {
+    const unregistered = await built.app.inject({
+      method: 'POST',
+      url: '/v1/auth/token',
+      payload: {
+        clinicId: deterministicFixture.clinicId,
+        deviceId: randomUUID(),
+        deviceSecret: 'device-secret-that-does-not-exist-000000000',
+      },
+    });
+    expect(unregistered.statusCode).toBe(401);
+    const wrongSecret = await built.app.inject({
+      method: 'POST',
+      url: '/v1/auth/token',
+      payload: {
+        clinicId: deterministicFixture.clinicId,
+        deviceId: deterministicFixture.senderDeviceId,
+        deviceSecret: 'wrong-secret-with-at-least-32-characters-123',
+      },
+    });
+    expect(wrongSecret.statusCode).toBe(401);
+  });
+
+  it('rejeita double extension no upload', async () => {
+    const exe = await built.app.inject({
+      method: 'POST',
+      url: '/v1/uploads/presign',
+      headers: bearer(senderToken),
+      payload: {
+        fileName: 'report.pdf.exe',
+        mimeType: 'application/pdf',
+        sizeBytes: 100,
+        purpose: 'document',
+      },
+    });
+    expect(exe.statusCode).toBe(400);
+  });
+
+  it('cobre sync legado idempotente, conflito e isolamento', async () => {
+    expect((await built.app.inject('/v1/sync/pull?cursor=0')).statusCode).toBe(401);
     const payload = Buffer.from('legacy-opaque-change');
     const entityId = randomUUID();
     const changeId = randomUUID();

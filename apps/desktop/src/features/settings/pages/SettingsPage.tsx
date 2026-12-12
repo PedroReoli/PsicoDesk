@@ -6,6 +6,7 @@ import { Button } from '../../../design-system/primitives/Button';
 import { Input } from '../../../design-system/primitives/Input';
 import { RestoreBackupPanel } from '../components/RestoreBackupPanel';
 import { UserForm } from '../components/UserForm';
+import { LocalAuditPanel } from '../components/LocalAuditPanel';
 import { SyncSettingsPanel } from '../components/SyncSettingsPanel';
 import { RecoveryBackupSettings } from '../components/RecoveryBackupSettings';
 import { useSettings } from '../hooks/useSettings';
@@ -109,6 +110,9 @@ export default function SettingsPage() {
           </section>
           <SyncSettingsPanel />
           <RecoveryBackupSettings />
+          {(session?.user.role === 'owner' || session?.user.role === 'admin') && (
+            <LocalAuditPanel sessionToken={session.token} userId={session.user.id} />
+          )}
           <section className={styles.card}>
             <div className={styles.cardHeader}>
               <div>

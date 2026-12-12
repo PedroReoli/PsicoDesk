@@ -17,7 +17,7 @@ import type { MobileRole } from '../src/types/sync';
 
 const initialServer = process.env.EXPO_PUBLIC_API_URL ?? '';
 export default function ProvisioningScreen() {
-  const { session, loading, error, provision } = useAuth();
+  const { session, loading, error, provision, cleanupPending, logout } = useAuth();
   const [serverUrl, setServerUrl] = useState(initialServer);
   const [clinicId, setClinicId] = useState('');
   const [enrollmentToken, setEnrollmentToken] = useState('');
@@ -130,10 +130,18 @@ export default function ProvisioningScreen() {
                 {error}
               </Text>
             ) : null}
+            {cleanupPending && (
+              <AppButton
+                label="Concluir exclusão dos dados locais"
+                tone="secondary"
+                onPress={() => void logout().catch(() => undefined)}
+              />
+            )}
             <AppButton
               label="Validar e provisionar"
               loading={loading}
               disabled={
+                cleanupPending ||
                 !serverUrl ||
                 !clinicId ||
                 !enrollmentToken ||

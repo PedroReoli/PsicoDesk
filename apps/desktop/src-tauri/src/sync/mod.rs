@@ -1,6 +1,7 @@
 mod client;
 mod crypto;
 pub mod models;
+mod projection;
 mod repository;
 mod runtime;
 
@@ -8,6 +9,8 @@ use crate::{error::AppError, state::AppState};
 use thiserror::Error;
 
 pub use crypto::{decode_encryption_key, load_signing_key, public_identity};
+pub(crate) use projection::{bind_key, require_recipient};
+pub(crate) use repository::initialize_connection;
 pub use repository::{get_config, save_config, DbContext};
 pub use runtime::{RuntimeCredentials, SyncRuntime};
 

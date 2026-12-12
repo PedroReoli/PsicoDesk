@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 
+# Restaura em um PostgreSQL descartável, sem rede e com a versão principal apropriada.
+# Arquivos .age são abertos em diretório privado e removidos ao sair.
 if [ "$#" -ne 1 ] || [ ! -s "$1" ]; then
   echo "uso: $0 arquivo.dump[.age]" >&2
   exit 2
@@ -16,6 +18,12 @@ trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
 dump=$1
+# Backups anteriores ao checksum continuam verificáveis por pg_restore e pelo envelope age.
+if [ -f "$dump.sha256" ]; then
+  expected=$(cat -- "$dump.sha256")
+  actual=$(sha256sum < "$dump")
+  [ "$expected" = "${actual%% *}" ] || { echo "checksum divergente" >&2; exit 1; }
+fi
 case "$dump" in
   *.age)
     : "${BACKUP_AGE_IDENTITY:?informe o arquivo da chave de recuperação age}"
@@ -42,6 +50,7 @@ if [ -n "${BACKUP_EXPECT_CLINIC_ID:-}" ]; then
     -v clinic_id="$BACKUP_EXPECT_CLINIC_ID" <<'SQL'
 SELECT 1 / count(*) FROM clinics WHERE id = :'clinic_id'::uuid;
 SELECT 1 / count(*) FROM batches WHERE clinic_id = :'clinic_id'::uuid AND status = 'applied';
+SELECT 1 / count(*) FROM audit_events WHERE clinic_id = :'clinic_id'::uuid AND action = 'batch.acknowledge';
 SQL
 fi
 echo "restauração concluída em PostgreSQL descartável"

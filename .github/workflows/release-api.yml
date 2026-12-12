@@ -2,6 +2,11 @@ name: Publicar imagem da API
 
 on:
   workflow_dispatch:
+    inputs:
+      deploy_staging:
+        description: Após publicar a imagem, validar e implantar no staging configurado
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,6 +21,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -28,6 +35,7 @@ jobs:
       - name: Construir e ensaiar a imagem de release
         run: apps/api/ops/scripts/check-container.sh "psicodesk-release:$GITHUB_SHA"
       - name: Publicar a imagem testada no GHCR
+        id: publish
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -35,4 +43,17 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker tag "psicodesk-release:$GITHUB_SHA" "$image:$GITHUB_SHA"
           docker push "$image:$GITHUB_SHA"
-          docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image:$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          digest=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image:$GITHUB_SHA" |
+            grep -F "$image@sha256:" | head -n 1)
+          [[ "${digest#"$image@sha256:"}" =~ ^[a-f0-9]{64}$ ]]
+          printf '%s\n' "$digest" >> "$GITHUB_STEP_SUMMARY"
+          printf 'image=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+  staging:
+    if: inputs.deploy_staging
+    needs: publish
+    permissions: {}
+    uses: ./.github/workflows/deploy-api.yml
+    with:
+      target: staging
+      image: ${{ needs.publish.outputs.image }}
+    secrets: inherit

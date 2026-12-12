@@ -1,0 +1,10 @@
+[Unit]
+Description=Agendar arquivo da trilha de auditoria PsicoDesk
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=30m
+
+[Install]
+WantedBy=timers.target

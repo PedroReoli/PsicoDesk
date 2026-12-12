@@ -20,6 +20,7 @@ export const configSchema = z.object({
 
 export type ApiConfig = z.infer<typeof configSchema>;
 
+/** Valida as variáveis de ambiente antes de inicializar o servidor. */
 export function loadConfig(environment: NodeJS.ProcessEnv = process.env): ApiConfig {
   const config = configSchema.parse(environment);
   if (config.NODE_ENV === 'production' && !environment.TRUSTED_PROXY) {

@@ -14,6 +14,7 @@ const MIME_EXTENSIONS: Readonly<Record<string, readonly string[]>> = {
   'application/octet-stream': ['.psd', '.enc'],
 };
 
+/** Valida metadados do upload e reserva uma chave aleatória no bucket privado. */
 export class UploadService {
   constructor(private readonly storage: StorageAdapter) {}
 
@@ -36,9 +37,7 @@ export class UploadService {
       input.fileName.includes('\0')
     )
       throw errors.badRequest('Nome de arquivo inválido.');
-    const allLower = input.fileName.toLowerCase();
-    const segments = allLower.split('.');
-    const extension = segments.length > 1 ? '.' + segments.at(-1) : '';
+    const extension = extname(input.fileName).toLowerCase();
     const allowedExtensions = MIME_EXTENSIONS[input.mimeType];
     if (!allowedExtensions?.includes(extension))
       throw errors.badRequest('Tipo MIME ou extensão não permitido.');

@@ -23,6 +23,9 @@ const commands = {
   'backup-offsite': 'Cifrar e enviar um dump externo ao cofre',
   'backup-bucket': 'Copiar objetos S3 para um cofre externo',
   'restore-verify': 'Restaurar um dump em banco descartável',
+  'audit-archive': 'Arquivar eventos vencidos e removê-los após conferir a cópia',
+  'audit-verify': 'Conferir um arquivo cifrado da trilha de auditoria',
+  'audit-monitor': 'Verificar falhas recentes de auditoria da API',
 };
 
 function run(command, args, input = 'inherit') {
@@ -42,11 +45,19 @@ function doctor() {
     ['Acesso ao Docker', 'docker', ['info', '--format', '{{.ServerVersion}}']],
     ['Rust', 'rustc', ['--version']],
     ['Cargo', 'cargo', ['--version']],
+    ['JDK para Android', 'javac', ['-version']],
+    ...(process.platform === 'darwin'
+      ? [
+          ['Xcode para iOS', 'xcodebuild', ['-version']],
+          ['CocoaPods', 'pod', ['--version']],
+        ]
+      : []),
     ...(windows ? [['Strawberry Perl', 'perl', ['--version']]] : []),
   ];
   for (const [name, command, args] of checks) {
     const result = run(command, args, 'pipe');
-    const version = result.stdout?.toString().trim().split(/\r?\n/).find(Boolean);
+    const stream = result.stdout?.length ? result.stdout : result.stderr;
+    const version = stream?.toString().trim().split(/\r?\n/).find(Boolean);
     console.log(`${name} — ${result.status === 0 ? version : 'indisponível'}`);
   }
   const [node] = process.versions.node.split('.').map(Number);
@@ -55,6 +66,10 @@ function doctor() {
     console.log('Use Node.js 24 ou superior com npm 11 ou superior.');
   if (windows)
     console.log('Para Tauri, confira Visual Studio Build Tools com Desktop development with C++.');
+  const androidSdk = [process.env.ANDROID_HOME, process.env.ANDROID_SDK_ROOT].some(
+    (path) => path && existsSync(path),
+  );
+  console.log(`Android SDK — ${androidSdk ? 'configurado' : 'confira ANDROID_HOME'}`);
   for (const file of ['node_modules', 'apps/api/.env.compose', 'apps/mobile/.env.local']) {
     console.log(
       `${file} — ${existsSync(new URL(`../${file}`, import.meta.url)) ? 'presente' : 'ausente'}`,
@@ -124,6 +139,9 @@ const scripts = {
   'backup-offsite': 'backup-offsite',
   'backup-bucket': 'backup-bucket',
   'restore-verify': 'verify-restore',
+  'audit-archive': 'archive-audit',
+  'audit-verify': 'verify-audit-archive',
+  'audit-monitor': 'monitor-audit',
 };
 
 if (action === 'doctor') doctor();
@@ -137,8 +155,7 @@ else if (action === 'desktop' || action === 'mobile') {
     console.error('Execute esta operação no WSL ou em um host Linux.');
     process.exitCode = 1;
   } else {
-    process.exitCode =
-      run('sh', [`apps/api/ops/scripts/${scripts[action]}.sh`, ...args]).status ?? 1;
+    process.exitCode = run(`./apps/api/ops/scripts/${scripts[action]}.sh`, args).status ?? 1;
   }
 } else {
   for (const [name, description] of Object.entries(commands))

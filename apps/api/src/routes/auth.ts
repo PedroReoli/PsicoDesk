@@ -5,6 +5,7 @@ import type { DeviceRegistrationService } from '../services/device-registration-
 import type { DeviceDirectoryService } from '../services/device-directory-service.js';
 import { errorResponseSchema } from './schemas.js';
 
+/** Registra provisionamento, emissão de JWT e consulta ao diretório de peers. */
 export function authRoutes(
   authService: AuthService,
   registrationService: DeviceRegistrationService,
@@ -14,7 +15,11 @@ export function authRoutes(
     app.post(
       '/v1/devices/register',
       {
-        config: { rateLimit: { max: 5, timeWindow: '1 minute' } },
+        config: {
+          auditAction: 'device.register',
+          auditInTransaction: true,
+          rateLimit: { max: 5, timeWindow: '1 minute' },
+        },
         schema: {
           tags: ['auth'],
           summary: 'Registrar dispositivo com código de provisionamento de uso único',
@@ -60,7 +65,14 @@ export function authRoutes(
       async (request, reply) => {
         const registered = await registrationService.register(
           registerDeviceInputSchema.parse(request.body),
+          request.id,
         );
+        request.principal = {
+          clinicId: registered.clinicId,
+          deviceId: registered.deviceId,
+          scopes: registered.scopes,
+          signingPublicKey: registered.signingPublicKey,
+        };
         return reply.code(201).send(registered);
       },
     );
@@ -68,6 +80,7 @@ export function authRoutes(
     app.get(
       '/v1/devices/peers',
       {
+        config: { auditAction: 'device.peers_read' },
         preValidation: [app.authenticate],
         schema: {
           tags: ['auth'],
@@ -104,7 +117,11 @@ export function authRoutes(
     app.post(
       '/v1/auth/token',
       {
-        config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+        config: {
+          auditAction: 'device.token_issue',
+          requireAudit: true,
+          rateLimit: { max: 10, timeWindow: '1 minute' },
+        },
         schema: {
           tags: ['auth'],
           summary: 'Emitir token curto para dispositivo',
@@ -140,6 +157,12 @@ export function authRoutes(
           input.deviceId,
           input.deviceSecret,
         );
+        request.principal = {
+          clinicId: device.clinicId,
+          deviceId: device.deviceId,
+          scopes: device.scopes,
+          signingPublicKey: device.signingPublicKey,
+        };
         const accessToken = app.jwt.sign(
           {
             sub: device.deviceId,

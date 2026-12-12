@@ -2,7 +2,8 @@ import type { AcknowledgeBatch, BatchListQuery, CreateBatch } from '@psicodesk/s
 import { errors } from '../../domain/errors.js';
 import type { StoredBatch } from '../../domain/types.js';
 import type { BatchRepository } from '../contracts.js';
-import type { DatabaseClient } from './database.js';
+import { recordAudit } from './audit-repository.js';
+import type { PostgresDatabase } from './database.js';
 
 interface BatchRow {
   clinic_id: string;
@@ -25,8 +26,9 @@ interface BatchRow {
   status: StoredBatch['status'];
 }
 
+/** Persiste envelopes opacos e controla sua entrega por dispositivo e cursor. */
 export class PostgresBatchRepository implements BatchRepository {
-  constructor(private readonly database: DatabaseClient) {}
+  constructor(private readonly database: PostgresDatabase) {}
 
   async isActiveTarget(clinicId: string, deviceId: string): Promise<boolean> {
     const result = await this.database.query(
@@ -41,37 +43,53 @@ export class PostgresBatchRepository implements BatchRepository {
     idempotencyKey: string,
     input: CreateBatch,
     payload: Uint8Array,
+    requestId?: string,
   ): Promise<{ batch: StoredBatch; created: boolean }> {
-    const inserted = await this.database.query<BatchRow>(
-      `INSERT INTO batches(clinic_id,batch_id,idempotency_key,schema_version,origin_device_id,target_device_id,created_at,expires_at,content_hash,signature,signer_public_key,encryption,payload)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13)
-       ON CONFLICT (clinic_id,idempotency_key) DO NOTHING RETURNING *`,
-      [
-        clinicId,
-        input.batchId,
-        idempotencyKey,
-        input.schemaVersion,
-        input.originDeviceId,
-        input.targetDeviceId,
-        input.createdAt,
-        input.expiresAt,
-        input.contentHash,
-        input.signature,
-        input.signerPublicKey,
-        JSON.stringify(input.encryption),
-        Buffer.from(payload),
-      ],
-    );
-    if (inserted.rows[0]) return { batch: mapBatch(inserted.rows[0]), created: true };
-    const existing = await this.database.query<BatchRow>(
-      'SELECT * FROM batches WHERE clinic_id=$1 AND idempotency_key=$2',
-      [clinicId, idempotencyKey],
-    );
-    const row = existing.rows[0];
-    if (!row) throw errors.conflict('A chave de idempotência não pôde ser reconciliada.');
-    if (row.content_hash !== input.contentHash || row.batch_id !== input.batchId)
-      throw errors.conflict('A chave de idempotência já foi usada para outra carga.');
-    return { batch: mapBatch(row), created: false };
+    return this.database.transaction(async (client) => {
+      const auditBatch = (action: string, deviceId: string, batchId: string, status: number) =>
+        recordAudit(client, {
+          principal: { clinicId, deviceId },
+          action,
+          requestId,
+          status,
+          resource: { type: 'batch', id: batchId },
+        });
+      const inserted = await client.query<BatchRow>(
+        `INSERT INTO batches(clinic_id,batch_id,idempotency_key,schema_version,origin_device_id,target_device_id,created_at,expires_at,content_hash,signature,signer_public_key,encryption,payload)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13)
+         ON CONFLICT (clinic_id,idempotency_key) DO NOTHING RETURNING *`,
+        [
+          clinicId,
+          input.batchId,
+          idempotencyKey,
+          input.schemaVersion,
+          input.originDeviceId,
+          input.targetDeviceId,
+          input.createdAt,
+          input.expiresAt,
+          input.contentHash,
+          input.signature,
+          input.signerPublicKey,
+          JSON.stringify(input.encryption),
+          Buffer.from(payload),
+        ],
+      );
+      const created = inserted.rows[0];
+      if (created) {
+        await auditBatch('batch.create', input.originDeviceId, input.batchId, 201);
+        return { batch: mapBatch(created), created: true };
+      }
+      const existing = await client.query<BatchRow>(
+        'SELECT * FROM batches WHERE clinic_id=$1 AND idempotency_key=$2',
+        [clinicId, idempotencyKey],
+      );
+      const row = existing.rows[0];
+      if (!row) throw errors.conflict('A chave de idempotência não pôde ser reconciliada.');
+      if (row.content_hash !== input.contentHash || row.batch_id !== input.batchId)
+        throw errors.conflict('A chave de idempotência já foi usada para outra carga.');
+      await auditBatch('batch.create', input.originDeviceId, input.batchId, 200);
+      return { batch: mapBatch(row), created: false };
+    });
   }
 
   async findMetadata(
@@ -110,13 +128,25 @@ export class PostgresBatchRepository implements BatchRepository {
     clinicId: string,
     deviceId: string,
     batchId: string,
+    requestId?: string,
   ): Promise<StoredBatch | null> {
-    const result = await this.database.query<BatchRow>(
-      `UPDATE batches SET status=CASE WHEN status='pending' THEN 'downloaded' ELSE status END
-       WHERE clinic_id=$1 AND batch_id=$2 AND target_device_id=$3 AND status IN ('pending','downloaded') AND expires_at>now() RETURNING *`,
-      [clinicId, batchId, deviceId],
-    );
-    return result.rows[0] ? mapBatch(result.rows[0]) : null;
+    return this.database.transaction(async (client) => {
+      const result = await client.query<BatchRow>(
+        `UPDATE batches SET status=CASE WHEN status='pending' THEN 'downloaded' ELSE status END
+         WHERE clinic_id=$1 AND batch_id=$2 AND target_device_id=$3 AND status IN ('pending','downloaded') AND expires_at>now() RETURNING *`,
+        [clinicId, batchId, deviceId],
+      );
+      const row = result.rows[0];
+      if (!row) return null;
+      await recordAudit(client, {
+        principal: { clinicId, deviceId },
+        action: 'batch.payload_read',
+        requestId,
+        status: 200,
+        resource: { type: 'batch', id: batchId },
+      });
+      return mapBatch(row);
+    });
   }
 
   async acknowledge(
@@ -124,35 +154,66 @@ export class PostgresBatchRepository implements BatchRepository {
     deviceId: string,
     batchId: string,
     input: AcknowledgeBatch,
+    requestId?: string,
   ): Promise<StoredBatch | null> {
-    const result = await this.database.query<BatchRow>(
-      `UPDATE batches SET status=$4, acknowledged_at=$5, result_hash=$6
-       WHERE clinic_id=$1 AND batch_id=$2 AND target_device_id=$3 AND status IN ('pending','downloaded') RETURNING *`,
-      [clinicId, batchId, deviceId, input.status, input.importedAt, input.resultHash ?? null],
-    );
-    if (result.rows[0]) return mapBatch(result.rows[0]);
+    return this.database.transaction(async (client) => {
+      const result = await client.query<BatchRow>(
+        `UPDATE batches SET status=$4, acknowledged_at=$5, result_hash=$6
+         WHERE clinic_id=$1 AND batch_id=$2 AND target_device_id=$3 AND status IN ('pending','downloaded') RETURNING *`,
+        [clinicId, batchId, deviceId, input.status, input.importedAt, input.resultHash ?? null],
+      );
+      const changed = result.rows[0];
+      const auditAcknowledgement = () =>
+        recordAudit(client, {
+          principal: { clinicId, deviceId },
+          action: 'batch.acknowledge',
+          requestId,
+          status: 200,
+          resource: { type: 'batch', id: batchId },
+        });
+      if (changed) {
+        await auditAcknowledgement();
+        return mapBatch(changed);
+      }
 
-    const existing = await this.database.query<BatchRow>(
-      'SELECT * FROM batches WHERE clinic_id=$1 AND batch_id=$2 AND target_device_id=$3',
-      [clinicId, batchId, deviceId],
-    );
-    const row = existing.rows[0];
-    if (!row) return null;
-    const sameAcknowledgement =
-      row.status === input.status &&
-      row.acknowledged_at?.getTime() === new Date(input.importedAt).getTime() &&
-      row.result_hash === (input.resultHash ?? null);
-    if (!sameAcknowledgement)
-      throw errors.conflict('O lote já recebeu uma confirmação terminal divergente.');
-    return mapBatch(row);
+      const existing = await client.query<BatchRow>(
+        'SELECT * FROM batches WHERE clinic_id=$1 AND batch_id=$2 AND target_device_id=$3',
+        [clinicId, batchId, deviceId],
+      );
+      const row = existing.rows[0];
+      if (!row) return null;
+      const sameAcknowledgement =
+        row.status === input.status &&
+        row.acknowledged_at?.getTime() === new Date(input.importedAt).getTime() &&
+        row.result_hash === (input.resultHash ?? null);
+      if (!sameAcknowledgement)
+        throw errors.conflict('O lote já recebeu uma confirmação terminal divergente.');
+      await auditAcknowledgement();
+      return mapBatch(row);
+    });
   }
 
-  async softDelete(clinicId: string, deviceId: string, batchId: string): Promise<boolean> {
-    const result = await this.database.query(
-      "UPDATE batches SET status='deleted', payload='\\x'::bytea WHERE clinic_id=$1 AND batch_id=$2 AND origin_device_id=$3 AND status <> 'deleted'",
-      [clinicId, batchId, deviceId],
-    );
-    return (result.rowCount ?? 0) > 0;
+  async softDelete(
+    clinicId: string,
+    deviceId: string,
+    batchId: string,
+    requestId?: string,
+  ): Promise<boolean> {
+    return this.database.transaction(async (client) => {
+      const result = await client.query(
+        "UPDATE batches SET status='deleted', payload='\\x'::bytea WHERE clinic_id=$1 AND batch_id=$2 AND origin_device_id=$3 AND status <> 'deleted'",
+        [clinicId, batchId, deviceId],
+      );
+      if (!result.rowCount) return false;
+      await recordAudit(client, {
+        principal: { clinicId, deviceId },
+        action: 'batch.delete',
+        requestId,
+        status: 204,
+        resource: { type: 'batch', id: batchId },
+      });
+      return true;
+    });
   }
 }
 

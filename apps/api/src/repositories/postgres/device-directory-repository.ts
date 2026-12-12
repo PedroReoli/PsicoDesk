@@ -2,6 +2,7 @@ import type { DevicePeer } from '@psicodesk/sync-protocol';
 import type { DeviceDirectoryRepository } from '../contracts.js';
 import type { DatabaseClient } from './database.js';
 
+/** Consulta as identidades públicas dos peers ativos da mesma clínica. */
 export class PostgresDeviceDirectoryRepository implements DeviceDirectoryRepository {
   constructor(private readonly database: DatabaseClient) {}
 

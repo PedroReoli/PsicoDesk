@@ -14,13 +14,18 @@ const uploadInputSchema = z.object({
   purpose: z.enum(['document', 'attachment', 'backup']),
 });
 
+/** Emite URLs pré-assinadas para dispositivos autorizados. O cliente envia o conteúdo direto ao S3. */
 export function uploadRoutes(service: UploadService): FastifyPluginAsync {
   return async (app) => {
     app.post(
       '/v1/uploads/presign',
       {
         preValidation: [app.authenticate],
-        config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+        config: {
+          auditAction: 'upload.presign',
+          requireAudit: true,
+          rateLimit: { max: 30, timeWindow: '1 minute' },
+        },
         schema: {
           tags: ['uploads'],
           summary: 'Gerar URL curta para upload privado',

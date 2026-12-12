@@ -13,11 +13,16 @@ use argon2::{Algorithm, Argon2, Params, Version};
 use chrono::Utc;
 use rand::{rngs::OsRng, RngCore};
 use rusqlite::{backup::Backup, params, Connection};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
-use crate::{error::AppError, infrastructure::database::Database, security::document_crypto};
+use crate::{
+    domain::models::BackupInfo,
+    error::AppError,
+    infrastructure::{backup, database::Database},
+    security::document_crypto,
+};
 
 const MAGIC: &[u8; 8] = b"PSDBAK03";
 const VERSION: u16 = 3;
@@ -71,10 +76,6 @@ impl TempDirectory {
             parent: parent.to_owned(),
             path,
         })
-    }
-
-    fn disarm(mut self) -> PathBuf {
-        std::mem::take(&mut self.path)
     }
 }
 
@@ -164,7 +165,8 @@ pub fn restore(
     backup_dir: &Path,
     backup_id: &str,
     passphrase: &str,
-) -> Result<(), AppError> {
+    record_restore: impl FnOnce(&Database, &BackupInfo) -> Result<(), AppError>,
+) -> Result<BackupInfo, AppError> {
     validate_passphrase(passphrase)?;
     if !valid_backup_id(backup_id) {
         return Err(AppError::Validation(
@@ -186,7 +188,14 @@ pub fn restore(
     )?;
     source.execute_batch("DROP TABLE _portable_files; DROP TABLE _portable_manifest;")?;
     verify_integrity(&source)?;
-    install_database_and_documents(database, &source, documents_dir, staged_documents)
+    install_database_and_documents(
+        database,
+        &source,
+        destination_local_key,
+        documents_dir,
+        staged_documents,
+        record_restore,
+    )
 }
 
 fn create_portable_database(
@@ -341,62 +350,100 @@ fn extract_documents(
     Ok(stage)
 }
 
+#[derive(Deserialize, Serialize)]
+struct PendingRestore {
+    backup_id: String,
+    had_documents: bool,
+}
+
 fn install_database_and_documents(
     database: &mut Database,
     source: &Connection,
+    key: &[u8],
     documents_dir: &Path,
     staged_documents: TempDirectory,
-) -> Result<(), AppError> {
+    record_restore: impl FnOnce(&Database, &BackupInfo) -> Result<(), AppError>,
+) -> Result<BackupInfo, AppError> {
     let parent = documents_dir
         .parent()
         .ok_or_else(|| AppError::Validation("Diretório de documentos inválido.".into()))?;
-    let safety_path = unique_temp_directory(parent, "documents-safety");
+    let marker = parent.join(".portable-restore.pending");
+    let safety_path = parent.join(".documents-restore-safety.tmpdir");
+    if marker.try_exists()? {
+        return Err(AppError::Conflict(
+            "Reabra o aplicativo para recuperar a restauração anterior.".into(),
+        ));
+    }
+    remove_managed_directory(parent, &safety_path)?;
+    let safety = backup::create(database, key, &parent.join("backups"))?;
     let had_documents = documents_dir.exists();
-    if had_documents {
-        fs::rename(documents_dir, &safety_path)?;
-    }
-    let staged_path = staged_documents.disarm();
-    if let Err(error) = fs::rename(&staged_path, documents_dir) {
-        if had_documents {
-            let _ = fs::rename(&safety_path, documents_dir);
-        }
-        let _ = remove_managed_directory(parent, &staged_path);
-        return Err(AppError::Io(error));
-    }
+    let temporary_marker = TempFile(unique_temp_path(parent, "portable-restore"));
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temporary_marker.0)?;
+    let pending = serde_json::to_vec(&PendingRestore {
+        backup_id: safety.id.clone(),
+        had_documents,
+    })
+    .map_err(|error| AppError::Internal(error.to_string()))?;
+    file.write_all(&pending)?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(&temporary_marker.0, &marker)?;
 
-    let database_result = (|| {
+    let result = (|| {
+        if had_documents {
+            fs::rename(documents_dir, &safety_path)?;
+        }
+        fs::rename(&staged_documents.path, documents_dir)?;
         let backup = Backup::new(source, &mut database.connection)?;
         backup.run_to_completion(16, Duration::from_millis(10), None)?;
+        drop(backup);
+        record_restore(database, &safety)?;
+        fs::remove_file(&marker)?;
         Ok::<(), AppError>(())
     })();
-    if let Err(database_error) = database_result {
-        let failed_path = unique_temp_directory(parent, "documents-failed");
-        let moved_failed = fs::rename(documents_dir, &failed_path).is_ok();
-        let restored = !had_documents || fs::rename(&safety_path, documents_dir).is_ok();
-        if moved_failed {
-            let _ = remove_managed_directory(parent, &failed_path);
-        }
-        if !restored {
-            return Err(AppError::Internal(
-                "database restore failed and document rollback failed".into(),
-            ));
-        }
-        return Err(database_error);
+    if let Err(error) = result {
+        recover_interrupted_restore(database, key, parent)?;
+        return Err(error);
     }
-    if had_documents {
-        if let Err(cleanup_error) = remove_managed_directory(parent, &safety_path) {
-            let failed_path = unique_temp_directory(parent, "documents-failed");
-            if fs::rename(documents_dir, &failed_path).is_err()
-                || fs::rename(&safety_path, documents_dir).is_err()
-            {
-                return Err(AppError::Internal(
-                    "document safety cleanup and rollback failed".into(),
-                ));
-            }
-            remove_managed_directory(parent, &failed_path)?;
-            return Err(cleanup_error);
+
+    // A remoção da cópia de documentos ocorre depois de concluir a troca.
+    let _ = remove_managed_directory(parent, &safety_path);
+    Ok(safety)
+}
+
+pub(crate) fn has_interrupted_restore(data_dir: &Path) -> Result<bool, AppError> {
+    Ok(data_dir.join(".portable-restore.pending").try_exists()?)
+}
+
+pub(crate) fn recover_interrupted_restore(
+    database: &mut Database,
+    key: &[u8],
+    data_dir: &Path,
+) -> Result<(), AppError> {
+    let marker = data_dir.join(".portable-restore.pending");
+    let safety_path = data_dir.join(".documents-restore-safety.tmpdir");
+    if !has_interrupted_restore(data_dir)? {
+        let _ = remove_managed_directory(data_dir, &safety_path);
+        return Ok(());
+    }
+    let pending: PendingRestore = serde_json::from_slice(&fs::read(&marker)?)
+        .map_err(|_| AppError::Internal("invalid portable restore journal".into()))?;
+    backup::restore(database, key, &data_dir.join("backups"), &pending.backup_id)?;
+    let documents_dir = data_dir.join("documents");
+    let discarded = TempDirectory::create(data_dir, "documents-discarded")?;
+    let discarded_path = discarded.path.join("documents");
+    if safety_path.try_exists()? || !pending.had_documents {
+        if documents_dir.try_exists()? {
+            fs::rename(&documents_dir, discarded_path)?;
+        }
+        if pending.had_documents {
+            fs::rename(&safety_path, &documents_dir)?;
         }
     }
+    fs::remove_file(marker)?;
     Ok(())
 }
 
@@ -759,6 +806,48 @@ mod tests {
     }
 
     #[test]
+    fn recovers_database_and_documents_after_interrupted_swap() {
+        let root = tempdir().expect("tempdir");
+        let path = root.path();
+        let key = [7u8; 32];
+        let mut database = Database::open(&path.join("psicodesk.db"), &key).expect("database");
+        let first = backup::create(&database, &key, &path.join("backups")).expect("safety");
+        let second = backup::create(&database, &key, &path.join("backups")).expect("second safety");
+        assert_ne!(first.id, second.id);
+        fs::write(
+            path.join(".portable-restore.pending"),
+            serde_json::to_vec(&PendingRestore {
+                backup_id: first.id,
+                had_documents: true,
+            })
+            .unwrap(),
+        )
+        .unwrap();
+        let safety = path.join(".documents-restore-safety.tmpdir");
+        let current = path.join("documents");
+        fs::create_dir(&safety).unwrap();
+        fs::create_dir(&current).unwrap();
+        fs::write(safety.join("before.psd"), b"before").unwrap();
+        fs::write(current.join("after.psd"), b"after").unwrap();
+        database
+            .insert_user(
+                "User",
+                "fixture",
+                "unused",
+                &crate::domain::models::Role::Owner,
+                None,
+            )
+            .unwrap();
+
+        recover_interrupted_restore(&mut database, &key, path).unwrap();
+        assert!(!database.has_users().unwrap());
+        assert_eq!(fs::read(current.join("before.psd")).unwrap(), b"before");
+        assert!(!current.join("after.psd").exists());
+        assert!(!has_interrupted_restore(path).unwrap());
+        recover_interrupted_restore(&mut database, &key, path).unwrap();
+    }
+
+    #[test]
     fn roundtrip_uses_different_database_keys_and_multiple_chunks() {
         let root = tempdir().expect("tempdir");
         let source = Database::open(&root.path().join("source.db"), &[7u8; 32]).expect("source");
@@ -796,6 +885,7 @@ mod tests {
             &root.path().join("managed"),
             &info.id,
             "frase-secreta-bem-forte-123",
+            |_, _| Ok(()),
         )
         .expect("restore");
         let restored: String = target
@@ -895,7 +985,8 @@ mod tests {
             &target_documents,
             &root.path().join("managed"),
             &info.id,
-            "frase-secreta-totalmente-errada"
+            "frase-secreta-totalmente-errada",
+            |_, _| Ok(()),
         )
         .is_err());
         let count: i64 = target
@@ -932,7 +1023,8 @@ mod tests {
             &target_documents,
             &root.path().join("managed"),
             &info.id,
-            "frase-secreta-bem-forte-123"
+            "frase-secreta-bem-forte-123",
+            |_, _| Ok(()),
         )
         .is_err());
         let count: i64 = target
@@ -955,7 +1047,8 @@ mod tests {
             &target_documents,
             &root.path().join("managed"),
             "portable-20261102T120000Z-00112233.psdbak",
-            "frase-secreta-bem-forte-123"
+            "frase-secreta-bem-forte-123",
+            |_, _| Ok(()),
         )
         .is_err());
         assert_eq!(

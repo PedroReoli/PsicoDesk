@@ -67,22 +67,17 @@ pub fn update_sync_config(
     require(&principal, Permission::ManageSettings).map_err(CommandError::from)?;
     let device_secret = input.device_secret.clone();
     let config = validate_config(input).map_err(CommandError::from)?;
-    if let Some(secret) = device_secret {
+    if let Some(secret) = device_secret.as_ref() {
         if secret.trim().len() < 32 || secret.len() > 512 {
             return Err(AppError::Validation("Segredo do dispositivo inválido.".into()).into());
         }
-        key_store::store_secret(
-            &state.data_dir.join("sync-device-secret.dpapi"),
-            secret.as_bytes(),
-        )
-        .map_err(CommandError::from)?;
     } else if !state.data_dir.join("sync-device-secret.dpapi").is_file() {
         return Err(AppError::Validation(
             "Informe o segredo do dispositivo no primeiro pareamento.".into(),
         )
         .into());
     }
-    runtime.stop();
+    let _sync = runtime.pause_for_local_change().map_err(AppError::from)?;
     let database = state
         .database
         .lock()
@@ -90,6 +85,13 @@ pub fn update_sync_config(
     sync::save_config(&database.connection, &config)
         .map_err(AppError::from)
         .map_err(CommandError::from)?;
+    if let Some(secret) = device_secret {
+        key_store::store_secret(
+            &state.data_dir.join("sync-device-secret.dpapi"),
+            secret.as_bytes(),
+        )
+        .map_err(CommandError::from)?;
+    }
     audit::record(
         &database,
         Some(&principal),
@@ -97,7 +99,7 @@ pub fn update_sync_config(
         "sync_config",
         Some(&config.device_id),
         "success",
-        json!({"enabled": config.enabled, "endpointOrigin": endpoint_origin(&config.endpoint)}),
+        json!({"enabled": config.enabled, "endpointOrigin": endpoint_origin(&config.endpoint), "recipientUserId": config.recipient_user_id}),
     )
     .map_err(CommandError::from)?;
     Ok(config)
@@ -123,23 +125,26 @@ pub fn start_sync(
 ) -> CommandResult<SyncStatus> {
     let principal = authenticate(&state, &session_token).map_err(CommandError::from)?;
     require(&principal, Permission::ManageSettings).map_err(CommandError::from)?;
+    let encryption_key = sync::decode_encryption_key(&input.encryption_key_base64)
+        .map_err(AppError::from)
+        .map_err(CommandError::from)?;
     let config = {
         let database = state
             .database
             .lock()
             .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?;
-        sync::get_config(&database.connection)
+        let config = sync::get_config(&database.connection)
             .map_err(AppError::from)
             .map_err(CommandError::from)?
             .ok_or_else(|| {
                 CommandError::from(AppError::Validation(
                     "Configure a sincronização antes de iniciar.".into(),
                 ))
-            })?
+            })?;
+        sync::require_recipient(&database.connection, &config).map_err(AppError::from)?;
+        sync::bind_key(&database.connection, &config, &encryption_key).map_err(AppError::from)?;
+        config
     };
-    let encryption_key = sync::decode_encryption_key(&input.encryption_key_base64)
-        .map_err(AppError::from)
-        .map_err(CommandError::from)?;
     let device_secret = key_store::load_secret(&state.data_dir.join("sync-device-secret.dpapi"))
         .map_err(CommandError::from)?;
     let device_secret = String::from_utf8(device_secret)
@@ -257,6 +262,11 @@ fn validate_config(input: UpdateSyncConfigInput) -> Result<SyncConfig, AppError>
     }
     let fingerprint = input.peer_signing_key_fingerprint.trim().to_lowercase();
     let key_id = input.key_id.trim().to_string();
+    let recipient_user_id = input
+        .recipient_user_id
+        .as_deref()
+        .ok_or_else(|| AppError::Validation("Selecione o usuário local do celular.".into()))
+        .and_then(|id| validate_uuid(id, "usuário do celular"))?;
     if key_id.len() < 3 || key_id.len() > 120 {
         return Err(AppError::Validation(
             "Identificador da chave de sincronização inválido.".into(),
@@ -279,6 +289,7 @@ fn validate_config(input: UpdateSyncConfigInput) -> Result<SyncConfig, AppError>
         peer_signing_public_key: public_key,
         peer_signing_key_fingerprint: fingerprint,
         key_id,
+        recipient_user_id: Some(recipient_user_id),
         enabled: input.enabled,
     })
 }
@@ -312,6 +323,7 @@ mod tests {
             peer_signing_public_key: STANDARD.encode(key),
             peer_signing_key_fingerprint: hex::encode(Sha256::digest(key)),
             key_id: "clinic-key:v1".into(),
+            recipient_user_id: Some("4aeba67e-61e6-4f83-8820-527a379f23ca".into()),
             device_secret: Some("s".repeat(32)),
             enabled: true,
         };
@@ -329,6 +341,7 @@ mod tests {
             peer_signing_public_key: STANDARD.encode(key),
             peer_signing_key_fingerprint: hex::encode(Sha256::digest(key)),
             key_id: "clinic-key:v1".into(),
+            recipient_user_id: Some("4aeba67e-61e6-4f83-8820-527a379f23ca".into()),
             device_secret: Some("s".repeat(32)),
             enabled: true,
         };

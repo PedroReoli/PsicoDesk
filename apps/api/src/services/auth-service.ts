@@ -3,12 +3,14 @@ import type { DeviceIdentity } from '../domain/types.js';
 import { errors } from '../domain/errors.js';
 import type { AuthRepository } from '../repositories/contracts.js';
 
+/** Autentica dispositivos e verifica se suas credenciais continuam ativas. */
 export class AuthService {
   constructor(
     private readonly repository: AuthRepository,
     private readonly pepper: string,
   ) {}
 
+  /** Confere a credencial do dispositivo e atualiza sua última atividade após autenticação válida. */
   async authenticateDevice(
     clinicId: string,
     deviceId: string,
@@ -23,6 +25,7 @@ export class AuthService {
     return device;
   }
 
+  /** Revalida a identidade e recupera os escopos vigentes do dispositivo. */
   async validatePrincipal(clinicId: string, deviceId: string): Promise<DeviceIdentity> {
     const device = await this.repository.findDevice(clinicId, deviceId);
     if (!device || device.status !== 'active') throw errors.unauthenticated();

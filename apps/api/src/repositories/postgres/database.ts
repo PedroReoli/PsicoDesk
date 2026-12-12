@@ -7,6 +7,7 @@ export interface DatabaseClient {
   ): Promise<{ rows: T[]; rowCount: number | null }>;
 }
 
+/** Gerencia o pool PostgreSQL. A transação libera a conexão após commit ou rollback. */
 export class PostgresDatabase implements DatabaseClient {
   readonly pool: Pool;
 

@@ -157,10 +157,11 @@ pub fn login(state: State<'_, AppState>, input: LoginInput) -> CommandResult<Ses
 
 #[tauri::command(rename_all = "camelCase")]
 pub fn logout(state: State<'_, AppState>, session_token: String) -> CommandResult<()> {
-    let principal = state
-        .sessions
-        .principal(&session_token)
-        .map_err(crate::error::CommandError::from)?;
+    let principal = match state.sessions.principal(&session_token) {
+        Ok(principal) => principal,
+        Err(AppError::InvalidSession) => return Ok(()),
+        Err(error) => return Err(error.into()),
+    };
     state
         .sessions
         .revoke(&session_token)

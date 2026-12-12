@@ -4,7 +4,7 @@ use zeroize::Zeroizing;
 
 use crate::{
     error::AppError,
-    infrastructure::database::Database,
+    infrastructure::{database::Database, portable_backup},
     security::{key_store, session::SessionStore},
 };
 
@@ -21,7 +21,8 @@ impl AppState {
         let key = Zeroizing::new(key_store::load_or_create(
             &data_dir.join("database-key.dpapi"),
         )?);
-        let database = Database::open(&data_dir.join("psicodesk.db"), key.as_slice())?;
+        let mut database = Database::open(&data_dir.join("psicodesk.db"), key.as_slice())?;
+        portable_backup::recover_interrupted_restore(&mut database, key.as_slice(), &data_dir)?;
         fs::create_dir_all(data_dir.join("backups"))?;
         fs::create_dir_all(data_dir.join("documents"))?;
         Ok(Self {

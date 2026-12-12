@@ -41,4 +41,5 @@ const authPluginImplementation: FastifyPluginAsync<AuthPluginOptions> = async (a
   });
 };
 
+/** Valida JWT e consulta o dispositivo antes de atribuir a identidade usada pelos serviços. */
 export const authPlugin = fp(authPluginImplementation, { name: 'psicodesk-auth' });

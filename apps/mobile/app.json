@@ -21,23 +21,38 @@
           "configureAndroidBackup": true,
           "faceIDPermission": "Permita ao PsicoDesk proteger o acesso aos dados da clínica."
         }
-      ]
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Permita ao PsicoDesk confirmar sua identidade para abrir os dados locais."
+        }
+      ],
+      "expo-notifications"
     ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.psicodesk.mobile",
       "buildNumber": "1",
-      "config": { "usesNonExemptEncryption": false }
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.psicodesk.mobile",
       "versionCode": 1,
       "allowBackup": false,
-      "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#087f70" },
-      "edgeToEdgeEnabled": true,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#087f70"
+      },
       "predictiveBackGestureEnabled": true
     },
-    "experiments": { "typedRoutes": true },
-    "extra": { "apiUrl": "" }
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "apiUrl": ""
+    }
   }
 }

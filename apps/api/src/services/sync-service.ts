@@ -5,10 +5,11 @@ import type { Principal, PullOutcome, PushOutcome } from '../domain/types.js';
 import type { SyncRepository } from '../repositories/contracts.js';
 import { requireScope } from './batch-service.js';
 
+/** Autoriza e encaminha o protocolo incremental legado de sincronização. */
 export class SyncService {
   constructor(private readonly repository: SyncRepository) {}
 
-  async push(principal: Principal, input: SyncPush): Promise<PushOutcome> {
+  async push(principal: Principal, input: SyncPush, requestId?: string): Promise<PushOutcome> {
     requireScope(principal, 'sync:write');
     if (input.deviceId !== principal.deviceId) throw errors.forbidden();
     for (const change of input.changes) {
@@ -20,7 +21,7 @@ export class SyncService {
       if (digest !== change.payloadHash.toLowerCase())
         throw errors.badRequest('Hash do payload cifrado não confere.');
     }
-    return this.repository.push(principal.clinicId, principal.deviceId, input);
+    return this.repository.push(principal.clinicId, principal.deviceId, input, requestId);
   }
 
   async pull(principal: Principal, cursor: string, limit: number): Promise<PullOutcome> {

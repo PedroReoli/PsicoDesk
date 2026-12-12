@@ -13,6 +13,7 @@ import type { BatchRepository } from '../repositories/contracts.js';
 const MAX_PAYLOAD_BYTES = 20 * 1024 * 1024;
 const MAX_RETENTION_MS = 7 * 24 * 60 * 60 * 1_000;
 
+/** Aplica regras de autorização, integridade e validade dos envelopes cifrados. */
 export class BatchService {
   constructor(
     private readonly repository: BatchRepository,
@@ -23,6 +24,7 @@ export class BatchService {
     principal: Principal,
     idempotencyKey: string,
     input: CreateBatch,
+    requestId?: string,
   ): Promise<{ batch: BatchMetadata; created: boolean }> {
     requireScope(principal, 'batches:write');
     if (input.originDeviceId !== principal.deviceId) throw errors.forbidden();
@@ -44,7 +46,13 @@ export class BatchService {
     const expiresAt = Date.parse(input.expiresAt);
     if (expiresAt <= now || expiresAt - now > MAX_RETENTION_MS)
       throw errors.badRequest('Expiração deve estar no futuro e limitada a 7 dias.');
-    const result = await this.repository.create(principal.clinicId, idempotencyKey, input, payload);
+    const result = await this.repository.create(
+      principal.clinicId,
+      idempotencyKey,
+      input,
+      payload,
+      requestId,
+    );
     return { batch: toMetadata(result.batch), created: result.created };
   }
 
@@ -67,12 +75,14 @@ export class BatchService {
   async payload(
     principal: Principal,
     batchId: string,
+    requestId?: string,
   ): Promise<{ payloadBase64: string; contentHash: string }> {
     requireScope(principal, 'batches:read');
     const batch = await this.repository.findPayload(
       principal.clinicId,
       principal.deviceId,
       batchId,
+      requestId,
     );
     if (!batch) throw errors.notFound();
     return {
@@ -85,6 +95,7 @@ export class BatchService {
     principal: Principal,
     batchId: string,
     input: AcknowledgeBatch,
+    requestId?: string,
   ): Promise<BatchMetadata> {
     requireScope(principal, 'batches:write');
     const batch = await this.repository.acknowledge(
@@ -92,14 +103,22 @@ export class BatchService {
       principal.deviceId,
       batchId,
       input,
+      requestId,
     );
     if (!batch) throw errors.notFound();
     return toMetadata(batch);
   }
 
-  async remove(principal: Principal, batchId: string): Promise<void> {
+  async remove(principal: Principal, batchId: string, requestId?: string): Promise<void> {
     requireScope(principal, 'batches:write');
-    if (!(await this.repository.softDelete(principal.clinicId, principal.deviceId, batchId)))
+    if (
+      !(await this.repository.softDelete(
+        principal.clinicId,
+        principal.deviceId,
+        batchId,
+        requestId,
+      ))
+    )
       throw errors.notFound();
   }
 }
@@ -108,6 +127,7 @@ function stripPadding(value: string): string {
   return value.replace(/=+$/, '');
 }
 
+/** Exige o escopo atual do dispositivo e retorna 403 quando ele não foi concedido. */
 export function requireScope(principal: Principal, scope: Principal['scopes'][number]): void {
   if (!principal.scopes.includes(scope)) throw errors.forbidden();
 }

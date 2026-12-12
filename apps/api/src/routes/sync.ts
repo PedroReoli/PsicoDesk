@@ -10,11 +10,13 @@ const pullQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(200),
 });
 
+/** Mantém as rotas legadas de envio e leitura incremental para clientes já implantados. */
 export function syncRoutes(service: SyncService, realtime: RealtimeHub): FastifyPluginAsync {
   return async (app) => {
     app.post(
       '/v1/sync/push',
       {
+        config: { auditAction: 'sync.legacy_push', auditInTransaction: true },
         preValidation: [app.authenticate],
         schema: {
           tags: ['sync'],
@@ -25,7 +27,11 @@ export function syncRoutes(service: SyncService, realtime: RealtimeHub): Fastify
         },
       },
       async (request) => {
-        const result = await service.push(request.principal, syncPushSchema.parse(request.body));
+        const result = await service.push(
+          request.principal,
+          syncPushSchema.parse(request.body),
+          request.id,
+        );
         if (result.acceptedChangeIds.length > 0)
           realtime.publish(
             request.principal.clinicId,
@@ -38,6 +44,7 @@ export function syncRoutes(service: SyncService, realtime: RealtimeHub): Fastify
     app.get(
       '/v1/sync/pull',
       {
+        config: { auditAction: 'sync.legacy_pull' },
         preValidation: [app.authenticate],
         schema: {
           tags: ['sync'],

@@ -1,4 +1,5 @@
 import type { Principal } from '../../domain/types.js';
+import { AuditWriteError } from '../../domain/errors.js';
 import type { DatabaseClient } from './database.js';
 
 export type AuditResult = 'success' | 'denied' | 'failure';
@@ -6,7 +7,8 @@ export type AuditResult = 'success' | 'denied' | 'failure';
 export interface AuditRequest {
   principal: Pick<Principal, 'clinicId' | 'deviceId'>;
   action: string;
-  requestId: string;
+  requestId?: string | undefined;
+  resource?: { type: string; id: string };
   status: number;
 }
 
@@ -25,22 +27,19 @@ interface AuditRow {
   createdAt: Date;
 }
 
+/** Contrato de gravação e consulta de metadados de auditoria filtrados pela clínica. */
 export interface AuditRepository {
   record(event: AuditRequest): Promise<void>;
   list(clinicId: string, query: AuditQuery): Promise<AuditRow[]>;
   summarize(clinicId: string, since: Date): Promise<Record<AuditResult, number>>;
 }
 
+/** Grava eventos e expõe uma projeção que exclui dados internos de auditoria. */
 export class PostgresAuditRepository implements AuditRepository {
   constructor(private readonly db: DatabaseClient) {}
 
-  async record({ principal, action, requestId, status }: AuditRequest) {
-    const result = status < 400 ? 'success' : status < 500 ? 'denied' : 'failure';
-    await this.db.query(
-      `INSERT INTO audit_events (clinic_id,device_id,action,resource_type,result,request_id,metadata)
-       VALUES ($1,$2,$3,'http_request',$4,$5,jsonb_build_object('status',$6::int))`,
-      [principal.clinicId, principal.deviceId, action, result, requestId, status],
-    );
+  record(event: AuditRequest) {
+    return recordAudit(this.db, event);
   }
 
   async list(clinicId: string, query: AuditQuery) {
@@ -64,5 +63,31 @@ export class PostgresAuditRepository implements AuditRepository {
     const totals = { success: 0, denied: 0, failure: 0 };
     for (const row of rows) totals[row.result] = Number(row.count);
     return totals;
+  }
+}
+
+/** Grava apenas metadados e aceita a mesma conexão usada para alterar o recurso auditado. */
+export async function recordAudit(
+  db: { query(sql: string, values: unknown[]): Promise<unknown> },
+  { principal, action, requestId, status, resource }: AuditRequest,
+) {
+  const result = status < 400 ? 'success' : status < 500 ? 'denied' : 'failure';
+  try {
+    await db.query(
+      `INSERT INTO audit_events (clinic_id,device_id,action,resource_type,resource_id,result,request_id,metadata)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,jsonb_build_object('status',$8::int))`,
+      [
+        principal.clinicId,
+        principal.deviceId,
+        action,
+        resource?.type ?? 'http_request',
+        resource?.id ?? null,
+        result,
+        requestId ?? null,
+        status,
+      ],
+    );
+  } catch {
+    throw new AuditWriteError();
   }
 }

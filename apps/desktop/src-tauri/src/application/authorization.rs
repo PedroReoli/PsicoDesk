@@ -13,6 +13,7 @@ pub enum Permission {
     ManageDocuments,
     ViewDashboard,
     ManageBackups,
+    ReadAudit,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -44,6 +45,7 @@ pub fn permits(role: &Role, permission: Permission) -> bool {
                 | ManageDocuments
                 | ViewDashboard
                 | ManageBackups
+                | ReadAudit
         ),
         Role::Admin => matches!(
             permission,
@@ -55,6 +57,7 @@ pub fn permits(role: &Role, permission: Permission) -> bool {
                 | ManageDocuments
                 | ViewDashboard
                 | ManageBackups
+                | ReadAudit
         ),
         Role::Psychologist => matches!(
             permission,
@@ -112,6 +115,7 @@ mod tests {
             ManageDocuments,
             ViewDashboard,
             ManageBackups,
+            ReadAudit,
         ];
         let cases = [
             (
@@ -125,6 +129,7 @@ mod tests {
                     ManageDocuments,
                     ViewDashboard,
                     ManageBackups,
+                    ReadAudit,
                 ],
             ),
             (
@@ -157,6 +162,20 @@ mod tests {
                     "unexpected permission {permission:?} for {role:?}"
                 );
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod audit_tests {
+    use super::{permits, Permission, Role};
+
+    #[test]
+    fn only_local_administrators_can_read_audits() {
+        assert!(permits(&Role::Owner, Permission::ReadAudit));
+        assert!(permits(&Role::Admin, Permission::ReadAudit));
+        for role in [Role::Psychologist, Role::Receptionist, Role::Finance] {
+            assert!(!permits(&role, Permission::ReadAudit));
         }
     }
 }

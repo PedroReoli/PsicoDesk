@@ -1,18 +1,13 @@
 import { useState } from 'react';
 import { Button } from '../../../design-system/primitives/Button';
 import { Input } from '../../../design-system/primitives/Input';
+import { toLocalDateTimeInput } from '../../../shared/localDateTime';
 import type {
   Appointment,
   AppointmentStatus,
   AppointmentUpdateInput,
 } from '../types/appointment.types';
 import styles from '../styles/scheduling.module.css';
-
-function localValue(value: string) {
-  const date = new Date(value);
-  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
-  return date.toISOString().slice(0, 16);
-}
 
 export function AppointmentActions({
   appointment,
@@ -23,8 +18,10 @@ export function AppointmentActions({
 }) {
   const [status, setStatus] = useState<AppointmentStatus>(appointment.status);
   const [reason, setReason] = useState(appointment.cancellationReason ?? '');
-  const [startsAt, setStartsAt] = useState(localValue(appointment.startsAt));
-  const [endsAt, setEndsAt] = useState(localValue(appointment.endsAt));
+  const [startsAt, setStartsAt] = useState(() =>
+    toLocalDateTimeInput(new Date(appointment.startsAt)),
+  );
+  const [endsAt, setEndsAt] = useState(() => toLocalDateTimeInput(new Date(appointment.endsAt)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function save() {

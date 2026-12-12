@@ -13,6 +13,7 @@ pub struct SyncConfig {
     pub peer_signing_public_key: String,
     pub peer_signing_key_fingerprint: String,
     pub key_id: String,
+    pub recipient_user_id: Option<String>,
     pub enabled: bool,
 }
 
@@ -26,6 +27,7 @@ pub struct UpdateSyncConfigInput {
     pub peer_signing_public_key: String,
     pub peer_signing_key_fingerprint: String,
     pub key_id: String,
+    pub recipient_user_id: Option<String>,
     pub device_secret: Option<String>,
     pub enabled: bool,
 }

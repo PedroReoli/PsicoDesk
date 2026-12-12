@@ -3,7 +3,12 @@ import { Button } from '../../../design-system/primitives/Button';
 import { Input } from '../../../design-system/primitives/Input';
 import { useAuthSession } from '../../auth/hooks/useAuthSession';
 import { settingsService } from '../services/settings.service';
-import type { SyncConfig, SyncDeviceIdentity, SyncStatus } from '../types/settings.types';
+import type {
+  ManagedUser,
+  SyncConfig,
+  SyncDeviceIdentity,
+  SyncStatus,
+} from '../types/settings.types';
 import styles from '../styles/settings.module.css';
 
 const empty: SyncConfig = {
@@ -14,6 +19,7 @@ const empty: SyncConfig = {
   peerSigningPublicKey: '',
   peerSigningKeyFingerprint: '',
   keyId: '',
+  recipientUserId: null,
   enabled: false,
 };
 
@@ -21,6 +27,7 @@ export function SyncSettingsPanel() {
   const { session } = useAuthSession();
   const [config, setConfig] = useState(empty);
   const [identity, setIdentity] = useState<SyncDeviceIdentity | null>(null);
+  const [users, setUsers] = useState<ManagedUser[]>([]);
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [deviceSecret, setDeviceSecret] = useState('');
   const [encryptionKey, setEncryptionKey] = useState('');
@@ -34,11 +41,13 @@ export function SyncSettingsPanel() {
       settingsService.getSyncConfig(token),
       settingsService.getSyncIdentity(token),
       settingsService.getSyncStatus(token),
+      settingsService.listUsers(token),
     ])
-      .then(([saved, ownIdentity, current]) => {
+      .then(([saved, ownIdentity, current, directory]) => {
         if (saved) setConfig(saved);
         setIdentity(ownIdentity);
         setStatus(current);
+        setUsers(directory.filter((user) => user.status === 'active'));
       })
       .catch((error: unknown) => {
         setMessage(error instanceof Error ? error.message : 'Falha ao carregar sincronização.');
@@ -115,6 +124,22 @@ export function SyncSettingsPanel() {
         </div>
       )}
       <div className={styles.syncGrid}>
+        <label>
+          Usuário local que vai usar o celular
+          <select
+            value={config.recipientUserId ?? ''}
+            onChange={(event) => {
+              field('recipientUserId', event.target.value);
+            }}
+          >
+            <option value="">Selecione um usuário ativo</option>
+            {users.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.displayName}
+              </option>
+            ))}
+          </select>
+        </label>
         <Input
           label="Endpoint HTTPS"
           value={config.endpoint}
@@ -183,7 +208,11 @@ export function SyncSettingsPanel() {
         >
           {config.enabled ? 'Sincronização habilitada' : 'Sincronização desabilitada'}
         </Button>
-        <Button disabled={busy} loading={busy} onClick={() => void save()}>
+        <Button
+          disabled={busy || !config.recipientUserId}
+          loading={busy}
+          onClick={() => void save()}
+        >
           Salvar pareamento
         </Button>
       </div>
@@ -197,7 +226,7 @@ export function SyncSettingsPanel() {
           }}
         />
         <Button
-          disabled={busy || !config.enabled || !status?.configured}
+          disabled={busy || !config.enabled || !config.recipientUserId || !status?.configured}
           onClick={() => void start()}
         >
           Iniciar

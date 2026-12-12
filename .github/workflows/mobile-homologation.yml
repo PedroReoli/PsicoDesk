@@ -1,0 +1,64 @@
+name: Gerar builds nativos mobile para homologação
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --include=dev
+      - run: npm run build:packages
+      - run: npm exec --workspace @psicodesk/mobile -- expo prebuild --platform android --no-install
+      - name: Compilar APK de desenvolvimento
+        working-directory: apps/mobile/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon :app:assembleDebug
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: psicodesk-android-desenvolvimento
+          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --include=dev
+      - run: npm run build:packages
+      - run: npm exec --workspace @psicodesk/mobile -- expo prebuild --platform ios --no-install
+      - name: Instalar pods
+        working-directory: apps/mobile/ios
+        run: pod install
+      - name: Compilar aplicativo de desenvolvimento para simulador
+        working-directory: apps/mobile/ios
+        run: |
+          xcodebuild -workspace PsicoDesk.xcworkspace -scheme PsicoDesk -sdk iphonesimulator \
+            -configuration Debug -derivedDataPath "$RUNNER_TEMP/psicodesk-ios" CODE_SIGNING_ALLOWED=NO build
+          ditto -c -k --keepParent "$RUNNER_TEMP/psicodesk-ios/Build/Products/Debug-iphonesimulator/PsicoDesk.app" \
+            "$RUNNER_TEMP/psicodesk-ios-simulador.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: psicodesk-ios-simulador
+          path: ${{ runner.temp }}/psicodesk-ios-simulador.zip
+          if-no-files-found: error

@@ -142,10 +142,8 @@ pub fn export_document(
         .lock()
         .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?;
     let document = db
-        .list_documents(None)
+        .find_document(&document_id)
         .map_err(CommandError::from)?
-        .into_iter()
-        .find(|item| item.id == document_id)
         .ok_or_else(|| CommandError::from(AppError::NotFound))?;
     if principal.role == Role::Psychologist {
         let patient_id = document

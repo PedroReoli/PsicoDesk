@@ -8,7 +8,6 @@ ENV_FILE=${ENV_FILE:-$API_DIR/.env.compose}
 COMPOSE_FILE=${COMPOSE_FILE:-$API_DIR/compose.dev.yaml}
 BACKUP_DIR=${BACKUP_DIR:-$API_DIR/.runtime/backups}
 BACKUP_MODE=${BACKUP_MODE:-compose}
-BACKUP_RETENTION_DAYS=${BACKUP_RETENTION_DAYS:-30}
 
 umask 077
 mkdir -p -- "$BACKUP_DIR"
@@ -34,8 +33,13 @@ case "$BACKUP_MODE" in
     compose exec -T postgres pg_restore --list < "$dump" >/dev/null
     ;;
   external)
+    : "${BACKUP_AGE_RECIPIENT:?informe o destinatário age para backups externos}"
     : "${PGSERVICE:?configure um servico libpq para o banco externo}"
-    pg_dump -Fc --no-owner --no-acl > "$dump"
+    set -- -Fc --no-owner --no-acl
+    if [ -n "${BACKUP_SNAPSHOT:-}" ]; then
+      set -- "$@" "--snapshot=$BACKUP_SNAPSHOT"
+    fi
+    pg_dump "$@" > "$dump"
     [ -s "$dump" ]
     pg_restore --list "$dump" >/dev/null
     ;;
@@ -46,9 +50,6 @@ if [ "${VERIFY_BACKUP:-0}" = 1 ]; then
   "$SCRIPT_DIR/verify-restore.sh" "$dump" >&2
 fi
 
-# Generate SHA256 checksum for integrity verification
-sha256sum "$dump" > "$temp_dir/postgres.dump.sha256"
-
 suffix=.dump
 if [ -n "${BACKUP_AGE_RECIPIENT:-}" ]; then
   age -r "$BACKUP_AGE_RECIPIENT" -o "$temp_dir/postgres.dump.age" "$dump"
@@ -56,8 +57,12 @@ if [ -n "${BACKUP_AGE_RECIPIENT:-}" ]; then
   suffix=.dump.age
 fi
 name=psicodesk-$(date -u +%Y%m%dT%H%M%SZ)-${temp_dir##*.}$suffix
-ln -- "$dump" "$BACKUP_DIR/$name"
+# The checksum covers the public artifact, including encryption when enabled.
+checksum=$(sha256sum < "$dump")
+printf '%s\n' "${checksum%% *}" > "$temp_dir/checksum"
+ln -- "$temp_dir/checksum" "$BACKUP_DIR/$name.sha256"
+if ! ln -- "$dump" "$BACKUP_DIR/$name"; then
+  rm -f -- "$BACKUP_DIR/$name.sha256"
+  exit 1
+fi
 printf '%s\n' "$BACKUP_DIR/$name"
-
-# Retention policy: remove backups older than BACKUP_RETENTION_DAYS
-find "$BACKUP_DIR" -maxdepth 1 -name 'psicodesk-*.dump*' -type f -mtime "+$BACKUP_RETENTION_DAYS" -delete 2>/dev/null || true

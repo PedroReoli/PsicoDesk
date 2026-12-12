@@ -56,19 +56,32 @@ const app = await buildApp({
   realtimeTickets: new RealtimeTicketService(),
 });
 
-const shutdown = async () => {
-  await app.close();
-  await database.close();
+let closing: Promise<void> | undefined;
+const shutdown = (exitCode: number) => {
+  if (exitCode !== 0) process.exitCode = exitCode;
+  closing ??= (async () => {
+    const timeout = setTimeout(() => process.exit(1), 15_000);
+    timeout.unref();
+    try {
+      await app.close();
+    } finally {
+      await database.close();
+      clearTimeout(timeout);
+    }
+  })().catch(() => {
+    app.log.error('shutdown failed');
+    process.exitCode = 1;
+  });
 };
-process.once('SIGINT', shutdown);
-process.once('SIGTERM', shutdown);
-process.on('unhandledRejection', (reason) => {
-  app.log.error({ reason }, 'unhandled rejection');
-  shutdown();
+process.once('SIGINT', () => shutdown(0));
+process.once('SIGTERM', () => shutdown(0));
+process.on('unhandledRejection', () => {
+  app.log.error('unhandled rejection');
+  shutdown(1);
 });
-process.on('uncaughtException', (error) => {
-  app.log.error({ error }, 'uncaught exception');
-  shutdown();
+process.on('uncaughtException', () => {
+  app.log.error('uncaught exception');
+  shutdown(1);
 });
 
 await app.listen({ host: config.HOST, port: config.PORT });

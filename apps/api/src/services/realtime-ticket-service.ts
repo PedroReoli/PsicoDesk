@@ -20,6 +20,7 @@ const defaultGenerators: RealtimeTicketGenerators = {
   now: () => Date.now(),
 };
 
+/** Emite e consome tickets de uso único para abrir conexões WebSocket. */
 export class RealtimeTicketService {
   private readonly tickets = new Map<string, TicketRecord>();
   private readonly ticketByDevice = new Map<string, string>();
