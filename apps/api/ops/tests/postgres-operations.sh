@@ -108,3 +108,7 @@ if AUDIT_ARCHIVE_REMOTE="vault:$fixture/vault" apps/api/ops/scripts/verify-audit
 fi
 grep -q 'checksum da auditoria divergente' "$fixture/checksum.log"
 echo 'Papéis separados, cópia cifrada e retenção após confirmação validados.'
+
+CLINIC_RUNTIME_ROLE=psico_runtime node apps/api/dist/migrate.js
+test "$(psql -XAt "$runtime_url" -c "SELECT has_table_privilege(current_user, 'clinic_entries', 'INSERT,UPDATE') AND has_table_privilege(current_user, 'clinic_sessions', 'DELETE') AND NOT has_table_privilege(current_user, 'clinic_entries', 'DELETE')")" = t
+CLINIC_TEST_DATABASE_URL="$DATABASE_URL" npm run test --workspace @psicodesk/api -- src/clinic/clinic.test.ts

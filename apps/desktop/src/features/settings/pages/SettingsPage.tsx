@@ -8,6 +8,7 @@ import { RestoreBackupPanel } from '../components/RestoreBackupPanel';
 import { UserForm } from '../components/UserForm';
 import { LocalAuditPanel } from '../components/LocalAuditPanel';
 import { SyncSettingsPanel } from '../components/SyncSettingsPanel';
+import { ClinicImportSettings } from '../components/ClinicImportSettings';
 import { RecoveryBackupSettings } from '../components/RecoveryBackupSettings';
 import { useSettings } from '../hooks/useSettings';
 import { formatBytes, type BackupInfo } from '../types/settings.types';
@@ -110,6 +111,7 @@ export default function SettingsPage() {
           </section>
           <SyncSettingsPanel />
           <RecoveryBackupSettings />
+          {session?.user.role === 'owner' && <ClinicImportSettings sessionToken={session.token} />}
           {(session?.user.role === 'owner' || session?.user.role === 'admin') && (
             <LocalAuditPanel sessionToken={session.token} userId={session.user.id} />
           )}

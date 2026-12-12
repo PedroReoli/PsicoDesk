@@ -1,3 +1,8 @@
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
 use aes_gcm::{
     aead::{Aead, KeyInit},
     Aes256Gcm, Nonce,
@@ -52,6 +57,36 @@ fn derive_document_key(local_key: &[u8]) -> Zeroizing<Vec<u8>> {
             .finalize()
             .to_vec(),
     )
+}
+
+pub(crate) fn safe_document_path(directory: &Path, stored_name: &str) -> Result<PathBuf, AppError> {
+    let path = Path::new(stored_name);
+    if path.components().count() != 1
+        || path.extension().and_then(|value| value.to_str()) != Some("psd")
+    {
+        return Err(AppError::Security("Caminho de documento inválido.".into()));
+    }
+    let stem = path
+        .file_stem()
+        .and_then(|value| value.to_str())
+        .ok_or_else(|| AppError::Security("Caminho de documento inválido.".into()))?;
+    uuid::Uuid::parse_str(stem)
+        .map_err(|_| AppError::Security("Caminho de documento inválido.".into()))?;
+    let canonical_directory = directory.canonicalize()?;
+    let candidate = directory.join(path);
+    let metadata = fs::symlink_metadata(&candidate)?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(AppError::Security(
+            "Documento deve ser um arquivo regular.".into(),
+        ));
+    }
+    let canonical = candidate.canonicalize()?;
+    if canonical.parent() != Some(canonical_directory.as_path()) {
+        return Err(AppError::Security(
+            "Documento fora do diretório gerenciado.".into(),
+        ));
+    }
+    Ok(canonical)
 }
 
 #[cfg(test)]

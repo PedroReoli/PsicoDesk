@@ -8,6 +8,10 @@ export const configSchema = z.object({
   HOST: z.string().default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(8787),
   DATABASE_URL: z.url(),
+  CLINIC_DATA_KEY: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/i)
+    .optional(),
   JWT_SECRET: z.string().min(32),
   DEVICE_SECRET_PEPPER: z.string().min(32),
   S3_REGION: z.string().min(1),

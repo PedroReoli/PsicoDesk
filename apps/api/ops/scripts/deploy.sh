@@ -12,7 +12,8 @@ OPS_DIR=$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd)
 
 run_migrations() {
   if [ -n "${MIGRATION_DATABASE_URL:-}" ]; then
-    DATABASE_URL=$MIGRATION_DATABASE_URL compose run --rm -T --no-deps -e DATABASE_URL api node dist/deploy-migrate.js "$@"
+    DATABASE_URL=$MIGRATION_DATABASE_URL CLINIC_RUNTIME_ROLE=${CLINIC_RUNTIME_ROLE:-} \
+      compose run --rm -T --no-deps -e DATABASE_URL -e CLINIC_RUNTIME_ROLE api node dist/deploy-migrate.js "$@"
   else
     compose run --rm -T --no-deps api node dist/deploy-migrate.js "$@"
   fi
@@ -108,7 +109,7 @@ fi
 if [ -n "$previous" ]; then
   echo "Publicação falhou. Restaurando a imagem anterior com o schema atual." >&2
   if PSICODESK_API_IMAGE=$previous compose up -d --no-deps --wait --wait-timeout 120 api &&
-    smoke "$SMOKE_BASE_URL"; then
+    SMOKE_CLINIC=0 smoke "$SMOKE_BASE_URL"; then
     record_image "$state_dir" current-image "$previous"
   else
     echo "Rollback exige intervenção" >&2

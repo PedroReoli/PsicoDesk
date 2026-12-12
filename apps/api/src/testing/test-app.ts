@@ -49,7 +49,7 @@ const allScopes: readonly Scope[] = [
 /** Monta a API com dependências em memória e identidades conhecidas pelos testes. */
 export async function buildDeterministicTestApp(
   options: Pick<AppDependencies, 'production' | 'trustedProxy'> &
-    Partial<Pick<AppDependencies, 'auditRepository'>> & {
+    Partial<Pick<AppDependencies, 'auditRepository' | 'clinic'>> & {
       logger?: FastifyBaseLogger | boolean;
     } = {},
 ) {

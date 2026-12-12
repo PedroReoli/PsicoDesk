@@ -50,6 +50,7 @@ pub fn run() {
             commands::scheduling::list_schedule_professionals,
             commands::scheduling::create_appointment,
             commands::scheduling::update_appointment_status,
+            commands::clinic::send_clinic_import,
             commands::clinical::list_clinical_records,
             commands::clinical::create_clinical_record,
             commands::clinical::create_clinical_amendment,

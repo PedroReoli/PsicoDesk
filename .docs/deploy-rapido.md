@@ -2,6 +2,8 @@
 
 A API e o mobile são opcionais. O desktop usa o banco local e funciona sem VPS. Este guia publica a API com Docker Compose, Caddy, PostgreSQL externo e armazenamento S3 privado. Comece em staging com dados sintéticos.
 
+Para publicar o portal Multi-PC e criar a primeira clínica, use o [roteiro com deploy-clinica.sh](vps-clinica.md).
+
 ## 1. Preparar o host uma vez
 
 Na VPS Linux, instale Docker Compose, Bash, curl, flock, os clientes PostgreSQL da mesma versão principal do servidor, age e rclone. Use um usuário operacional com acesso ao Docker. Após obter o checkout autorizado no host, execute na raiz do repositório.

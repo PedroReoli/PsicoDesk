@@ -1,3 +1,5 @@
+import { ClinicImport } from './clinic/import.js';
+import { ClinicService } from './clinic/service.js';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { S3StorageAdapter } from './adapters/storage/s3-storage.js';
@@ -38,6 +40,14 @@ const app = await buildApp({
   production: config.NODE_ENV === 'production',
   ...(config.TRUSTED_PROXY ? { trustedProxy: config.TRUSTED_PROXY } : {}),
   jwtSecret: config.JWT_SECRET,
+  ...(config.CLINIC_DATA_KEY
+    ? {
+        clinic: {
+          service: new ClinicService(database, config.CLINIC_DATA_KEY),
+          importer: new ClinicImport(database, config.CLINIC_DATA_KEY),
+        },
+      }
+    : {}),
   healthRepository: new PostgresHealthRepository(database),
   authService,
   deviceRegistrationService: new DeviceRegistrationService(

@@ -81,12 +81,28 @@ async function applyMigrations() {
   }
 }
 
+async function grantClinicRuntime(role: string) {
+  const { rows } = await client.query<{ identifier: string }>(
+    'SELECT quote_ident(rolname) AS identifier FROM pg_roles WHERE rolname=$1',
+    [role],
+  );
+  const identifier = rows[0]?.identifier;
+  if (!identifier) throw new Error('O papel CLINIC_RUNTIME_ROLE não existe.');
+  await client.query(`
+    GRANT SELECT ON clinics TO ${identifier};
+    GRANT SELECT, INSERT, UPDATE ON clinic_roles, clinic_staff, clinic_entries TO ${identifier};
+    GRANT SELECT, INSERT, DELETE ON clinic_sessions, clinic_patient_links TO ${identifier};
+    GRANT SELECT, INSERT, UPDATE, DELETE ON clinic_imports TO ${identifier};
+  `);
+}
+
 try {
   if (backupMode?.[1] === 'verify') {
     await verifyBackupLock(backupMode[2]!);
     process.stdout.write('Origem do backup PostgreSQL confirmada.\n');
   } else {
     await applyMigrations();
+    if (process.env.CLINIC_RUNTIME_ROLE) await grantClinicRuntime(process.env.CLINIC_RUNTIME_ROLE);
   }
 } finally {
   await client.query('SELECT pg_advisory_unlock($1)', [8_614_207]).catch(() => undefined);

@@ -10,11 +10,15 @@ Suíte open source para gestão de clínicas de psicologia. O desktop Windows fu
 - `packages/contracts`: contratos tipados entre a interface e os comandos Tauri.
 - `packages/sync-protocol`: schemas compartilhados do protocolo de sincronização.
 
+## Clínica Multi-PC
+
+O portal opcional em `/clinic/` permite trabalhar na mesma base em vários computadores. Cada clínica configura cargos e convida a própria equipe. O desktop Windows continua disponível para uso offline, com migração inicial para o portal quando necessário. [Publicar na VPS](.docs/vps-clinica.md) · [Migração e homologação](.docs/clinica-multipc.md)
+
 ## Segurança e privacidade
 
 O desktop usa SQLCipher, protege a chave local com DPAPI no Windows, deriva senhas com Argon2 e aplica autorização no backend Rust. Prontuários não são sobrescritos: correções são adendos auditáveis. Backups portáteis usam uma senha independente do perfil Windows. A sincronização é desabilitada por padrão e o aplicativo continua funcional sem API.
 
-A API isola recursos por clínica e dispositivo, usa tokens curtos, idempotência, rate limit e tickets WebSocket de uso único. Ela recebe somente envelopes já cifrados e assinados pelos clientes; não recebe a chave de sincronização, a chave privada ou o conteúdo clínico em texto legível. PostgreSQL/S3 reais e a revisão jurídica ainda exigem homologação antes do uso com dados clínicos reais.
+A API de sincronização isola recursos por clínica e dispositivo, usa tokens curtos, idempotência, rate limit e tickets WebSocket de uso único. Ela recebe somente envelopes já cifrados e assinados pelos clientes; não recebe a chave de sincronização, a chave privada ou o conteúdo clínico em texto legível. PostgreSQL/S3 reais e a revisão jurídica ainda exigem homologação antes do uso com dados clínicos reais.
 
 ## Requisitos de desenvolvimento
 

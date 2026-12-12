@@ -55,8 +55,11 @@ MOCK
 cat > "$fixture/bin/curl" <<'MOCK'
 #!/bin/sh
 set -eu
+for argument do url=$argument; done
 if [ "${FAIL_READINESS:-0}" = 1 ] && [ "$(cat "$ACTIVE_IMAGE")" = "$TARGET_IMAGE" ]; then
   printf '%s' 503
+elif [ "${FAIL_CLINIC:-0}" = 1 ] && [ "$url" = "$SMOKE_BASE_URL/clinic/" ]; then
+  printf '%s' 404
 else
   printf '%s' 200
 fi
@@ -88,5 +91,7 @@ test "$(cat "$RELEASE_STATE_DIR/current-image")" = "$TARGET_IMAGE"
 
 if FAIL_READINESS=1 "$deploy" "$TARGET_IMAGE"; then exit 1; fi
 test "$(cat "$EVENTS")" = "$(printf '%s\n' verified backed-up migrated "up $TARGET_IMAGE" "up $OLD_IMAGE")"
+test "$(cat "$RELEASE_STATE_DIR/current-image")" = "$OLD_IMAGE"
+if SMOKE_CLINIC=1 FAIL_CLINIC=1 "$deploy" "$TARGET_IMAGE"; then exit 1; fi
 test "$(cat "$RELEASE_STATE_DIR/current-image")" = "$OLD_IMAGE"
 echo 'Bloqueio antes da cópia, perda de sessão, publicação e rollback simulados.'

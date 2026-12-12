@@ -22,6 +22,11 @@ smoke() {
   status=$(curl --proto '=https' --fail --silent --show-error --max-time 10 \
     --retry 6 --retry-all-errors --output /dev/null --write-out '%{http_code}' "${1%/}/ready") || return
   [ "$status" = 200 ] || return 1
+  if [ "${SMOKE_CLINIC:-0}" = 1 ]; then
+    status=$(curl --proto '=https' --fail --silent --show-error --max-time 10 \
+      --retry 3 --retry-all-errors --output /dev/null --write-out '%{http_code}' "${1%/}/clinic/") || return
+    [ "$status" = 200 ] || return 1
+  fi
   if [ -n "${SMOKE_DEVICE_FILE:-}" ]; then
     node "$SCRIPT_DIR/smoke-device.mjs" "$1" "$SMOKE_DEVICE_FILE"
   fi

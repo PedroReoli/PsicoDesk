@@ -1,0 +1,220 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #172b28;
+  background: #f5f7f6;
+  --paper: #fff;
+  --line: #d3ded9;
+  --accent: #18594c;
+  --muted: #46625a;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  letter-spacing: -0.045em;
+}
+h2 {
+  font-size: 1.2rem;
+}
+h3 {
+  font-size: 1rem;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button,
+input,
+select,
+textarea {
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.65rem 0.75rem;
+}
+button {
+  cursor: pointer;
+  color: var(--accent);
+  background: white;
+  font-weight: 650;
+}
+button:hover {
+  background: #edf6f1;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+button.primary,
+button[aria-current='page'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+:focus-visible {
+  outline: 3px solid #167f6d;
+  outline-offset: 2px;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  color: inherit;
+  background: white;
+}
+input[type='checkbox'] {
+  width: auto;
+  margin: 0 0.45rem 0 0;
+}
+textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+label {
+  display: grid;
+  gap: 0.3rem;
+  color: #2a473e;
+  font-weight: 600;
+}
+label.check {
+  display: block;
+}
+form,
+section.stack {
+  display: grid;
+  gap: 0.9rem;
+}
+form > button,
+section.stack > button {
+  justify-self: start;
+}
+.app-header {
+  background: #102f28;
+  color: white;
+  padding: 1.2rem max(1.2rem, calc((100vw - 77rem) / 2));
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.app-header span {
+  display: block;
+  color: #bfdbd0;
+  font-size: 0.88rem;
+}
+.shell {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 2rem;
+  max-width: 80rem;
+  margin: auto;
+  padding: 2rem 1.5rem;
+}
+nav {
+  display: grid;
+  align-content: start;
+  gap: 0.45rem;
+}
+nav button {
+  text-align: left;
+}
+.content {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  min-width: 0;
+}
+.toolbar {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.toolbar h1 {
+  margin-right: auto;
+}
+.card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  padding: 1.25rem;
+}
+.login {
+  width: min(calc(100% - 2rem), 30rem);
+  margin: 7vh auto;
+}
+.login h1 {
+  margin-bottom: 0.35rem;
+}
+.login p {
+  margin-bottom: 1.2rem;
+}
+.login form {
+  margin-top: 1.15rem;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.8rem;
+}
+.status,
+small,
+.muted {
+  color: var(--muted);
+}
+.status:empty {
+  display: none;
+}
+[role='alert'] {
+  color: #9a3229;
+}
+.items {
+  display: grid;
+  gap: 0.7rem;
+}
+.item {
+  display: grid;
+  gap: 0.55rem;
+  overflow-wrap: anywhere;
+}
+.item p {
+  white-space: pre-wrap;
+}
+.item .actions {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+fieldset {
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.9rem;
+}
+legend {
+  font-weight: 650;
+}
+@media (max-width: 700px) {
+  .shell {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    padding: 1rem;
+  }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}

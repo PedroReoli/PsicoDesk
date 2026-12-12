@@ -1,6 +1,7 @@
 pub mod audit;
 pub mod auth;
 pub mod backup;
+pub mod clinic;
 pub mod clinical;
 pub mod documents;
 pub mod finance;

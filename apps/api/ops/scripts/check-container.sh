@@ -32,6 +32,10 @@ API_PORT=0
 ENV
 # Override the fixed dev volume names so this test cannot touch local data.
 cat > "$fixture/override.yaml" <<'YAML'
+services:
+  api:
+    environment:
+      CLINIC_DATA_KEY: '9191919191919191919191919191919191919191919191919191919191919191'
 volumes:
   postgres-data:
     name: ${COMPOSE_PROJECT_NAME}-postgres
@@ -50,6 +54,9 @@ trap 'exit 1' HUP INT TERM
 compose up --build -d --wait --wait-timeout 180 api
 port=$(compose port api 8787)
 curl --fail --silent "http://$port/ready"
+curl --fail --silent "http://$port/clinic/" | grep -q 'PsicoDesk Clínica'
+curl --fail --silent --output /dev/null "http://$port/clinic/app.js"
+curl --fail --silent --output /dev/null "http://$port/clinic/styles.css"
 compose exec -T api node --input-type=module < "$SCRIPT_DIR/check-sync.mjs"
 
 # The same candidate image verifies an actual source session and rejects a different database.

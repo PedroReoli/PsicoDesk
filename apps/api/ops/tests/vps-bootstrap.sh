@@ -11,6 +11,13 @@ printf '%s\n' '# fixture preservado' >> "$destination/.release.env"
 "$ops/scripts/bootstrap-vps.sh" install "$destination"
 grep -q 'fixture preservado' "$destination/.release.env"
 test "$(stat -c %a "$destination/.env.production")" = 600
+clinic="$destination/scripts/deploy-clinica.sh"
+"$clinic" preparar "$destination"
+grep -Eq '^CLINIC_DATA_KEY=[0-9a-f]{64}$' "$destination/.env.production"
+cp "$destination/.env.production" "$fixture/clinic.env"
+"$clinic" preparar "$destination"
+cmp -s "$fixture/clinic.env" "$destination/.env.production"
+test "$(stat -c %a "$destination/.env.production")" = 600
 
 mkdir "$fixture/bin"
 for tool in docker curl psql pg_dump pg_restore age rclone; do
@@ -20,7 +27,8 @@ chmod +x "$fixture"/bin/*
 export PATH="$fixture/bin:$PATH"
 if "$destination/scripts/bootstrap-vps.sh" check "$destination"; then exit 1; fi
 # O fixture cobre o preflight sem acesso a serviços ou credenciais reais.
-printf '%s\n' 'API_DOMAIN=sync.fixture.test' > "$destination/.env.production"
+sed -n '/^CLINIC_DATA_KEY=/p' "$fixture/clinic.env" > "$destination/.env.production"
+printf '%s\n' 'API_DOMAIN=sync.fixture.test' >> "$destination/.env.production"
 printf '%s\n' 'SMOKE_BASE_URL=https://sync.fixture.test' > "$destination/.release.env"
 "$destination/scripts/bootstrap-vps.sh" check "$destination"
 chmod 644 "$destination/.release.env"
@@ -33,6 +41,8 @@ ENV
 cat > "$destination/scripts/deploy.sh" <<'SH'
 #!/bin/sh
 printf '%s\n' "$@" > "$TEST_CALL"
+printf '%s\n' "${FIRST_DEPLOY_EMPTY_DATABASE:-0}" "${SMOKE_CLINIC:-0}" > "$TEST_CALL.flags"
+
 SH
 export TEST_CALL=$fixture/call
 digest=ghcr.io/example/psicodesk-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -41,6 +51,15 @@ SSH_ORIGINAL_COMMAND="$destination/scripts/deploy-from-ci.sh --dry-run $digest" 
 test "$(cat "$TEST_CALL")" = "$(printf '%s\n' --dry-run "$digest")"
 if SSH_ORIGINAL_COMMAND="$destination/scripts/deploy-from-ci.sh --dry-run ghcr.io/other/api@sha256:abc" \
   "$destination/scripts/deploy-from-ci.sh"; then exit 1; fi
+
+"$clinic" conferir "$digest"
+test "$(cat "$TEST_CALL")" = "$(printf '%s\n' --dry-run "$digest")"
+"$clinic" publicar --primeiro-deploy "$digest"
+test "$(cat "$TEST_CALL")" = "$digest"
+test "$(cat "$TEST_CALL.flags")" = "$(printf '%s\n' 1 1)"
+"$clinic" publicar "$digest"
+test "$(cat "$TEST_CALL.flags")" = "$(printf '%s\n' 0 1)"
+if "$clinic" criar-clinica "Clínica fixture" "Titular" titular; then exit 1; fi
 
 export OPS_ALERT_WEBHOOK_FILE=$fixture/webhook
 printf '%s\n' 'https://alerts.example.test/webhook' > "$OPS_ALERT_WEBHOOK_FILE"

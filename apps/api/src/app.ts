@@ -27,9 +27,13 @@ import type { SyncService } from './services/sync-service.js';
 import type { UploadService } from './services/upload-service.js';
 import type { AuditRepository } from './repositories/postgres/audit-repository.js';
 import { auditRoutes } from './routes/audit.js';
+import { clinicRoutes } from './clinic/routes.js';
+import type { ClinicImport } from './clinic/import.js';
+import type { ClinicService } from './clinic/service.js';
 
 export interface AppDependencies {
   jwtSecret: string;
+  clinic?: { service: ClinicService; importer: ClinicImport };
   healthRepository: HealthRepository;
   authService: AuthService;
   deviceRegistrationService: DeviceRegistrationService;
@@ -174,6 +178,15 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
     realtimeRoutes(dependencies.realtime, dependencies.realtimeTickets, dependencies.authService),
   );
   await app.register(auditRoutes(dependencies.auditRepository));
+  if (dependencies.clinic) {
+    await app.register(
+      clinicRoutes(
+        dependencies.clinic.service,
+        dependencies.clinic.importer,
+        Boolean(dependencies.production),
+      ),
+    );
+  }
   await app.ready();
   return app;
 }

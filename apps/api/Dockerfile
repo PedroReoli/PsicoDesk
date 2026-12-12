@@ -42,6 +42,8 @@ COPY --from=build --chown=node:node /workspace/packages/sync-protocol/dist ./pac
 
 COPY --from=build --chown=node:node /workspace/apps/api/migrations ./apps/api/migrations
 
+COPY --from=build --chown=node:node /workspace/apps/api/clinic-web ./apps/api/clinic-web
+
 USER node
 WORKDIR /workspace/apps/api
 EXPOSE 8787
