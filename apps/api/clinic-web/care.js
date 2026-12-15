@@ -165,6 +165,98 @@ const speechVisits = [
     'Documentos entregues e pendências',
   ]),
 ];
+const therapyContext = [
+  platform,
+  home,
+  conditional(
+    'Privacidade, adequação do canal e alternativa em caso de interrupção',
+    'modality',
+    'Remoto',
+  ),
+];
+const therapyVisits = [
+  guided('Entrevista inicial de psicoterapia', [
+    ...therapyContext,
+    required('Demanda, contexto e expectativas'),
+    required('Objetivos iniciais e recursos de apoio'),
+    choice('Participação de responsável', [
+      'Não se aplica',
+      'Autorização registrada',
+      'Autorização pendente',
+    ]),
+    conditional(
+      'Vínculo do responsável e referência da autorização',
+      'Participação de responsável',
+      'Autorização registrada',
+    ),
+    conditional(
+      'Providências antes de prosseguir',
+      'Participação de responsável',
+      'Autorização pendente',
+    ),
+    required('Limites do sigilo e formas de comunicação'),
+    choice('Decisão sobre o acompanhamento', [
+      'Planejar acompanhamento',
+      'Continuar avaliação',
+      'Encaminhar',
+    ]),
+    conditional(
+      'Frequência, duração e acordos de revisão',
+      'Decisão sobre o acompanhamento',
+      'Planejar acompanhamento',
+    ),
+    conditional(
+      'Questões em aberto e próximo contato',
+      'Decisão sobre o acompanhamento',
+      'Continuar avaliação',
+    ),
+    conditional(
+      'Motivo, destino e continuidade do cuidado',
+      'Decisão sobre o acompanhamento',
+      'Encaminhar',
+    ),
+  ]),
+  guided('Evolução em psicoterapia', [
+    ...therapyContext,
+    required('Objetivo trabalhado e evolução relevante'),
+    required('Intervenções e resposta observada'),
+    choice('Andamento da sessão', ['Concluída', 'Interrompida']),
+    conditional('Circunstâncias e providências de contato', 'Andamento da sessão', 'Interrompida'),
+    choice('Articulação com a rede', ['Não realizada', 'Realizada', 'Pendente']),
+    conditional(
+      'Destinatário, finalidade e síntese comunicada',
+      'Articulação com a rede',
+      'Realizada',
+    ),
+    conditional('Ação combinada, responsável e prazo', 'Articulação com a rede', 'Pendente'),
+    required('Acordos e continuidade'),
+  ]),
+  guided('Revisão do plano de psicoterapia', [
+    ...therapyContext,
+    required('Período e objetivos revistos'),
+    required('Indicadores de evolução, limites e percepção da pessoa atendida'),
+    choice('Revisão do acompanhamento', ['Manter', 'Ajustar', 'Preparar encerramento']),
+    conditional(
+      'Objetivos atualizados, estratégias e frequência',
+      'Revisão do acompanhamento',
+      'Ajustar',
+    ),
+    conditional(
+      'Preparação, recursos de apoio e transição',
+      'Revisão do acompanhamento',
+      'Preparar encerramento',
+    ),
+    required('Fundamentação, devolutiva e próxima revisão'),
+  ]),
+  guided('Encerramento de psicoterapia', [
+    choice('Desfecho', ['Conclusão acordada', 'Interrupção', 'Perda de contato', 'Transferência']),
+    required('Período, evolução e motivo do encerramento'),
+    conditional('Tentativas de contato e resultado', 'Desfecho', 'Perda de contato'),
+    conditional('Destino, comunicação autorizada e pendências', 'Desfecho', 'Transferência'),
+    conditional('Circunstâncias e providências', 'Desfecho', 'Interrupção'),
+    required('Orientações, apoio e possibilidades de continuidade'),
+  ]),
+];
 const psychologyVisits = [
   guided('Planejamento da avaliação psicológica', [
     required('Demanda, contexto e finalidade'),
@@ -580,6 +672,7 @@ const nurseCheck = guided('Checagem de cuidados pelo enfermeiro', [platform, hom
 const rulesByTitle = new Map(
   [
     ...speechVisits,
+    ...therapyVisits,
     ...psychologyVisits,
     ...medicalVisits,
     ...psychiatryVisits,
@@ -888,6 +981,7 @@ const templates = [
       'Decisões, responsáveis e prazo',
     ],
   ],
+  ...therapyVisits.map(({ title, fields }) => [title, therapy, fields]),
   ...psychologyVisits.map(({ title, fields }) => [title, psychology, fields]),
   [
     'Sessão de psicoterapia',
@@ -1104,6 +1198,9 @@ export function careEditor(container, discipline, author) {
     if (rehabilitationVisits.some((item) => item.title === title))
       help.textContent +=
         ' Confira o CREFITO do responsável. Em estágio, registre a supervisão e providencie as assinaturas externas. Use Medidas para comparar resultados e Metas para acompanhar o plano.';
+    if (therapyVisits.some((item) => item.title === title) || title === 'Sessão de psicoterapia')
+      help.textContent +=
+        ' Compartilhe apenas a síntese necessária. Evite transcrições, detalhes íntimos e identificação de terceiros. Registre autorizações em Consentimentos. Este formulário não concede autorização nem altera a agenda.';
     if (psychologyVisits.some((item) => item.title === title))
       help.textContent +=
         ' Não transcreva itens, respostas, protocolos de testes ou dados privativos. O registro de entrega da via assinada fica em Meus relatórios clínicos.';

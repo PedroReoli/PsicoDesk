@@ -1437,6 +1437,54 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     );
   }, 20000);
 
+  test('psicoterapia protege síntese, valida transferência e respeita mudança de perfil', async () => {
+    const { cookie, pc2, person, profileUrl } = await linkedTeam();
+    const patient = (
+      await api('POST', 'entries/patients', cookie, { data: { name: 'Pessoa fictícia' } })
+    ).json().id;
+    const path = 'patients/' + patient + '/encounters';
+    const links = 'patients/' + patient + '/links';
+    const input = {
+      requestId: randomUUID(),
+      template: 'Encerramento de psicoterapia',
+      occurredAt: '2025-08-05T12:00:00Z',
+      modality: 'Registro documental',
+      fields: {
+        Desfecho: 'Transferência',
+        'Período, evolução e motivo do encerramento': 'Síntese fictícia reservada',
+        'Orientações, apoio e possibilidades de continuidade': 'Contato com o próximo serviço',
+      },
+    };
+    const valid = {
+      ...input,
+      fields: {
+        ...input.fields,
+        'Destino, comunicação autorizada e pendências': 'Equipe de referência fictícia',
+      },
+    };
+    await api('PUT', profileUrl, cookie, {
+      discipline: 'Psicoterapia',
+      registration: 'Identificação fictícia',
+    });
+    await api('POST', path, pc2, valid, 403);
+    await api('PUT', links, cookie, [person.id]);
+    await api('POST', path, pc2, input, 400);
+    await api(
+      'POST',
+      path,
+      pc2,
+      { ...valid, fields: { ...valid.fields, 'Tentativas de contato e resultado': 'Oculto' } },
+      400,
+    );
+    await api('POST', path, pc2, valid);
+    const rows = (await api('GET', path, pc2)).json().items;
+    expect(rows).toHaveLength(1);
+    expect(rows[0].data.encounter.fields).toEqual(valid.fields);
+    expect((await api('GET', 'audit', cookie)).body).not.toContain('Síntese fictícia reservada');
+    await api('PUT', profileUrl, cookie, { discipline: 'Nutrição', registration: 'CRN fictício' });
+    await api('POST', path, pc2, { ...valid, requestId: randomUUID() }, 400);
+  }, 20000);
+
   test('fono valida avaliação remota, etapa inconclusiva e encerramento com vínculo atual', async () => {
     const { cookie, pc2, person, profileUrl } = await linkedTeam();
     const patient = (
