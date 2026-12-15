@@ -100,7 +100,8 @@
   line-height: 1.5;
 }
 .care :is(select, input, textarea),
-.label input {
+.label input,
+.filters select {
   font: inherit;
   font-weight: 400;
   padding: 12px;
@@ -154,4 +155,14 @@
       transform: translateY(0);
     }
   }
+}
+
+.filters {
+  display: grid;
+  align-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 14px;
+}
+.filters :is(label, input, select) {
+  min-width: 0;
 }

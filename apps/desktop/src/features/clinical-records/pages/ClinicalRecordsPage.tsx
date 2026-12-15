@@ -5,7 +5,8 @@ import { Groups } from '../components/Groups';
 import { Consents } from '../components/Consents';
 import { Observations } from '../components/Observations';
 import { FollowUps } from '../components/FollowUps';
-import { useCallback, useState } from 'react';
+import { historyEntry, historyFilter } from '../../../../../api/clinic-web/history-filter.js';
+import { useCallback, useState, useMemo } from 'react';
 import { PageHeader } from '../../../design-system/composites/PageHeader';
 import { RightPanel } from '../../../design-system/composites/RightPanel';
 import { EmptyState } from '../../../design-system/composites/EmptyState';
@@ -133,28 +134,32 @@ function History({
   const canWrite =
     !!session && (!session.localRole || session.localRole.policy.records === 'write');
   const [query, setQuery] = useState('');
+  const [author, setAuthor] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [kind, setKind] = useState('');
+  function clearFilters() {
+    setQuery('');
+    setAuthor('');
+    setFrom('');
+    setTo('');
+    setKind('');
+  }
   const [panel, setPanel] = useState<'new' | 'amend' | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const { records, loading, error, reload, create, amend } = useClinicalRecords(
     patientId,
     restricted,
   );
-  const normalize = (value: string) =>
-    value
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase();
-  const visible = records.filter(
-    (record) =>
-      record.patientId === patientId &&
-      normalize(
-        [
-          record.authorName,
-          record.body,
-          new Date(record.createdAt).toLocaleDateString('pt-BR'),
-        ].join(' '),
-      ).includes(normalize(query.trim())),
+  const index = useMemo(
+    () =>
+      records
+        .filter((record) => record.patientId === patientId)
+        .map((record) => ({ record, entry: historyEntry(record) })),
+    [records, patientId],
   );
+  const filter = historyFilter({ query, author, from, to, kind });
+  const visible = index.filter(({ entry }) => filter.matches(entry)).map(({ record }) => record);
   return (
     <section className={styles.page}>
       <PageHeader
@@ -185,7 +190,7 @@ function History({
             selectPatient(value);
             setPanel(null);
             setSelected(null);
-            setQuery('');
+            clearFilters();
           }}
           loading={patients.loading}
           error={patients.error}
@@ -264,16 +269,68 @@ function History({
         </div>
       )}
       {patientId && (
-        <label className={styles.label}>
-          Pesquisar por profissional, data, instrumento ou texto
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-            }}
-          />
-        </label>
+        <div className={styles.filters}>
+          <label className={styles.label}>
+            Pesquisar por profissional, data, instrumento ou texto
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+              }}
+            />
+          </label>
+          {!restricted && (
+            <label className={styles.label}>
+              Profissional responsável
+              <input
+                value={author}
+                onChange={(event) => {
+                  setAuthor(event.target.value);
+                }}
+              />
+            </label>
+          )}
+          <label className={styles.label}>
+            Registrado a partir de
+            <input
+              type="date"
+              value={from}
+              onChange={(event) => {
+                setFrom(event.target.value);
+              }}
+            />
+          </label>
+          <label className={styles.label}>
+            Registrado até
+            <input
+              type="date"
+              value={to}
+              onChange={(event) => {
+                setTo(event.target.value);
+              }}
+            />
+          </label>
+          <label className={styles.label}>
+            Tipo de lançamento
+            <select
+              value={kind}
+              onChange={(event) => {
+                setKind(event.target.value);
+              }}
+            >
+              <option value="">Todos</option>
+              <option value="original">Registros originais</option>
+              <option value="amendment">Adendos</option>
+            </select>
+          </label>
+          <Button variant="secondary" onClick={clearFilters}>
+            Limpar filtros
+          </Button>
+        </div>
+      )}
+      {patientId && filter.invalid && (
+        <p role="alert">A data inicial deve ser anterior ou igual à data final.</p>
       )}
       {patientId && !restricted && !loading && !error && records.length > 0 && (
         <DentalHistory patientId={patientId} records={records} />
@@ -311,7 +368,13 @@ function History({
         />
       ) : (
         <div className={styles.timeline}>
-          {!visible.length && <p role="status">Nenhum registro encontrado.</p>}
+          {!filter.invalid && filter.active && (
+            <p role="status">
+              {visible.length
+                ? String(visible.length) + ' resultado(s) em todo o histórico selecionado'
+                : 'Nenhum registro encontrado.'}
+            </p>
+          )}
           {visible.map((record) => (
             <article key={record.id} className={styles.record}>
               <div className={styles.meta}>
