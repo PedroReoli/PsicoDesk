@@ -143,6 +143,21 @@ Use o perfil **Nutrição**. Cadastre o conselho com região e número, por exem
 4. Salve a minuta privada. Para corrigir, use **Criar nova versão** antes da entrega. Revise, imprima a minuta e providencie a assinatura externa. Registre a entrega e a referência da via assinada. A via privada não gera entrada automática no prontuário.
 5. Na consulta seguinte, use **Retorno nutricional** no prontuário. Em **Preparar relatório → Relatório nutricional**, descreva o período, os indicadores, a intervenção, a resposta e os próximos passos conforme a finalidade e o destinatário.
 
+## Cuidado farmacêutico e conciliação
+
+No perfil **Farmácia**, use **Consulta farmacêutica** para registrar objetivos, fontes, uso relatado, possíveis barreiras e plano. Na transição entre serviços, abra **Conciliação farmacêutica**. Compare os relatos do paciente ou cuidador com a documentação disponível e registre lacunas, inclusive quando faltar a prescrição de referência. O fluxo segue o conceito de [conciliação do Ministério da Saúde](https://www.gov.br/saude/pt-br/composicao/sectics/daf/cuidado-farmaceutico-no-sus/glossario/c).
+
+- Com divergências esclarecidas, documente a comunicação e a decisão. Com pendências, indique também a próxima ação, o responsável e o prazo. Cadastre o retorno separadamente em Acompanhamento.
+- Em **Seguimento farmacoterapêutico**, registre a evolução e, quando houver suspeita de evento adverso, as providências. A aplicação não envia notificações externas.
+- Para uma via restrita ao autor, abra **Meus relatórios clínicos** e escolha **Relatório farmacêutico**. O modelo de mesmo nome dentro da evolução fica no prontuário compartilhado.
+- O modelo anterior **Conciliação de medicamentos** continua disponível para Farmácia, Medicina, Psiquiatria e enfermeiros.
+
+### Conferir o resumo clínico
+
+A evolução não substitui os itens do resumo. Em **Revisar**, preencha a lista inteira, a fonte e a justificativa. Use **Conferir alterações** antes de salvar ou consulte **Histórico** para comparar revisões consecutivas. Uma revisão pode mudar apenas a fonte ou a justificativa. Leia os textos de cada versão para avaliar essas mudanças.
+
+A comparação preserva repetições e ignora a ordem das linhas e espaços nas extremidades. Mudar uma dose, a certeza de uma alergia ou a grafia gera uma saída e uma entrada. A retirada de uma linha não confirma suspensão de uso. A equipe continua responsável pela conferência, sem prescrição automática ou alertas de interação.
+
 ## Enfermagem por categoria profissional
 
 Os arts. 6º a 8º da [Resolução Cofen 736/2024](https://www.cofen.gov.br/resolucao-cofen-no-736-de-17-de-janeiro-de-2024/) reservam ao enfermeiro o diagnóstico e a prescrição de enfermagem e descrevem a participação supervisionada de técnicos e auxiliares. O Healthly diferencia os modelos pela categoria cadastrada. A instituição precisa conferir a habilitação, o registro no Coren, o escopo de cada integrante e a supervisão efetiva.
