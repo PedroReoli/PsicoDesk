@@ -38,7 +38,7 @@ export function ResourceList<T>({
       <StateView
         state="empty"
         title={emptyTitle}
-        description="Puxe para atualizar quando este computador estiver conectado ao Healthly."
+        description="Puxe para atualizar a lista neste dispositivo."
       />
     );
     return (
@@ -49,6 +49,14 @@ export function ResourceList<T>({
   }
   return (
     <ScrollView refreshControl={refreshControl} contentContainerStyle={styles.list}>
+      {error ? (
+        <StateView
+          state="error"
+          title="A lista pode estar desatualizada"
+          description={error}
+          onRetry={onRefresh}
+        />
+      ) : null}
       {data.map((item) => (
         <View key={keyFor(item)}>{renderItem(item)}</View>
       ))}

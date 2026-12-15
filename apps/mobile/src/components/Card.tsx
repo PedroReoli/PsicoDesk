@@ -6,6 +6,11 @@ export function Card({ children }: PropsWithChildren) {
 }
 const styles = StyleSheet.create({
   card: {
+    shadowColor: colors.ink,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.055,
+    shadowRadius: 8,
+    elevation: 1,
     padding: spacing.lg,
     gap: spacing.sm,
     backgroundColor: colors.surface,

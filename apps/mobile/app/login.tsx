@@ -3,6 +3,7 @@ import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,6 +16,13 @@ import { AppButton } from '../src/components/AppButton';
 import { colors, radius, spacing, typography } from '../src/theme/tokens';
 import type { MobileRole } from '../src/types/sync';
 
+const roles: ReadonlyArray<[MobileRole, string]> = [
+  ['owner', 'Titular'],
+  ['admin', 'Administração'],
+  ['psychologist', 'Equipe clínica'],
+  ['receptionist', 'Recepção'],
+  ['finance', 'Financeiro'],
+];
 const initialServer = process.env.EXPO_PUBLIC_API_URL ?? '';
 export default function ProvisioningScreen() {
   const { session, loading, error, provision, cleanupPending, logout } = useAuth();
@@ -57,14 +65,17 @@ export default function ProvisioningScreen() {
         <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
           <View style={styles.brand}>
             <Text accessibilityRole="header" style={styles.name}>
-              Provisionar Healthly
+              Conectar ao Healthly
             </Text>
             <Text style={styles.tagline}>
-              Importe os dados do bundle entregue por canal separado. A chave clínica nunca é
-              enviada ao servidor.
+              Use os dados de pareamento entregues pela clínica. A chave clínica fica no
+              dispositivo.
             </Text>
           </View>
           <View style={styles.form}>
+            <Text accessibilityRole="header" style={styles.section}>
+              1 · Clínica e dispositivo
+            </Text>
             <Field
               label="Servidor HTTPS"
               value={serverUrl}
@@ -86,13 +97,28 @@ export default function ProvisioningScreen() {
               secureTextEntry
             />
             <Field label="Nome deste dispositivo" value={deviceName} onChangeText={setDeviceName} />
-            <Field
-              label="Papel do bundle"
-              value={role}
-              onChangeText={(value) => setRole(value as MobileRole)}
-              autoCapitalize="none"
-              accessibilityHint="owner, admin, psychologist, receptionist ou finance"
-            />
+            <Text style={styles.label}>Perfil informado pela clínica</Text>
+            <Text style={styles.label}>
+              Esta escolha filtra as telas locais. A equipe define os dados enviados no computador.
+            </Text>
+            <View accessibilityRole="radiogroup" style={styles.choices}>
+              {roles.map(([value, label]) => (
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: role === value }}
+                  key={value}
+                  style={[styles.choice, role === value && styles.selected]}
+                  onPress={() => setRole(value)}
+                >
+                  <Text style={role === value ? styles.selectedText : styles.choiceText}>
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text accessibilityRole="header" style={styles.section}>
+              2 · Computador pareado
+            </Text>
             <Field
               label="ID do desktop pareado"
               value={peerDeviceId}
@@ -107,11 +133,14 @@ export default function ProvisioningScreen() {
               secureTextEntry
             />
             <Field
-              label="Fingerprint do desktop"
+              label="Impressão digital da chave do computador"
               value={trustedPeerFingerprint}
               onChangeText={setTrustedPeerFingerprint}
               autoCapitalize="none"
             />
+            <Text accessibilityRole="header" style={styles.section}>
+              3 · Chave da clínica
+            </Text>
             <Field
               label="ID da chave clínica"
               value={syncKeyId}
@@ -138,7 +167,7 @@ export default function ProvisioningScreen() {
               />
             )}
             <AppButton
-              label="Validar e provisionar"
+              label="Conectar dispositivo"
               loading={loading}
               disabled={
                 cleanupPending ||
@@ -177,9 +206,28 @@ function Field({ label, ...props }: { label: string } & React.ComponentProps<typ
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   page: { flexGrow: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.xl },
-  brand: { gap: spacing.sm },
-  name: { color: colors.text, fontSize: 30, fontWeight: '800' },
-  tagline: { color: colors.muted, fontSize: typography.body, lineHeight: 23 },
+  brand: {
+    gap: spacing.sm,
+    padding: spacing.xl,
+    backgroundColor: colors.ink,
+    borderRadius: radius.lg,
+  },
+  section: { fontSize: 19, fontWeight: '700', color: colors.ink, marginTop: spacing.sm },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  choice: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  selected: { backgroundColor: colors.brand, borderColor: colors.brand },
+  selectedText: { color: colors.surface, fontWeight: '700' },
+  choiceText: { color: colors.text },
+  name: { color: colors.surface, fontSize: 30, fontWeight: '800' },
+  tagline: { color: colors.mint, fontSize: typography.body, lineHeight: 23 },
   form: { gap: spacing.md },
   field: { gap: spacing.xs },
   label: { color: colors.text, fontWeight: '700' },
