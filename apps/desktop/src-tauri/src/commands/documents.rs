@@ -30,7 +30,7 @@ pub fn list_documents(
 ) -> CommandResult<Vec<Document>> {
     let principal = authenticate(&state, &session_token).map_err(CommandError::from)?;
     require(&principal, Permission::ManageDocuments).map_err(CommandError::from)?;
-    let db = crate::commands::scoped_database(&state, &principal.user_id, "documents", false)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "documents", false)?;
     db.list_documents(patient_id.as_deref(), &principal.user_id)
         .map_err(Into::into)
 }
@@ -56,7 +56,7 @@ pub fn generate_document(
     if input.template_version < 1 {
         return Err(AppError::Validation("Versão do template inválida.".into()).into());
     }
-    let db = crate::commands::scoped_database(&state, &principal.user_id, "documents", true)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "documents", true)?;
     db.check_document_patient(
         &principal.user_id,
         input.patient_id.as_deref(),
@@ -105,7 +105,7 @@ pub fn export_document(
 ) -> CommandResult<String> {
     let principal = authenticate(&state, &session_token).map_err(CommandError::from)?;
     require(&principal, Permission::ManageDocuments).map_err(CommandError::from)?;
-    let db = crate::commands::scoped_database(&state, &principal.user_id, "documents", true)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "documents", true)?;
     let document = db.document_for_export(&document_id, &principal.user_id)?;
     let encrypted_path =
         safe_document_path(&state.data_dir.join("documents"), &document.encrypted_path)

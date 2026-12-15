@@ -27,7 +27,7 @@ pub fn list_patient_options(
     }
     let professional_id =
         (principal.role == Role::Psychologist).then_some(principal.user_id.as_str());
-    crate::commands::scoped_database(&state, &principal.user_id, "directory", false)?
+    crate::commands::scoped_database(&state, &session_token, "directory", false)?
         .list_patient_options(professional_id)
         .map_err(Into::into)
 }
@@ -40,7 +40,7 @@ pub fn list_patients(
 ) -> CommandResult<Vec<Patient>> {
     let principal = authenticate(&state, &session_token).map_err(CommandError::from)?;
     require(&principal, Permission::ManagePatients).map_err(CommandError::from)?;
-    let db = crate::commands::scoped_database(&state, &principal.user_id, "patients", false)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "patients", false)?;
     if principal.role == Role::Psychologist {
         db.list_patients_for_professional(query.as_deref(), &principal.user_id)
     } else {
@@ -66,7 +66,7 @@ pub fn create_patient(
     } else {
         input.professional_id.clone()
     };
-    let mut db = crate::commands::scoped_database(&state, &principal.user_id, "patients", true)?;
+    let mut db = crate::commands::scoped_database(&state, &session_token, "patients", true)?;
     let patient = db
         .insert_patient(&input, professional_id.as_deref())
         .map_err(CommandError::from)?;
@@ -99,7 +99,7 @@ pub fn update_patient(
     if !matches!(input.status.as_str(), "active" | "inactive" | "archived") {
         return Err(AppError::Validation("Status do paciente inválido.".into()).into());
     }
-    let db = crate::commands::scoped_database(&state, &principal.user_id, "patients", true)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "patients", true)?;
     if principal.role == Role::Psychologist
         && !db
             .professional_can_access_patient(&principal.user_id, &patient_id)

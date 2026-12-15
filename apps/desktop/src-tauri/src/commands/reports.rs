@@ -16,7 +16,7 @@ pub fn get_dashboard_report(
     let principal = authenticate(&state, &session_token).map_err(CommandError::from)?;
     require(&principal, Permission::ViewDashboard).map_err(CommandError::from)?;
 
-    crate::commands::scoped_database(&state, &principal.user_id, "dashboard", false)?
+    crate::commands::scoped_database(&state, &session_token, "dashboard", false)?
         .dashboard_report(&principal)
         .map_err(Into::into)
 }
@@ -29,6 +29,6 @@ pub fn attendance_report(
     to: String,
 ) -> CommandResult<serde_json::Value> {
     let principal = authenticate(&state, &session_token)?;
-    let db = crate::commands::scoped_database(&state, &principal.user_id, "schedule", false)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "schedule", false)?;
     Ok(db.attendance_report(&principal, &from, &to)?)
 }

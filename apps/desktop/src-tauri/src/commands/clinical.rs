@@ -47,7 +47,7 @@ pub fn list_clinical_records(
 ) -> CommandResult<Vec<ClinicalRecord>> {
     let principal = authenticate(&state, &session_token).map_err(CommandError::from)?;
     require(&principal, Permission::ReadClinicalRecords).map_err(CommandError::from)?;
-    let db = crate::commands::scoped_database(&state, &principal.user_id, "records", false)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", false)?;
     authorize_patient(&db, &principal.user_id, &patient_id)?;
     let records = db
         .list_clinical_records(&patient_id)
@@ -75,7 +75,7 @@ pub fn create_clinical_record(
     require(&principal, Permission::WriteClinicalRecords).map_err(CommandError::from)?;
     let body = validation::required_text(&input.body, "Registro clínico", 3, 100_000)
         .map_err(CommandError::from)?;
-    let db = crate::commands::scoped_database(&state, &principal.user_id, "records", true)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", true)?;
     authorize_patient(&db, &principal.user_id, &input.patient_id)?;
     if let Some(appointment_id) = input.appointment_id.as_deref() {
         let appointment = db
@@ -121,7 +121,7 @@ pub fn create_clinical_amendment(
     require(&principal, Permission::WriteClinicalRecords).map_err(CommandError::from)?;
     let body =
         validation::required_text(&input.body, "Adendo", 3, 100_000).map_err(CommandError::from)?;
-    let db = crate::commands::scoped_database(&state, &principal.user_id, "records", true)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", true)?;
     let original = db
         .find_clinical_record(&record_id)
         .map_err(CommandError::from)?
@@ -162,7 +162,7 @@ pub fn list_restricted_notes(
 ) -> CommandResult<Vec<ClinicalRecord>> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::ReadClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", false)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", false)?;
     Ok(db.restricted_notes(&patient_id, &actor.user_id)?)
 }
 
@@ -177,7 +177,7 @@ pub fn add_restricted_note(
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::WriteClinicalRecords)?;
     let body = validation::required_text(&body, "Anotação restrita", 10, 20000)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", true)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", true)?;
     Ok(db.add_restricted_note(&patient_id, &actor.user_id, &body, amendment_of.as_deref())?)
 }
 
@@ -190,7 +190,7 @@ pub fn list_care_reports(
 ) -> CommandResult<serde_json::Value> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::ReadClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", false)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", false)?;
     Ok(db.care_reports(&patient_id, &actor.user_id, before.as_deref())?)
 }
 #[tauri::command(rename_all = "camelCase")]
@@ -202,7 +202,7 @@ pub fn change_care_report(
 ) -> CommandResult<()> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::WriteClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", true)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", true)?;
     Ok(db.change_report(&patient_id, &actor.user_id, input)?)
 }
 #[tauri::command(rename_all = "camelCase")]
@@ -214,7 +214,7 @@ pub fn print_care_report(
 ) -> CommandResult<serde_json::Value> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::WriteClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", true)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", true)?;
     Ok(db.print_report(&patient_id, &actor.user_id, &id)?)
 }
 
@@ -226,7 +226,7 @@ pub fn list_follow_ups(
 ) -> CommandResult<serde_json::Value> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::ReadClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", false)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", false)?;
     Ok(db.follow_ups(&actor.user_id, query)?)
 }
 
@@ -238,7 +238,7 @@ pub fn follow_up_team(
 ) -> CommandResult<Vec<serde_json::Value>> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::WriteClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", true)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", true)?;
     Ok(db.follow_up_team(&actor.user_id, &patient_id)?)
 }
 
@@ -251,7 +251,7 @@ pub fn change_follow_up(
 ) -> CommandResult<()> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::WriteClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", true)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", true)?;
     Ok(db.change_follow_up(&actor.user_id, &patient_id, input)?)
 }
 
@@ -263,7 +263,7 @@ pub fn list_groups(
 ) -> CommandResult<serde_json::Value> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::ReadClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", false)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", false)?;
     Ok(db.groups(&actor.user_id, before.as_deref())?)
 }
 
@@ -275,7 +275,7 @@ pub fn record_group(
 ) -> CommandResult<()> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::WriteClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", true)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", true)?;
     Ok(db.record_group(&actor.user_id, input)?)
 }
 
@@ -288,7 +288,7 @@ pub fn list_group_amendments(
 ) -> CommandResult<serde_json::Value> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::ReadClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", false)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", false)?;
     Ok(db.group_amendments(&actor.user_id, &session_id, before)?)
 }
 
@@ -301,7 +301,7 @@ pub fn amend_group(
 ) -> CommandResult<serde_json::Value> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::WriteClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", true)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", true)?;
     Ok(db.amend_group(&actor.user_id, &session_id, input)?)
 }
 
@@ -314,7 +314,7 @@ pub fn list_consents(
 ) -> CommandResult<serde_json::Value> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::ReadClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", false)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", false)?;
     Ok(db.consents(&actor.user_id, &patient_id, before.as_deref())?)
 }
 
@@ -327,7 +327,7 @@ pub fn record_consent(
 ) -> CommandResult<()> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::WriteClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", true)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", true)?;
     Ok(db.record_consent(&actor.user_id, &patient_id, input)?)
 }
 
@@ -340,7 +340,7 @@ pub fn list_observations(
 ) -> CommandResult<serde_json::Value> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::ReadClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", false)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", false)?;
     Ok(db.observations(&actor.user_id, &patient_id, before.as_deref())?)
 }
 
@@ -353,7 +353,7 @@ pub fn record_observation(
 ) -> CommandResult<()> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::WriteClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", true)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", true)?;
     Ok(db.record_observation(&actor.user_id, &patient_id, input)?)
 }
 
@@ -367,7 +367,7 @@ pub fn care_summary(
 ) -> CommandResult<serde_json::Value> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::ReadClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", false)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", false)?;
     Ok(db.care_summary(&actor.user_id, &patient_id, &kind, id.as_deref())?)
 }
 
@@ -380,6 +380,6 @@ pub fn review_summary(
 ) -> CommandResult<()> {
     let actor = authenticate(&state, &session_token)?;
     require(&actor, Permission::WriteClinicalRecords)?;
-    let db = crate::commands::scoped_database(&state, &actor.user_id, "records", true)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "records", true)?;
     Ok(db.review_summary(&actor.user_id, &patient_id, input)?)
 }

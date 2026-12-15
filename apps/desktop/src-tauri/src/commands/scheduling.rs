@@ -20,7 +20,7 @@ pub fn list_schedule_professionals(
 ) -> CommandResult<Vec<ProfessionalOption>> {
     let principal = authenticate(&state, &session_token).map_err(CommandError::from)?;
     require(&principal, Permission::ManageSchedule).map_err(CommandError::from)?;
-    let db = crate::commands::scoped_database(&state, &principal.user_id, "schedule", false)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "schedule", false)?;
     if principal.role == Role::Psychologist {
         return Ok(vec![ProfessionalOption {
             id: principal.user_id,
@@ -51,7 +51,7 @@ pub fn list_appointments(
             AppError::Validation("O fim do período deve ser posterior ao início.".into()).into(),
         );
     }
-    crate::commands::scoped_database(&state, &principal.user_id, "schedule", false)?
+    crate::commands::scoped_database(&state, &session_token, "schedule", false)?
         .list_appointments(&from, &to, &principal.user_id)
         .map_err(Into::into)
 }
@@ -81,7 +81,7 @@ pub fn create_appointment(
     }
     input.starts_at = starts_at.to_rfc3339();
     input.ends_at = ends_at.to_rfc3339();
-    let mut db = crate::commands::scoped_database(&state, &principal.user_id, "schedule", true)?;
+    let mut db = crate::commands::scoped_database(&state, &session_token, "schedule", true)?;
     db.insert_appointment(&input, &principal.user_id)
         .map_err(Into::into)
 }
@@ -125,7 +125,7 @@ pub fn update_appointment_status(
         (None, None) => {}
         _ => return Err(AppError::Validation("Informe início e fim da remarcação.".into()).into()),
     }
-    let db = crate::commands::scoped_database(&state, &principal.user_id, "schedule", true)?;
+    let db = crate::commands::scoped_database(&state, &session_token, "schedule", true)?;
     db.update_appointment_status(&appointment_id, &input, &principal.user_id)
         .map_err(Into::into)
 }
