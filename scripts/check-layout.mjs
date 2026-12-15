@@ -60,6 +60,7 @@ try {
       ])
         await checkVisit(page, area);
       await checkResearch(page);
+      await checkRoles(page);
     }
     assert.deepEqual(errors, []);
     await page.close();
@@ -395,4 +396,84 @@ async function checkResearch(page) {
   assert.equal(await page.locator('.research-review').count(), 51);
   await button('Voltar aos protocolos').click();
   await page.getByText('Nenhum protocolo encontrado.').waitFor();
+}
+
+async function checkRoles(page) {
+  const endpoint = 'https://healthly.test/api/**';
+  await page.unroute(endpoint);
+  const role = {
+    id: 'test',
+    name: 'Equipe',
+    version: 1,
+    linkedPatientsOnly: true,
+    permissions: {
+      patients: 'read',
+      schedule: 'none',
+      records: 'read',
+      billing: 'none',
+      documents: 'none',
+      reports: 'none',
+      team: 'none',
+    },
+  };
+  const accounts = { active: 1, inactive: 0, pending: 0 };
+  const staff = [
+    {
+      id: 'a',
+      roleId: 'test',
+      name: 'Pessoa fictícia',
+      username: 'usuario',
+      active: true,
+      pending: false,
+    },
+  ];
+  await page.route(endpoint, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/session/activity') return route.fulfill({ status: 204 });
+    assert.equal(route.request().method(), 'GET');
+    if (path === '/api/me')
+      return route.fulfill({
+        json: {
+          id: 'user',
+          name: 'Titular',
+          clinicName: 'Clínica',
+          owner: true,
+          permissions: { team: 'read' },
+        },
+      });
+    if (path === '/api/team') return route.fulfill({ json: { roles: [role], staff } });
+    if (path.endsWith('/impact'))
+      return route.fulfill({ json: { version: 1, accounts, staff, membership: 'a'.repeat(64) } });
+    if (path.endsWith('/history'))
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              staffName: 'Titular',
+              createdAt: '2025-01-01T10:00:00Z',
+              change: { version: 1, accounts, previous: null, current: role, renamed: false },
+            },
+          ],
+        },
+      });
+    return route.fulfill({ json: { items: [] } });
+  });
+  await page.reload();
+  const click = (name) => page.getByRole('button', { name, exact: true }).click();
+  await click('Editar cargo');
+  await page.locator('select[name=research]').selectOption('read');
+  await page.locator('select[name=scope]').selectOption('all');
+  await page.getByText(/Pesquisa abrange protocolos/).waitFor();
+  await page.getByText('Ver contas deste cargo').click();
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 720 });
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    console.log('Impacto do cargo', width, extra);
+    assert.ok(extra <= 1);
+  }
+  await click('Fechar');
+  await click('Histórico de permissões');
+  await page.getByText(/Versão 1 ·/).waitFor();
+  await page.setViewportSize({ width: 320, height: 720 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 }
