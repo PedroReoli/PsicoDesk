@@ -14,3 +14,13 @@ node_modules/
 issuer.pem
 commercial.sqlite*
 .healthly-commercial/
+
+# Certificados e materiais locais de intercâmbio
+*.pem
+*.pfx
+*.p12
+*.p7s
+.healthly-rnds/
+relatorio.json
+consulta-tiss.xml
+bundle.json

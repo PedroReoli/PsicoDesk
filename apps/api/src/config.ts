@@ -8,6 +8,22 @@ export const configSchema = z.object({
   HOST: z.string().default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(8787),
   DATABASE_URL: z.url(),
+  CLINICAL_SIGNER_PINS: z
+    .string()
+    .transform((v, ctx) => {
+      try {
+        return z
+          .record(
+            z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}$/),
+            z.string().regex(/^[a-f0-9]{64}$/i),
+          )
+          .parse(JSON.parse(v));
+      } catch {
+        ctx.addIssue({ code: 'custom', message: 'Mapa de certificados inválido.' });
+        return z.NEVER;
+      }
+    })
+    .optional(),
   TELEHEALTH_ORIGIN: z.literal('https://meet.google.com').optional(),
   CLINIC_DATA_KEY: z
     .string()
