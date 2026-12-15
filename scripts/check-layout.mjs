@@ -599,6 +599,12 @@ async function checkDesktopHistory(page) {
   await page.getByText('1 resultado(s) em todo o histórico selecionado').waitFor();
   assert.equal(await page.getByText('Entrevista inicial', { exact: true }).count(), 0);
   assert.ok(await page.getByRole('button', { name: 'Adicionar adendo' }).isDisabled());
+  await page.getByText('Ver registro anterior', { exact: true }).click();
+  await page.getByText('Registro original', { exact: true }).waitFor();
+  await page.getByText('Entrevista inicial', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Tipo de lançamento').inputValue(), 'amendment');
+  await page.getByText('Fechar contexto', { exact: true }).click();
+  await page.getByText('Entrevista inicial', { exact: true }).waitFor({ state: 'detached' });
   await page.getByLabel('Registrado até').fill('2026-01-20');
   await page.getByText(/A data inicial deve ser anterior/).waitFor();
   await page.getByRole('button', { name: 'Limpar filtros' }).click();

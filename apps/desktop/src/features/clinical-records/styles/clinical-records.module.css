@@ -166,3 +166,19 @@
 .filters :is(label, input, select) {
   min-width: 0;
 }
+
+.context summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--color-brand-600);
+  padding-block: 10px;
+}
+.context section {
+  display: grid;
+  gap: 8px;
+  border-inline-start: 3px solid var(--color-brand-600);
+  padding: 12px;
+  margin-block: 8px;
+  background: var(--color-surface-subtle);
+  overflow-wrap: anywhere;
+}

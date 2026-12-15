@@ -1,4 +1,5 @@
 import { useAuthSession } from '../../auth/hooks/useAuthSession';
+import { AmendmentContext } from '../components/AmendmentContext';
 import { DentalHistory } from '../components/DentalHistory';
 import { ClinicalSummary } from '../components/ClinicalSummary';
 import { Groups } from '../components/Groups';
@@ -158,6 +159,7 @@ function History({
         .map((record) => ({ record, entry: historyEntry(record) })),
     [records, patientId],
   );
+  const byId = useMemo(() => new Map(index.map(({ record }) => [record.id, record])), [index]);
   const filter = historyFilter({ query, author, from, to, kind });
   const visible = index.filter(({ entry }) => filter.matches(entry)).map(({ record }) => record);
   return (
@@ -387,6 +389,7 @@ function History({
                 {record.amendmentOf && <Badge tone="warning">Adendo</Badge>}
               </div>
               <p className={styles.body}>{record.body}</p>
+              {record.amendmentOf && <AmendmentContext record={record} records={byId} />}
               <footer>
                 <span>Integridade: {record.contentHash.slice(0, 12)}…</span>
                 <Button
