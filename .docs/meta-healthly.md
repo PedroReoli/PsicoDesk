@@ -25,7 +25,7 @@ Consulte o [manual clínico](cuidado-multiprofissional.md), o [contrato do porta
 | API | Contrato OpenAPI 3.0.3 validado, exemplos de entrada conferidos com os schemas | Exemplos reais de integração em ambiente de teste e maior detalhamento das respostas com campos variáveis |
 | Operação | Testes de publicação e reversão simuladas, arquivo de auditoria e recuperação de cópia cifrada | Ensaiar com a infraestrutura da clínica, armazenamento externo e monitoramento antes de inserir dados reais |
 
-Consulte [prontidão de produção](production-readiness.md) e [limites dos documentos clínicos](cuidado-multiprofissional.md). A entrega não inclui emissão de assinatura digital pelo Healthly ou integração de produção com TISS e RNDS.
+Consulte [prontidão de produção](production-readiness.md) e [limites dos documentos clínicos](cuidado-multiprofissional.md). Consulte também os [limites da assinatura, do TISS e da RNDS](portal-e-integracoes.md).
 
 ## Ampliação da entrega comercial e das interfaces
 
@@ -39,8 +39,10 @@ Consulte [prontidão de produção](production-readiness.md) e [limites dos docu
 - [ ] Homologar pagamento, renovação e estorno na Stripe e gerenciar benefícios contratados.
 - [x] Confirmação online pelo paciente com escolha entre horários autorizados, proteção contra conflitos e revogação.
 - [x] Preferência de WhatsApp, prévia com envio manual e teleconsulta com sala externa do Google Meet.
-- [ ] Portal longitudinal do paciente, consulta aberta de disponibilidade, envio automático por provedor e homologação de vídeo com a clínica.
+- [x] Portal individual com agenda, financeiro, solicitações, respostas e relatórios liberados.
+- [ ] Acesso por representantes, consulta aberta de disponibilidade, envio automático por provedor e homologação de vídeo com a clínica.
 - [x] Atualizador opcional, verificação de versão e geração de manifesto assinado.
 - [ ] Distribuição nativa, instalação de atualização assinada e recuperação em estações de teste.
-- [ ] Assinatura de documentos clínicos, integração TISS e RNDS, ampliação dos protocolos de pesquisa e exemplos de integração da API.
+- [x] Assinatura CMS de relatório revisado com certificado fixado por autor, guia TISS de consulta e conector de homologação RNDS para Bundle pronto.
+- [ ] Política de assinatura qualificada, demais guias e retorno de operadoras, modelos clínicos e homologação RNDS, ampliação dos protocolos de pesquisa e exemplos de integração da API.
 - [ ] Revisão visual guiada de cada fluxo restante, incluindo aplicativo móvel e cenários de erro.

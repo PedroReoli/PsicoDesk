@@ -32,6 +32,10 @@ O diagnóstico lista ferramentas opcionais. A execução do desktop offline disp
 
 O portal lê conteúdo clínico no servidor. O transporte de lotes cifrados em `/v1` tem outro contrato. Preserve a separação, o funcionamento local sem rede e as restrições por vínculo e autor. Use dados sintéticos em testes. Nunca grave dados de pacientes, fatores de autenticação ou chaves em logs, snapshots ou commits.
 
+## Área pessoal e intercâmbio
+
+Consulte [portal e integrações](.docs/portal-e-integracoes.md). A conta da pessoa atendida usa Bearer próprio e não recebe o cookie da equipe. Para mudanças em `apps/api/src/clinic/patient.ts`, execute os testes com PostgreSQL temporário e a verificação de layout. Exercite as decisões de acesso com usuários distintos. Use OpenSSL 3 e certificados efêmeros para as assinaturas. Valide alterações do XML no XSD do contrato. O comando de conferência RNDS é local. Nunca faça um envio de homologação como parte do CI.
+
 ## Operação comercial
 
 O emissor de licenças fica em `scripts/commercial`. Consulte [o roteiro de operação](.docs/comercial.md). Use `node --test scripts/commercial/ledger.test.mjs` para conferir o emissor e o verificador do desktop. Nunca use a chave de produção em testes.
