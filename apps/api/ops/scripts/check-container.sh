@@ -57,6 +57,8 @@ curl --fail --silent "http://$port/ready"
 curl --fail --silent "http://$port/clinic/" | grep -q 'Healthly Clínica'
 curl --fail --silent --output /dev/null "http://$port/clinic/app.js"
 curl --fail --silent --output /dev/null "http://$port/clinic/care.js"
+curl --fail --silent --output /dev/null "http://$port/clinic/odontogram.js"
+curl --fail --silent --output /dev/null "http://$port/clinic/odontogram.css"
 curl --fail --silent --output /dev/null "http://$port/clinic/attendance.js"
 curl --fail --silent --output /dev/null "http://$port/clinic/attendance.css"
 curl --fail --silent --output /dev/null "http://$port/clinic/summary.js"

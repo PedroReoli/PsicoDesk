@@ -47,7 +47,9 @@ try {
         if (overflow.length) process.exitCode = 1;
       }
     }
-    if (root.endsWith('clinic-web')) await checkRehabilitation(page);
+    if (root.endsWith('clinic-web')) {
+      for (const area of ['Fisioterapia', 'Odontologia']) await checkVisit(page, area);
+    }
     assert.deepEqual(errors, []);
     await page.close();
   }
@@ -84,7 +86,7 @@ for (const [fg, bg] of [
   assert.ok(ratio >= 4.5);
 }
 
-async function checkRehabilitation(page) {
+async function checkVisit(page, discipline) {
   const patient = '40000000-0000-4000-8000-000000000001';
   page.setDefaultTimeout(6000);
   let sent;
@@ -96,9 +98,9 @@ async function checkRehabilitation(page) {
           id: '40000000-0000-4000-8000-000000000002',
           name: 'Profissional fictício',
           clinicName: 'Clínica de teste',
-          roleName: 'Reabilitação',
+          roleName: discipline,
           owner: false,
-          discipline: 'Fisioterapia',
+          discipline,
           permissions: { patients: 'read', records: 'write', careReports: 'none' },
         },
       });
@@ -117,12 +119,26 @@ async function checkRehabilitation(page) {
   await click('Prontuários');
   await page.locator('select[name=patient]').selectOption(patient);
   await click('Novo registro');
-  await page.getByLabel('Modelo clínico').selectOption('Sessão de Fisioterapia');
-  await page.getByLabel('Execução da sessão').selectOption('Integral');
-  await page.getByLabel('Técnicas, recursos').fill('Detalhe excluído');
-  await page.getByLabel('Execução da sessão').selectOption('Impedida');
-  await page.getByLabel(/^Intercorrências/).selectOption('Não observadas');
-  await page.getByLabel('Participação de estagiário').selectOption('Não');
+  const dental = discipline === 'Odontologia';
+  if (dental) {
+    await page.getByLabel('Modelo clínico').selectOption('Evolução odontológica');
+    await page.getByLabel(/^Local do registro/).selectOption('Dentes');
+    await click('Dente 16');
+    await click('Oclusal');
+    await page.getByLabel('Descrição do dente 16').fill('Exemplo permanente');
+    await click('Dente 81');
+    await click('Incisal');
+    await page.getByLabel('Descrição do dente 81').fill('Exemplo decíduo');
+    await page.getByLabel(/^Intercorrências/).selectOption('Não observadas');
+    assert.equal(await page.locator('.hl-arch button').count(), 52);
+  } else {
+    await page.getByLabel('Modelo clínico').selectOption('Sessão de Fisioterapia');
+    await page.getByLabel('Execução da sessão').selectOption('Integral');
+    await page.getByLabel('Técnicas, recursos').fill('Detalhe excluído');
+    await page.getByLabel('Execução da sessão').selectOption('Impedida');
+    await page.getByLabel(/^Intercorrências/).selectOption('Não observadas');
+    await page.getByLabel('Participação de estagiário').selectOption('Não');
+  }
   for (const input of await page.locator('.care textarea:required:enabled').all())
     await input.fill('Informação sintética');
   for (const width of [320, 390, 768, 1024, 1440]) {
@@ -134,7 +150,11 @@ async function checkRehabilitation(page) {
         ),
     );
     const excess = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    console.log('Prontuário', width, excess);
+    console.log(discipline, width, excess);
+    if (dental)
+      assert.ok(
+        await page.locator('.hl-teeth').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      );
     if (excess > 1) process.exitCode = 1;
   }
   await Promise.all([
@@ -145,6 +165,11 @@ async function checkRehabilitation(page) {
     click('Salvar'),
   ]);
   assert.equal(sent.path, '/api/patients/' + patient + '/encounters');
-  assert.equal(sent.body.fields['Execução da sessão'], 'Impedida');
+  if (dental)
+    assert.equal(
+      sent.body.fields.Odontograma,
+      '16 | Oclusal | Exemplo permanente\n81 | Incisal | Exemplo decíduo',
+    );
+  else assert.equal(sent.body.fields['Execução da sessão'], 'Impedida');
   assert.equal(JSON.stringify(sent.body).includes('Detalhe excluído'), false);
 }
