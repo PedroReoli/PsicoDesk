@@ -328,6 +328,28 @@ function requestContent(key: string, input: z.ZodType) {
             },
           },
         },
+        psicoterapia: {
+          summary: 'Sessão remota interrompida com articulação pendente',
+          value: {
+            ...base,
+            requestId: '80000000-0000-4000-8000-000000000001',
+            modality: 'Remoto',
+            template: 'Evolução em psicoterapia',
+            fields: {
+              'Plataforma utilizada': 'Plataforma de teste',
+              'Privacidade, adequação do canal e alternativa em caso de interrupção':
+                'Ambiente reservado e canal alternativo combinado',
+              'Objetivo trabalhado e evolução relevante': 'Objetivo fictício revisto',
+              'Intervenções e resposta observada': 'Síntese fictícia para continuidade',
+              'Andamento da sessão': 'Interrompida',
+              'Circunstâncias e providências de contato':
+                'Falha de conexão e contato pelo canal alternativo',
+              'Articulação com a rede': 'Pendente',
+              'Ação combinada, responsável e prazo': 'Equipe de teste verificará o retorno amanhã',
+              'Acordos e continuidade': 'Novo horário a combinar',
+            },
+          },
+        },
         farmacia: {
           summary: 'Conciliação após alta com divergência pendente',
           value: {

@@ -102,6 +102,10 @@ it('confere todas as regras do catálogo e as opções clínicas do Swagger', as
   for (const [name, area] of [
     ['livre', null],
     ['fisioterapia', 'Fisioterapia'],
+    ['psicoterapia', 'Psicoterapia'],
+    ['psicoterapia', 'Psicologia'],
+    ['psicoterapia', 'Medicina'],
+    ['psicoterapia', 'Psiquiatria'],
     ['farmacia', 'Farmácia'],
     ['enfermagem', 'Enfermagem (enfermeiro)'],
     ['checagem', 'Enfermagem (técnico)'],
