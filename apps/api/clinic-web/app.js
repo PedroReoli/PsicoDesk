@@ -1887,6 +1887,80 @@ function securityPage(area) {
     );
 }
 
+function moduleGuide(key, restricted) {
+  const guide = {
+    patients: [
+      'Localize a pessoa pelo nome',
+      'Confira a identidade e os vínculos profissionais.',
+      'Só crie um cadastro depois de verificar se a pessoa já está na lista.',
+    ],
+    schedule: [
+      'Confira os horários da equipe',
+      'Verifique o profissional, o paciente e a situação do atendimento.',
+      'Confira o dia e o horário antes de salvar uma alteração.',
+    ],
+    records: restricted
+      ? [
+          'Consulte suas anotações individuais',
+          'Confirme o paciente selecionado. Esta área é restrita ao autor.',
+          'Registre no prontuário compartilhado as informações necessárias à equipe.',
+        ]
+      : [
+          'Selecione o paciente vinculado',
+          'Confira o resumo clínico e leia as evoluções recentes.',
+          'Escolha o modelo da sua área. Revise a prévia e use um adendo para complementar um registro salvo.',
+        ],
+    billing: [
+      'Confira os lançamentos',
+      'Compare os valores com os atendimentos correspondentes.',
+      'Verifique o valor e o paciente antes de lançar uma cobrança.',
+    ],
+    payments: [
+      'Confira os valores recebidos',
+      'Compare a data e o valor com o comprovante.',
+      'Confira se o recebimento já consta na lista antes de registrá-lo.',
+    ],
+    documents: [
+      'Identifique o documento',
+      'Confira o paciente, a finalidade e a data.',
+      'Revise o conteúdo e o destinatário antes de compartilhar.',
+    ],
+    reports: [
+      'Escolha o período de análise',
+      'Confira o intervalo e os totais exibidos. Os totais gerais incluem todos os períodos.',
+    ],
+    research: [
+      'Consulte os protocolos',
+      'Abra a agenda de conferências e verifique as próximas datas.',
+      'Registre a decisão externa e confira a próxima revisão.',
+    ],
+    team: [
+      'Confira os cargos da clínica',
+      'Compare as permissões de cada módulo com as tarefas da equipe.',
+      'Defina os acessos do cargo antes de convidar uma pessoa. Confira os vínculos clínicos separadamente.',
+    ],
+    audit: ['Localize o evento', 'Compare a data, o responsável e a ação registrada.'],
+    security: [
+      'Proteja sua conta',
+      'Confira a situação do autenticador. Guarde os códigos de recuperação em local seguro.',
+    ],
+  }[key];
+  const details = el('details', undefined, 'module-guide');
+  const summary = el('summary');
+  const editable = key !== 'security' && has(key, 'write') && !!guide[2];
+  summary.append(el('strong', guide[0]), el('span', 'Ver orientações'));
+  const list = el('ol');
+  list.append(el('li', guide[1]));
+  if (editable) list.append(el('li', guide[2]));
+  if (!editable && key !== 'security')
+    list.append(el('li', 'Neste módulo, seu acesso é de consulta.'));
+  details.append(summary, list);
+  details.addEventListener('toggle', () => {
+    summary.lastChild.textContent = details.open ? 'Recolher' : 'Ver orientações';
+  });
+  return details;
+}
+
 async function openSection(key, patientId, restricted = false) {
   const view = ++revision;
   try {
@@ -1930,7 +2004,9 @@ async function openSection(key, patientId, restricted = false) {
       el('h1', key === 'security' ? 'Segurança da conta' : (labels[key] ?? 'Acesso à clínica')),
     );
     const feedback = status();
-    area.append(toolbar, feedback);
+    area.append(toolbar);
+    if (key) area.append(moduleGuide(key, restricted && !!patientId && has('patients')));
+    area.append(feedback);
     shell.append(nav, area);
     const skip = el('a', 'Pular para o conteúdo', 'skip');
     skip.href = '#workspace';

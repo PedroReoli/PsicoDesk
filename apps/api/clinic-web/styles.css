@@ -591,3 +591,56 @@ label:focus-within {
 .amendment-context .status:empty {
   display: none;
 }
+
+.module-guide {
+  background: linear-gradient(110deg, #16254b, #243d83);
+  color: #fff;
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+.module-guide summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  cursor: pointer;
+  border-radius: inherit;
+}
+.module-guide summary span {
+  color: #a4f4df;
+  font-weight: 650;
+  font-size: 0.88rem;
+}
+.module-guide summary:hover span {
+  text-decoration: underline;
+}
+.module-guide ol {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0 1.25rem 1.25rem 2.5rem;
+  margin: 0;
+  line-height: 1.5;
+  color: #edf3ff;
+}
+.module-guide li::marker {
+  color: #a4f4df;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .module-guide[open] ol {
+    animation: guide-open 120ms ease-out;
+  }
+  @keyframes guide-open {
+    from {
+      opacity: 0.4;
+      transform: translateY(-3px);
+    }
+  }
+}
+@media print {
+  .module-guide {
+    display: none;
+  }
+}
