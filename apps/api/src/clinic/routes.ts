@@ -1,23 +1,42 @@
 import { readFile } from 'node:fs/promises';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { researchInput, researchQuery } from './research.js';
+import { digest } from './crypto.js';
 import { errors } from '../domain/errors.js';
 import {
   activateInput,
+  attendanceQuery,
+  auditQuery,
+  summaryInput,
+  summaryQuery,
+  consentInput,
+  observationInput,
+  followUpQuery,
+  followUpInput,
+  encounterInput,
+  groupSessionInput,
+  groupAmendInput,
   createRecordInput,
   id,
   listInput,
   loginInput,
+  mfaStart,
+  mfaConfirm,
   moduleSchema,
   personSchema,
+  profileSchema,
   recordInput,
+  reportInput,
+  restrictedInput,
   roleAssignment,
   roleSchema,
 } from './schema.js';
 import type { ClinicImport } from './import.js';
-import type { ClinicService } from './service.js';
+import type { PoolClient } from 'pg';
+import type { Actor, ClinicService } from './service.js';
 
-const cookieName = 'psicodesk_clinic';
+const cookieName = 'healthly_clinic';
 const resource = z.object({ id });
 const entry = z.object({ module: moduleSchema, id });
 const session = (request: FastifyRequest) =>
@@ -40,6 +59,18 @@ export function clinicRoutes(
 
     const assets = [
       ['', 'index.html', 'text/html; charset=utf-8'],
+      ['attendance.js', 'attendance.js', 'text/javascript; charset=utf-8'],
+      ['attendance.css', 'attendance.css', 'text/css; charset=utf-8'],
+      ['summary.js', 'summary.js', 'text/javascript; charset=utf-8'],
+      ['groups.js', 'groups.js', 'text/javascript; charset=utf-8'],
+      ['consents.js', 'consents.js', 'text/javascript; charset=utf-8'],
+      ['observations.js', 'observations.js', 'text/javascript; charset=utf-8'],
+      ['follow-ups.js', 'follow-ups.js', 'text/javascript; charset=utf-8'],
+      ['follow-ups.css', 'follow-ups.css', 'text/css; charset=utf-8'],
+      ['reports.js', 'reports.js', 'text/javascript; charset=utf-8'],
+      ['reports.css', 'reports.css', 'text/css; charset=utf-8'],
+      ['research.js', 'research.js', 'text/javascript; charset=utf-8'],
+      ['care.js', 'care.js', 'text/javascript; charset=utf-8'],
       ['app.js', 'app.js', 'text/javascript; charset=utf-8'],
       ['styles.css', 'styles.css', 'text/css; charset=utf-8'],
     ] as const;
@@ -60,9 +91,36 @@ export function clinicRoutes(
 
     await app.register(
       async (api) => {
+        function authorized<T>(
+          request: FastifyRequest,
+          write: boolean,
+          work: (db: PoolClient, actor: Actor) => Promise<T>,
+        ) {
+          // Only route templates, never the raw patient URL, enter denial logs.
+          const operation = request.method + ' ' + request.routeOptions.url;
+          const binding = request.headers['x-healthly-session'];
+          if (binding !== undefined && binding !== digest('portal:' + session(request)))
+            throw errors.unauthenticated();
+          const expected = request.headers['x-healthly-actor'];
+          return service.withSession(
+            session(request),
+            write,
+            work,
+            operation,
+            typeof expected === 'string' ? expected : undefined,
+            operation.includes('/patients/:id/')
+              ? resource.safeParse(request.params).data?.id
+              : undefined,
+          );
+        }
         api.addHook('onRequest', (request, reply, done) => {
           reply.header('Cache-Control', 'no-store');
-          if (request.method !== 'GET' && request.headers['x-psicodesk-clinic'] !== '1') {
+          reply.header('Referrer-Policy', 'no-referrer');
+          if (request.headers['sec-fetch-site'] === 'cross-site') {
+            done(errors.forbidden());
+            return;
+          }
+          if (request.method !== 'GET' && request.headers['x-healthly-clinic'] !== '1') {
             done(errors.forbidden());
             return;
           }
@@ -74,11 +132,37 @@ export function clinicRoutes(
           cookie(reply, value, 8 * 60 * 60);
           return reply.code(204).send();
         });
+        for (const action of ['start', 'confirm', 'disable'] as const) {
+          api.post('/mfa/' + action, authLimit, async (request, reply) => {
+            const result = await authorized(request, true, (db, actor) =>
+              action === 'confirm'
+                ? service.mfa.confirm(
+                    db,
+                    actor,
+                    session(request),
+                    mfaConfirm.parse(request.body).code,
+                  )
+                : service.mfa.begin(
+                    db,
+                    actor,
+                    session(request),
+                    mfaStart.parse(request.body),
+                    action === 'disable',
+                  ),
+            );
+            if ('denied' in result) throw errors.forbidden();
+            if (action !== 'start') cookie(reply, '', 0);
+            return result;
+          });
+        }
         api.post('/activate', authLimit, async (request, reply) => {
           await service.activate(activateInput.parse(request.body));
           return reply.code(204).send();
         });
         api.post('/logout', async (request, reply) => {
+          const binding = request.headers['x-healthly-session'];
+          if (binding !== undefined && binding !== digest('portal:' + session(request)))
+            throw errors.unauthenticated();
           cookie(reply, '', 0);
           try {
             await service.logout(session(request));
@@ -89,7 +173,7 @@ export function clinicRoutes(
           return reply.code(204).send();
         });
         api.post('/import/code', (request) =>
-          service.withSession(session(request), true, (db, actor) => importer.issue(db, actor)),
+          authorized(request, true, (db, actor) => importer.issue(db, actor)),
         );
         api.post('/import', { ...authLimit, bodyLimit: 24 * 1024 * 1024 }, (request) =>
           importer.apply(
@@ -97,19 +181,26 @@ export function clinicRoutes(
             request.body,
           ),
         );
+        api.post('/session/activity', async (request, reply) => {
+          await authorized(request, true, (db) => service.activity(db, session(request)));
+          return reply.code(204).send();
+        });
         api.get('/me', (request) =>
-          service.withSession(session(request), false, async (_, actor) => service.me(actor)),
+          authorized(request, false, async (_, actor) => ({
+            ...service.me(actor),
+            sessionBinding: digest('portal:' + session(request)),
+          })),
         );
         api.get('/team', (request) =>
-          service.withSession(session(request), false, (db, actor) => service.listTeam(db, actor)),
+          authorized(request, false, (db, actor) => service.listTeam(db, actor)),
         );
         api.post('/roles', (request) =>
-          service.withSession(session(request), true, (db, actor) =>
+          authorized(request, true, (db, actor) =>
             service.saveRole(db, actor, roleSchema.parse(request.body)),
           ),
         );
         api.put('/roles/:id', (request) =>
-          service.withSession(session(request), true, (db, actor) => {
+          authorized(request, true, (db, actor) => {
             const { version, ...role } = roleSchema
               .extend({ version: z.number().int().positive() })
               .parse(request.body);
@@ -117,34 +208,47 @@ export function clinicRoutes(
           }),
         );
         api.post('/team', (request) =>
-          service.withSession(session(request), true, (db, actor) =>
+          authorized(request, true, (db, actor) =>
             service.invite(db, actor, personSchema.parse(request.body)),
           ),
         );
         api.put('/team/:id', (request) =>
-          service.withSession(session(request), true, async (db, actor) => {
+          authorized(request, true, async (db, actor) => {
             const { roleId, active } = roleAssignment.parse(request.body);
             await service.setStaff(db, actor, resource.parse(request.params).id, roleId, active);
             return { ok: true };
           }),
         );
+        api.put('/team/:id/profile', (request) =>
+          authorized(request, true, (db, actor) =>
+            service.setProfile(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              profileSchema.parse(request.body),
+            ),
+          ),
+        );
+        api.post('/team/:id/revoke', (request) =>
+          authorized(request, true, (db, actor) =>
+            service.revokeSessions(db, actor, resource.parse(request.params).id),
+          ),
+        );
         api.post('/team/:id/reset', (request) =>
-          service.withSession(session(request), true, (db, actor) =>
+          authorized(request, true, (db, actor) =>
             service.resetStaff(db, actor, resource.parse(request.params).id),
           ),
         );
         api.get('/professionals', (request) =>
-          service.withSession(session(request), false, (db, actor) =>
-            service.professionals(db, actor),
-          ),
+          authorized(request, false, (db, actor) => service.professionals(db, actor)),
         );
         api.get('/patients/:id/links', (request) =>
-          service.withSession(session(request), false, (db, actor) =>
+          authorized(request, false, (db, actor) =>
             service.patientLinks(db, actor, resource.parse(request.params).id),
           ),
         );
         api.put('/patients/:id/links', (request) =>
-          service.withSession(session(request), true, (db, actor) => {
+          authorized(request, true, (db, actor) => {
             const links = z
               .array(id)
               .max(100)
@@ -153,25 +257,236 @@ export function clinicRoutes(
             return service.patientLinks(db, actor, resource.parse(request.params).id, links);
           }),
         );
+        api.get('/audit', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.auditTrail(db, actor, auditQuery.parse(request.query)),
+          ),
+        );
+        api.get('/patients/:id/care-summary', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.careSummary(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              summaryQuery.parse(request.query),
+            ),
+          ),
+        );
+        api.post('/patients/:id/care-summary', (request) =>
+          authorized(request, true, (db, actor) =>
+            service.reviewSummary(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              summaryInput.parse(request.body),
+            ),
+          ),
+        );
+        api.get('/patients/:id/consents', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.consents(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              listInput.pick({ before: true }).parse(request.query).before,
+            ),
+          ),
+        );
+        api.post('/patients/:id/consents', (request) =>
+          authorized(request, true, (db, actor) =>
+            service.recordConsent(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              consentInput.parse(request.body),
+            ),
+          ),
+        );
+        api.get('/patients/:id/observations', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.observations(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              listInput.pick({ before: true }).parse(request.query).before,
+            ),
+          ),
+        );
+        api.post('/patients/:id/observations', (request) =>
+          authorized(request, true, (db, actor) =>
+            service.recordObservation(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              observationInput.parse(request.body),
+            ),
+          ),
+        );
+        api.get('/research', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.researchList(db, actor, researchQuery.parse(request.query)),
+          ),
+        );
+        api.post('/research', (request) =>
+          authorized(request, true, (db, actor) =>
+            service.researchChange(db, actor, researchInput.parse(request.body)),
+          ),
+        );
+        api.get('/care/follow-ups', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.followUps(db, actor, followUpQuery.parse(request.query)),
+          ),
+        );
+        api.get('/patients/:id/follow-up-team', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.followUpTeam(db, actor, resource.parse(request.params).id),
+          ),
+        );
+        api.post('/patients/:id/follow-ups', (request) =>
+          authorized(request, true, (db, actor) =>
+            service.changeFollowUp(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              followUpInput.parse(request.body),
+            ),
+          ),
+        );
+        api.get('/care/groups/:id/amendments', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.groupAmendments(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              z
+                .strictObject({ before: z.coerce.number().int().min(1).max(2147483647).optional() })
+                .parse(request.query).before,
+            ),
+          ),
+        );
+        api.post('/care/groups/:id/amendments', (request) =>
+          authorized(request, true, (db, actor) =>
+            service.amendGroup(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              groupAmendInput.parse(request.body),
+            ),
+          ),
+        );
+        api.get('/care/groups', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.groupSessions(
+              db,
+              actor,
+              listInput.pick({ before: true }).parse(request.query).before,
+            ),
+          ),
+        );
+        api.post('/care/groups', { bodyLimit: 1024 * 1024 }, (request) =>
+          authorized(request, true, (db, actor) =>
+            service.recordGroup(db, actor, groupSessionInput.parse(request.body)),
+          ),
+        );
+        api.get('/care/patients', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.carePatients(
+              db,
+              actor,
+              listInput.pick({ before: true }).parse(request.query).before,
+            ),
+          ),
+        );
+        api.get('/care/templates', (request) =>
+          authorized(request, false, async (_, actor) => service.templates(actor)),
+        );
+        api.get('/patients/:id/care-reports', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.careReports(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              listInput.pick({ before: true }).parse(request.query).before,
+            ),
+          ),
+        );
+        api.post('/patients/:id/care-reports', (request) =>
+          authorized(request, true, (db, actor) =>
+            service.changeReport(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              reportInput.parse(request.body),
+            ),
+          ),
+        );
+        api.post('/patients/:id/care-reports/:reportId/print', (request) =>
+          authorized(request, false, (db, actor) => {
+            const params = resource.extend({ reportId: id }).parse(request.params);
+            return service.printReport(db, actor, params.id, params.reportId);
+          }),
+        );
+        api.get('/patients/:id/restricted-notes', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.restrictedNotes(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              listInput.pick({ before: true }).parse(request.query).before,
+            ),
+          ),
+        );
+        api.post('/patients/:id/restricted-notes', (request) =>
+          authorized(request, true, (db, actor) =>
+            service.addRestrictedNote(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              restrictedInput.parse(request.body),
+            ),
+          ),
+        );
+        api.get('/patients/:id/encounters', (request) =>
+          authorized(request, false, async (db, actor) => {
+            const patientId = resource.parse(request.params).id;
+            const { before } = listInput.pick({ before: true }).parse(request.query);
+            return service.list(db, actor, 'records', patientId, before);
+          }),
+        );
+        api.post('/patients/:id/encounters', (request) =>
+          authorized(request, true, (db, actor) =>
+            service.recordEncounter(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              encounterInput.parse(request.body),
+            ),
+          ),
+        );
+        api.get('/reports/attendance', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.attendance(db, actor, attendanceQuery.parse(request.query)),
+          ),
+        );
         api.get('/reports', (request) =>
-          service.withSession(session(request), false, (db, actor) => service.reports(db, actor)),
+          authorized(request, false, (db, actor) => service.reports(db, actor)),
         );
         api.get('/entries/:module', (request) =>
-          service.withSession(session(request), false, (db, actor) => {
+          authorized(request, false, (db, actor) => {
             const { module } = z.object({ module: moduleSchema }).parse(request.params);
             const { patientId, before } = listInput.parse(request.query);
             return service.list(db, actor, module, patientId, before);
           }),
         );
         api.post('/entries/:module', (request) =>
-          service.withSession(session(request), true, (db, actor) => {
+          authorized(request, true, (db, actor) => {
             const { module } = z.object({ module: moduleSchema }).parse(request.params);
             const { data, requestId } = createRecordInput.parse(request.body);
             return service.save(db, actor, module, data, requestId ? { requestId } : {});
           }),
         );
         api.put('/entries/:module/:id', (request) =>
-          service.withSession(session(request), true, (db, actor) => {
+          authorized(request, true, (db, actor) => {
             const { module, id } = entry.parse(request.params);
             const { version, data } = recordInput.required({ version: true }).parse(request.body);
             return service.save(db, actor, module, data, { entryId: id, version });

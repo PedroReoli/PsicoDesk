@@ -2,6 +2,7 @@ import {
   createCipheriv,
   createDecipheriv,
   createHash,
+  createHmac,
   randomBytes,
   scrypt,
   timingSafeEqual,
@@ -42,6 +43,13 @@ export class ClinicCipher {
   constructor(hexKey: string) {
     if (!/^[0-9a-f]{64}$/i.test(hexKey)) throw new Error('Chave da clínica inválida.');
     this.key = Buffer.from(hexKey, 'hex');
+  }
+
+  auditPatient(clinicId: string, patientId: string) {
+    const key = createHmac('sha256', this.key).update('healthly/audit/patient/v1').digest();
+    return createHmac('sha256', key)
+      .update(clinicId + '/' + patientId.toLowerCase())
+      .digest('hex');
   }
 
   seal(context: string, data: object) {
