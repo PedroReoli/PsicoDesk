@@ -194,13 +194,26 @@ fn critical_local_workflow_persists_and_rejects_invalid_transitions() {
                 patient_id: patient.id.clone(),
                 description: "Sessão individual".into(),
                 amount_minor: 20_000,
-                due_date: "2026-11-10".into(),
+                due_date: "2000-01-01".into(),
             },
             &owner.id,
         )
         .expect("charge");
+    assert_eq!(charge.status, "overdue");
+    let partial = RegisterPaymentInput {
+        amount_minor: 5_000,
+        method: "pix".into(),
+        paid_at: "2026-11-03T13:00:00Z".into(),
+    };
+    database
+        .register_payment(&charge.id, &partial, &owner.id)
+        .expect("partial");
+    assert_eq!(
+        database.list_charges(Some("overdue")).expect("overdue")[0].paid_minor,
+        5_000
+    );
     let overpayment = RegisterPaymentInput {
-        amount_minor: 20_001,
+        amount_minor: 15_001,
         method: "pix".into(),
         paid_at: "2026-11-03T13:05:00Z".into(),
     };
@@ -212,7 +225,7 @@ fn critical_local_workflow_persists_and_rejects_invalid_transitions() {
         .register_payment(
             &charge.id,
             &RegisterPaymentInput {
-                amount_minor: 20_000,
+                amount_minor: 15_000,
                 method: "pix".into(),
                 paid_at: "2026-11-03T13:05:00Z".into(),
             },

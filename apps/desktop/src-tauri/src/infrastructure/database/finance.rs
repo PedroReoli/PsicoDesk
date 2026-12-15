@@ -10,10 +10,29 @@ use crate::{
 
 impl Database {
     pub fn list_charges(&self, status: Option<&str>) -> Result<Vec<Charge>, AppError> {
+        self.query_charges(status, None)
+    }
+
+    fn query_charges(
+        &self,
+        status: Option<&str>,
+        id: Option<&str>,
+    ) -> Result<Vec<Charge>, AppError> {
         let mut statement = self.connection.prepare(
-            "SELECT c.id, c.patient_id, p.full_name, c.description, c.amount_minor, COALESCE(SUM(pay.amount_minor),0), c.due_date, c.status, c.created_at FROM charges c JOIN patients p ON p.id=c.patient_id LEFT JOIN payments pay ON pay.charge_id=c.id WHERE (?1 IS NULL OR c.status=?1) GROUP BY c.id ORDER BY c.due_date DESC LIMIT 500"
+            "WITH billing AS (
+                SELECT *, CASE WHEN status IN ('paid','cancelled') THEN status
+                               WHEN due_date < date('now','localtime') THEN 'overdue'
+                               ELSE 'pending' END AS current_status
+                FROM charges WHERE (?2 IS NULL OR id=?2)
+            )
+            SELECT c.id, c.patient_id, p.full_name, c.description, c.amount_minor,
+                   COALESCE(SUM(pay.amount_minor),0), c.due_date, c.current_status, c.created_at
+            FROM billing c JOIN patients p ON p.id=c.patient_id
+            LEFT JOIN payments pay ON pay.charge_id=c.id
+            WHERE (?1 IS NULL OR c.current_status=?1)
+            GROUP BY c.id ORDER BY c.due_date DESC, c.created_at DESC, c.id LIMIT 500",
         )?;
-        let rows = statement.query_map([status], charge_from_row)?;
+        let rows = statement.query_map(params![status, id], charge_from_row)?;
         rows.collect::<Result<Vec<_>, _>>().map_err(AppError::from)
     }
 
@@ -51,7 +70,7 @@ impl Database {
             [charge_id],
             |row| row.get(0),
         )?;
-        if input.amount_minor <= 0 || paid + input.amount_minor > charge_amount {
+        if input.amount_minor <= 0 || input.amount_minor > charge_amount - paid {
             return Err(AppError::Validation(
                 "O pagamento deve ser positivo e não pode ultrapassar o saldo da cobrança.".into(),
             ));
@@ -77,10 +96,7 @@ impl Database {
     }
 
     fn find_charge(&self, id: &str) -> Result<Option<Charge>, AppError> {
-        self.connection.query_row(
-            "SELECT c.id, c.patient_id, p.full_name, c.description, c.amount_minor, COALESCE(SUM(pay.amount_minor),0), c.due_date, c.status, c.created_at FROM charges c JOIN patients p ON p.id=c.patient_id LEFT JOIN payments pay ON pay.charge_id=c.id WHERE c.id=?1 GROUP BY c.id",
-            [id], charge_from_row,
-        ).optional().map_err(AppError::from)
+        Ok(self.query_charges(None, Some(id))?.into_iter().next())
     }
 }
 
