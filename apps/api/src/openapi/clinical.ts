@@ -1,3 +1,7 @@
+import { rndsBundle } from '../clinic/rnds.js';
+import { tissInput } from '../clinic/tiss.js';
+import { manageAccess, patientLogin, patientAction } from '../clinic/patient.js';
+import { signInput } from '../clinic/signature.js';
 import { z } from 'zod';
 import * as s from '../clinic/schema.js';
 import { transfer } from '../clinic/import.js';
@@ -81,6 +85,76 @@ function group(tag: string) {
     };
   };
 }
+group('RNDS')(
+  'POST /rnds/preflight',
+  'Conferir a estrutura de um Bundle FHIR R4',
+  owner +
+    ' Verifica identificador BRRNDS, Composition final, URLs únicas e referências locais. Não envia, não valida o perfil clínico completo e não substitui o validador oficial. Use apenas documentos sintéticos de homologação.',
+  z.object({ sha256: str, profile: str, resources: num }),
+  rndsBundle,
+);
+group('Convênios')(
+  'POST /billing/{id}/tiss',
+  'Exportar guia de consulta TISS 4.03.00',
+  'Requer edição financeira e escopo da cobrança. Uma guia por lote. O servidor usa o valor registrado e a versão informada. Confira códigos, XML e exigências da operadora antes de transmitir.',
+  z.object({ xml: str, sha256: str }),
+  tissInput,
+);
+const portal = group('Portal do paciente');
+portal(
+  'GET /patient/inbox',
+  'Consultar pedidos sem resposta',
+  owner +
+    ' Lista até 100 conversas ativas cuja última mensagem veio do paciente, começando pelas mais antigas.',
+  z.object({ items: z.array(z.object({ id, at: time, name: str })) }),
+);
+portal(
+  'POST /patients/{id}/portal',
+  'Administrar acesso e mensagens',
+  owner +
+    ' issue substitui a conta e devolve código de uso único por 24 horas. Entregue separadamente. view lista as últimas 50 mensagens, reply registra uma resposta e revoke encerra o acesso.',
+  z.looseObject({
+    account: id.optional(),
+    activation: str.optional(),
+    active: bool.optional(),
+    messages: z.array(obj).optional(),
+  }),
+  manageAccess,
+);
+portal(
+  'POST /patient/login',
+  'Ativar conta ou entrar',
+  'No primeiro acesso envie activation e escolha uma senha. Nos demais omita activation. Invalida a sessão anterior. Mantenha o token apenas em memória por até 20 minutos.',
+  z.object({ session: str }),
+  patientLogin,
+);
+portal(
+  'POST /patient/session',
+  'Consultar a área pessoal e registrar pedidos',
+  'Use o Bearer do paciente. home mostra dados cadastrais, próximas consultas, documentos e mensagens. history aceita section e cursor before de next. confirm exige versão atual. message não altera a agenda. download recebe id do relatório e devolve o original e CMS em base64. logout invalida o token.',
+  z.looseObject({
+    items: z.array(obj).optional(),
+    next: id.nullable().optional(),
+    document: str.optional(),
+    signature: str.optional(),
+    messages: z.array(obj).optional(),
+    reports: z.array(obj).optional(),
+  }),
+  patientAction,
+);
+portal(
+  'POST /patients/{id}/care-reports/{reportId}/signature',
+  'Assinar e compartilhar versão revisada',
+  reports +
+    ' prepare retorna JSON para assinatura binária destacada CMS e SHA-256. publish exige DER em base64, certificado pré-cadastrado e confirmação do destinatário. withdraw retira o acesso futuro.',
+  z.looseObject({
+    document: str.optional(),
+    sha256: str.optional(),
+    fingerprint: str.optional(),
+    withdrawn: bool.optional(),
+  }),
+  signInput,
+);
 const booking = group('Confirmação de horário');
 booking(
   'POST /schedule/{id}/reminder',

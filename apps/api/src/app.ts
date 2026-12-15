@@ -112,6 +112,11 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
         },
         components: {
           securitySchemes: {
+            patientSession: {
+              type: 'http',
+              scheme: 'bearer',
+              description: 'Sessão exclusiva do paciente válida por 20 minutos.',
+            },
             clinicSession: {
               type: 'apiKey',
               in: 'cookie',

@@ -1,3 +1,4 @@
+import { tissExample } from '../clinic/tiss.js';
 import type fastifySwagger from '@fastify/swagger';
 import { z } from 'zod';
 import { syncPushSchema } from '@healthly/sync-protocol';
@@ -134,6 +135,30 @@ const deviceExamples: Record<string, unknown> = {
 const examples: Record<string, unknown> = {
   'POST /schedule/{id}/reminder': { version: 1 },
   'POST /schedule/{id}/invitation': { action: 'issue', version: 1 },
+  'POST /patients/{id}/portal': { action: 'view' },
+  'POST /patient/login': { account: roleId, password },
+  'POST /patient/session': { action: 'home' },
+  'POST /patients/{id}/care-reports/{reportId}/signature': { action: 'prepare' },
+  'POST /rnds/preflight': {
+    resourceType: 'Bundle',
+    type: 'document',
+    timestamp: '2026-01-01T00:00:00Z',
+    identifier: {
+      system: 'http://www.saude.gov.br/fhir/r4/NamingSystem/BRRNDS-1234',
+      value: 'teste',
+    },
+    entry: [
+      {
+        fullUrl: 'urn:uuid:' + roleId,
+        resource: {
+          resourceType: 'Composition',
+          status: 'final',
+          meta: { profile: ['https://example.org/test'] },
+        },
+      },
+    ],
+  },
+  'POST /billing/{id}/tiss': tissExample,
   'POST /reservation': { action: 'view', invitation: 'a'.repeat(160) },
   'POST /activate': { clinicId: roleId, username: 'exemplo', password, code: '0'.repeat(48) },
   'POST /mfa/start': { password },
@@ -535,14 +560,14 @@ function describeClinical(method: string, path: string) {
   const key = method + ' ' + path;
   const spec = clinicalDocs[key];
   if (!spec) throw new Error('Rota clínica sem contrato OpenAPI: ' + key);
-  const anonymous = ['/activate', '/login', '/reservation'].includes(path);
+  const anonymous = ['/activate', '/login', '/reservation', '/patient/login'].includes(path);
   const parameters: object[] = Array.from(path.matchAll(/\{(\w+)\}/g), ([, name]) => ({
     name,
     in: 'path',
     required: true,
     schema: name === 'module' ? schema(moduleSchema) : { type: 'string', format: 'uuid' },
   }));
-  if (!anonymous && path !== '/import') parameters.push(...headers);
+  if (!anonymous && path !== '/patient/session' && path !== '/import') parameters.push(...headers);
   if (method !== 'GET') parameters.push(csrf);
   if (spec.query) parameters.push(...query(spec.query));
   const responses: Record<string, unknown> = spec.response
@@ -572,7 +597,14 @@ function describeClinical(method: string, path: string) {
     description: spec.description,
     parameters,
     responses,
-    security: anonymous ? [] : path === '/import' ? [{ importCode: [] }] : [{ clinicSession: [] }],
+    security:
+      path === '/patient/session'
+        ? [{ patientSession: [] }]
+        : anonymous
+          ? []
+          : path === '/import'
+            ? [{ importCode: [] }]
+            : [{ clinicSession: [] }],
     ...(spec.body
       ? { requestBody: { required: true, content: requestContent(key, spec.body) } }
       : {}),
