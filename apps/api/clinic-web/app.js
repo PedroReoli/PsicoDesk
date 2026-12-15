@@ -762,6 +762,7 @@ async function recordsPage(area, key, patientId, restricted = false) {
       careSummary(summary, {
         patientName: names.get(patientId),
         canWrite: has('records', 'write'),
+        compare: (kind, id) => request(path + '/comparison?' + new URLSearchParams({ kind, id })),
         read: (kind, id) =>
           request(path + '?' + new URLSearchParams({ kind, ...(id ? { id } : {}) })),
         save: (input) => request(path, 'POST', input),

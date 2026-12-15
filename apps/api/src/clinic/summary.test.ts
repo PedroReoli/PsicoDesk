@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { it, expect, vi } from 'vitest';
-import { careSummary } from '../../clinic-web/summary.js';
+import { careSummary, summaryChanges } from '../../clinic-web/summary.js';
 const record = {
   kind: 'allergies',
   id: 'a',
@@ -66,6 +66,12 @@ it('mantém listas e revisões separadas, exige retirada explícita e preserva a
   change();
   root.querySelector<HTMLInputElement>('[name=source]')!.value = 'Entrevista atual';
   root.querySelector<HTMLTextAreaElement>('[name=review]')!.value = 'Relato divergente';
+  await click('Conferir alterações');
+  expect(root.textContent).toContain('Saiu da lista · <img src=x>');
+  expect(root.querySelector('img')).toBeNull();
+  expect(save).not.toHaveBeenCalled();
+  change();
+  expect(root.textContent).not.toContain('Saiu da lista');
   await click('Salvar revisão');
   expect(save).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -78,6 +84,7 @@ it('mantém listas e revisões separadas, exige retirada explícita e preserva a
   );
   expect(root.textContent).toContain('Informação desconhecida');
   await click('Histórico');
+  expect(root.textContent).toContain('Revisão 1 → revisão 2');
   expect(root.textContent).toContain('fora de vigência');
   expect(root.textContent).toContain('Suspeita');
   await click('Fechar histórico');
@@ -105,4 +112,43 @@ it('não permite editar com leitura e limpa o resumo ao perder acesso', async ()
   await click('Atualizar');
   expect(root.textContent).toContain('Acesso encerrado');
   expect(root.textContent).not.toContain('Exemplo');
+});
+
+it('compara ocorrências sem fundir repetições ou inferir equivalência', () => {
+  const a = { name: 'A', regimen: 'Descrição', use: 'current' };
+  const b = { ...a, name: 'B' };
+  const before = { kind: 'medications', status: 'reported', items: [a, b, a] };
+  const after = { ...before, items: [b, { ...a, name: ' A ' }, { ...a, use: 'uncertain' }] };
+  expect(summaryChanges(before, after)).toEqual({
+    added: [2],
+    removed: [2],
+    unchanged: 2,
+    statusChanged: false,
+  });
+  expect(() => summaryChanges(before, record)).toThrow();
+});
+
+it('compara a versão exibida pelo portal e encerra a consulta ao perder o vínculo', async () => {
+  const root = document.createElement('div');
+  document.body.replaceChildren(root);
+  const entry = { ...record, version: 2, id: 'b', previousId: 'a', status: 'none', items: [] };
+  const compare = vi
+    .fn()
+    .mockResolvedValueOnce({ entry, previous: record })
+    .mockRejectedValueOnce({ status: 403 });
+  careSummary(root, {
+    patientName: 'Teste',
+    canWrite: false,
+    read: async (kind) => ({ entry: kind === 'allergies' ? entry : null }),
+    compare,
+    save: vi.fn(),
+  });
+  await ready();
+  await click('Histórico');
+  expect(compare).toHaveBeenCalledWith('allergies', 'b');
+  expect(root.textContent).toContain('Saiu da lista');
+  await click('Fechar histórico');
+  await click('Histórico');
+  expect(root.textContent).toContain('Acesso encerrado');
+  expect(root.textContent).not.toContain('Suspeita');
 });

@@ -53,7 +53,7 @@ function field(parent, name, label, options, value = '', max = 240) {
   parent.append(wrap);
   return control;
 }
-export function careSummary(root, { patientName, canWrite, read, save }) {
+export function careSummary(root, { patientName, canWrite, read, compare, save }) {
   root.classList.add('hl-follow');
   let blocked = false;
   const grid = el('div', undefined, 'hl-follow-filters');
@@ -115,25 +115,8 @@ export function careSummary(root, { patientName, canWrite, read, save }) {
         return;
       }
       target.append(el('strong', status[entry.status]));
-      for (const item of entry.items) {
-        if (allergy)
-          target.append(
-            el(
-              'p',
-              item.substance +
-                ' · ' +
-                certainty[item.certainty] +
-                ' · ' +
-                item.reaction +
-                ' · ' +
-                severity[item.severity] +
-                ' · ' +
-                item.when,
-              'hl-late',
-            ),
-          );
-        else target.append(el('p', item.name + ' · ' + item.regimen + ' · ' + usage[item.use]));
-      }
+      for (const item of entry.items)
+        target.append(el('p', describe(item), allergy ? 'hl-late' : undefined));
       target.append(
         el(
           'small',
@@ -148,13 +131,61 @@ export function careSummary(root, { patientName, canWrite, read, save }) {
         el('p', entry.review),
       );
     }
-    async function history(id) {
-      const { entry } = await read(kind, id);
-      panel.replaceChildren(el('strong', 'Versão anterior · fora de vigência'));
+    function describe(item) {
+      return (
+        allergy
+          ? [
+              item.substance,
+              certainty[item.certainty],
+              item.reaction,
+              severity[item.severity],
+              item.when,
+            ]
+          : [item.name, item.regimen, usage[item.use]]
+      ).join(' · ');
+    }
+    function showChanges(target, previous, later) {
+      const changes = summaryChanges(previous, later);
+      target.replaceChildren(
+        el(
+          'strong',
+          'Revisão ' +
+            previous.version +
+            ' → ' +
+            (later.version ? 'revisão ' + later.version : 'rascunho'),
+        ),
+      );
+      if (changes.statusChanged)
+        target.append(el('p', status[previous.status] + ' → ' + status[later.status]));
+      for (const i of changes.removed)
+        target.append(el('p', 'Saiu da lista · ' + describe(previous.items[i])));
+      for (const i of changes.added)
+        target.append(el('p', 'Entrou na lista · ' + describe(later.items[i])));
+      target.append(
+        el('p', 'Itens sem alteração · ' + changes.unchanged),
+        el(
+          'small',
+          'Cada edição aparece como saída e entrada. A comparação considera apenas itens e situação da lista.' +
+            (allergy ? '' : ' Uma saída não confirma suspensão do uso.'),
+        ),
+      );
+    }
+    async function history(later) {
+      const entry = compare
+        ? (await compare(kind, later.id)).previous
+        : (await read(kind, later.previousId)).entry;
+      if (
+        !entry ||
+        entry.id !== later.previousId ||
+        entry.kind !== kind ||
+        entry.version + 1 !== later.version
+      )
+        throw new Error('Histórico inconsistente. Atualize o resumo.');
+      showChanges(panel, entry, later);
+      panel.append(el('strong', 'Versão anterior · fora de vigência'));
       render(panel, entry);
       controls.hidden = true;
-      if (entry.previousId)
-        panel.append(button('Ver revisão anterior', () => history(entry.previousId)));
+      if (entry.previousId) panel.append(button('Ver revisão anterior', () => history(entry)));
       panel.append(button('Fechar histórico', load));
     }
     function edit(current) {
@@ -170,7 +201,13 @@ export function careSummary(root, { patientName, canWrite, read, save }) {
       );
       const state = field(form, 'status', 'Situação', status, current?.status);
       const rows = el('section');
+      const preview = el('section');
+      preview.setAttribute('aria-live', 'polite');
+      const invalidate = () => preview.replaceChildren();
+      form.addEventListener('input', invalidate, true);
+      form.addEventListener('change', invalidate, true);
       function append(item = {}) {
+        invalidate();
         if (rows.children.length >= 60) {
           notice.textContent = 'Limite de 60 itens por lista.';
           return;
@@ -184,10 +221,22 @@ export function careSummary(root, { patientName, canWrite, read, save }) {
           field(row, 'certainty', 'Verificação', certainty, item.certainty);
         } else {
           field(row, 'name', 'Nome do medicamento', null, item.name);
-          field(row, 'regimen', 'Dose, via e horários informados', null, item.regimen, 500);
+          field(
+            row,
+            'regimen',
+            'Concentração, forma, dose, via, frequência e duração informadas',
+            null,
+            item.regimen,
+            500,
+          );
           field(row, 'use', 'Situação do uso', usage, item.use);
         }
-        row.append(button('Retirar desta revisão', () => row.remove()));
+        row.append(
+          button('Retirar desta revisão', () => {
+            row.remove();
+            invalidate();
+          }),
+        );
         rows.append(row);
       }
       for (const item of current?.items ?? []) append(item);
@@ -219,21 +268,35 @@ export function careSummary(root, { patientName, canWrite, read, save }) {
         1500,
       );
       source.minLength = review.minLength = 2;
+      function draftItems() {
+        const items = Array.from(rows.children, (row) =>
+          Object.fromEntries(
+            Array.from(row.querySelectorAll('[name]'), (node) => [node.name, node.value]),
+          ),
+        );
+        if (state.value === 'reported' && !items.length) {
+          notice.textContent = 'Adicione um item ou altere a situação.';
+          return null;
+        }
+        return items;
+      }
+      if (current)
+        form.append(
+          button('Conferir alterações', () => {
+            if (!form.reportValidity()) return;
+            const items = draftItems();
+            if (items) showChanges(preview, current, { kind, items, status: state.value });
+          }),
+          preview,
+        );
       const submit = el('button', 'Salvar revisão');
       submit.type = 'submit';
       form.append(submit, button('Descartar e recarregar', load));
       form.addEventListener('submit', (event) => {
         event.preventDefault();
         void run(async () => {
-          const items = Array.from(rows.children, (row) =>
-            Object.fromEntries(
-              Array.from(row.querySelectorAll('[name]'), (node) => [node.name, node.value]),
-            ),
-          );
-          if (state.value === 'reported' && !items.length) {
-            notice.textContent = 'Adicione um item ou altere a situação.';
-            return;
-          }
+          const items = draftItems();
+          if (!items) return;
           await save({
             requestId,
             previousId: current?.id ?? null,
@@ -269,7 +332,7 @@ export function careSummary(root, { patientName, canWrite, read, save }) {
       content.replaceChildren();
       render(content, entry);
       if (canWrite) controls.append(button('Revisar', () => edit(entry)));
-      if (entry?.previousId) controls.append(button('Histórico', () => history(entry.previousId)));
+      if (entry?.previousId) controls.append(button('Histórico', () => history(entry)));
     }
     void run(load);
   }

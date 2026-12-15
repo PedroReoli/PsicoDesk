@@ -8,6 +8,7 @@ export function careSummary(
   bridge: {
     patientName: string;
     canWrite: boolean;
+    compare?: (kind: string, id: string) => Promise<unknown>;
     read: (kind: string, id?: string) => Promise<unknown>;
     save: (input: object) => Promise<unknown>;
   },
