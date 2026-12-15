@@ -14,6 +14,7 @@ Use HTTPS e JSON. Envie `X-Healthly-Clinic: 1` nas escritas. O login devolve o c
 | GET /research/reviews | Agenda de conferências internas com totais da clínica, exige leitura de Pesquisa. |
 | GET e POST /research | Protocolos e pareceres. Permissão independente research. |
 | GET /team | Cargos e equipe para quem lê o módulo. |
+| GET /roles/:id/impact e GET /roles/:id/history | Titular confere as contas afetadas e as versões disponíveis na auditoria online. |
 | POST /roles, PUT /roles/:id | Titular configura permissões e linkedPatientsOnly. Atualização exige version. |
 | POST /team, PUT /team/:id | Titular convida ou altera cargo e situação. Desativação encerra as sessões. |
 | PUT /team/:id/profile | Titular informa discipline, registration e specialty opcional. O perfil não concede acesso. |
@@ -35,6 +36,15 @@ Use HTTPS e JSON. Envie `X-Healthly-Clinic: 1` nas escritas. O login devolve o c
 | GET /reports | Contagens administrativas limitadas aos módulos e ao escopo do usuário. |
 | GET /audit | Só titular. Filtros result, staffId, patientId, resourceId e before. Até 50 eventos do portal por página. |
 | POST /import/code, /import | Autorização do titular e importação de base vazia com código Bearer temporário. |
+
+### Conferência e histórico de cargos
+
+1. Consulte `GET /team` para obter a configuração do cargo. A leitura de Equipe permite consultar o diretório. A edição e os dois endpoints a seguir são exclusivos do titular.
+2. Em `GET /roles/:id/impact`, confira se `version` ainda é a versão carregada. A resposta contém `staff` com identificação e estado das contas, `accounts` com as contagens e `membership` para detectar mudança de composição. Uma conta desativada conta como inativa mesmo sem ativação prévia.
+3. Envie a configuração completa em `PUT /roles/:id`, com `version` e `expectedMembership` igual ao valor de `membership` consultado. A gravação compara a versão e a composição da equipe na transação da clínica. Se receber 409, releia a equipe e revise a mudança. Para preservar integrações anteriores, a API aceita a ausência de `expectedMembership`. Nesse caso, apenas a concorrência de versão do cargo é verificada. O portal sempre envia os dois campos ao editar.
+4. Consulte `GET /roles/:id/history` para obter até 50 gravações em ordem decrescente. Envie `next` como `before` para continuar. O evento `clinic.role.saved` guarda a versão, os níveis por módulo e escopos anterior e atual, a indicação de mudança de nome e as contagens da equipe. Não guarda os nomes das contas afetadas nem o valor de `membership`. Em registros antigos, `change` é nulo. Na criação, `change.previous` é nulo. O histórico acompanha a retenção da auditoria online e não consulta arquivos externos. Trocas individuais de cargo não geram versões do cargo.
+
+As duas consultas geram `clinic.role.impact` e `clinic.role.history`. Cargo de outra clínica retorna 404 ao titular. Uma conta sem autoridade de titular recebe 403. Consulte as orientações da OWASP sobre [privilégio mínimo](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) e [auditoria de alterações de privilégios](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html).
 
 ### Protocolos de pesquisa
 

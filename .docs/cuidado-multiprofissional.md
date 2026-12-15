@@ -45,6 +45,14 @@ Esta área aplica uma restrição por autor dentro do sistema. Ela não transfer
 
 Backups completos incluem as anotações. A proteção depende também da guarda das chaves e do controle de administradores e redefinições de senha. Não existe chave privada individual para esse módulo. O desktop não exporta essas anotações para o portal nem para dispositivos móveis. Mantenha o ambiente de origem e as cópias protegidas quando migrar.
 
+## Conferir permissões por cargo no portal
+
+Como titular, abra **Equipe e cargos → Editar cargo**. Confira as quantidades de contas ativas, aguardando ativação e inativas. Expanda **Ver contas deste cargo** para identificar as pessoas. Uma alteração do cargo vale para todas essas contas quando estiverem ativas.
+
+- A prévia mostra os níveis que vão mudar. Em **Relatórios clínicos**, verifique também Pacientes e Prontuários. O escopo geral não dispensa o vínculo exigido no prontuário. Pesquisa abrange os projetos da clínica inteira.
+- Se alguém alterar o cargo ou a composição da equipe durante a edição, o portal mantém o formulário para consulta. **Atualizar equipe** descarta as alterações locais e permite conferir a nova situação antes de repetir a edição.
+- Abra **Histórico de permissões** para revisar autor, data, escopo, níveis e contagens por versão. O histórico cobre apenas os eventos disponíveis na auditoria online. Para uma mudança individual de cargo, consulte a auditoria da conta.
+
 ## Remover um profissional da equipe
 
 1. Confira consultas futuras, pendências abertas e necessidade de continuidade do cuidado. Retirar o vínculo não transfere agendamentos nem altera a autoria dos registros.
