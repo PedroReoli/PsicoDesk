@@ -424,3 +424,66 @@ it('distingue avaliações em andamento e encerramentos no painel de metas', asy
   expect(events).toHaveLength(3);
   root.remove();
 });
+
+it('mantém o período entre páginas e painéis e não mistura a fila de reatribuição com minhas pendências', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const list = vi.fn(async (q: Record<string, string | undefined>) => ({
+    items: [],
+    next: q.after ? null : 'cursor',
+  }));
+  followUpBoard(root, {
+    userId: 'current',
+    canWrite: false,
+    list,
+    save: vi.fn(),
+    openPatient: vi.fn(),
+    team: vi.fn(),
+  });
+  const ready = () => vi.waitFor(() => expect(root.hasAttribute('aria-busy')).toBe(false));
+  async function change(name: string, value: string) {
+    const input = root.querySelector<HTMLInputElement>('[name=' + name + ']')!;
+    input.value = value;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await ready();
+  }
+  async function click(label: string) {
+    [...root.querySelectorAll('button')].find((button) => button.textContent === label)!.click();
+    await ready();
+  }
+  await ready();
+  await change('mine', 'true');
+  await change('dueFrom', '2028-02-29');
+  const count = list.mock.calls.length;
+  await change('dueTo', '2028-02-28');
+  expect(root.textContent).toContain('A data inicial');
+  expect(list.mock.calls).toHaveLength(count);
+  await change('dueTo', '2028-03-01');
+  await change('state', 'unavailable');
+  expect(root.querySelector<HTMLSelectElement>('[name=mine]')!.disabled).toBe(true);
+  await click('Carregar mais');
+  expect(list).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      state: 'open',
+      mine: 'false',
+      after: 'cursor',
+      dueFrom: '2028-02-29',
+      dueTo: '2028-03-01',
+      unavailable: 'true',
+    }),
+  );
+  await change('state', 'exams');
+  for (const [query] of list.mock.calls.slice(-4)) {
+    expect(query).toMatchObject({ dueFrom: '2028-02-29', dueTo: '2028-03-01' });
+    expect(query.unavailable).toBeUndefined();
+  }
+  await change('state', 'open');
+  await click('Hoje');
+  const current = list.mock.calls.at(-1)![0];
+  expect(current.dueFrom).toBeTruthy();
+  expect(current.dueFrom).toBe(current.dueTo);
+  await click('Todos os prazos');
+  expect(list.mock.calls.at(-1)![0].dueFrom).toBeUndefined();
+  expect(list.mock.calls.at(-1)![0].dueTo).toBeUndefined();
+  root.remove();
+});

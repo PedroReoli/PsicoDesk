@@ -540,6 +540,9 @@ async function checkDesktopRole(page) {
             return [{ id: 'p1', displayName: 'Paciente de teste' }];
           case 'care_summary':
             return { entry: null };
+          case 'list_follow_ups':
+            window.lastFollowQuery = args.query;
+            return { items: [], next: null };
           case 'list_clinical_records':
             return [
               record,
@@ -619,4 +622,18 @@ async function checkDesktopHistory(page) {
   assert.equal(await page.getByText('Complemento da avaliação').count(), 0);
   assert.deepEqual(await page.evaluate(() => window.unexpectedCommands), []);
   console.log('Desktop com filtros combinados e histórico restrito independente');
+  await page.getByRole('button', { name: 'Voltar ao prontuário compartilhado' }).click();
+  await page.getByRole('button', { name: 'Pendências da equipe' }).click();
+  await page.getByText('Nenhuma pendência para estes filtros.').waitFor();
+  await page.getByLabel('Situação', { exact: false }).selectOption('unavailable');
+  await page.getByRole('button', { name: 'Hoje', exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      window.lastFollowQuery?.unavailable === 'true' &&
+      window.lastFollowQuery.dueFrom &&
+      window.lastFollowQuery.dueFrom === window.lastFollowQuery.dueTo,
+  );
+  assert.ok(await page.locator('select[name=mine]').isDisabled());
+  assert.deepEqual(await page.evaluate(() => window.unexpectedCommands), []);
+  console.log('Desktop com fila de reatribuição filtrada por prazo');
 }

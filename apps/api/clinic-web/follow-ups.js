@@ -49,8 +49,9 @@ function element(tag, text, cls) {
   if (cls) node.className = cls;
   return node;
 }
-function localDay() {
+function localDay(offset = 0) {
   const d = new Date();
+  d.setDate(d.getDate() + offset);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 const dateLabel = (value) => value.split('-').reverse().join('/');
@@ -250,6 +251,7 @@ export function followUpBoard(
     'select',
     {
       open: 'Em aberto',
+      unavailable: 'Abertas com responsável sem acesso',
       closed: 'Encerradas',
       referrals: 'Painel de encaminhamentos',
       exams: 'Painel de exames',
@@ -265,6 +267,32 @@ export function followUpBoard(
     { false: 'Equipe vinculada', true: 'Minhas pendências' },
     'false',
   );
+  const from = control(filters, 'dueFrom', 'Vencimento a partir de', 'date');
+  const to = control(filters, 'dueTo', 'Vencimento até', 'date');
+  from.required = to.required = false;
+  const presets = element('div', undefined, 'hl-follow-bar');
+  presets.setAttribute('role', 'group');
+  presets.setAttribute('aria-label', 'Atalhos de vencimento');
+  for (const [label, start, end] of [
+    ['Até ontem', null, -1],
+    ['Hoje', 0, 0],
+    ['Próximos 7 dias', 1, 7],
+    ['Todos os prazos', null, null],
+  ]) {
+    presets.append(
+      button(label, () => {
+        from.value = start === null ? '' : localDay(start);
+        to.value = end === null ? '' : localDay(end);
+        return load();
+      }),
+    );
+  }
+  function range() {
+    return {
+      ...(from.value ? { dueFrom: from.value } : {}),
+      ...(to.value ? { dueTo: to.value } : {}),
+    };
+  }
   root.replaceChildren(
     element(
       'h2',
@@ -272,10 +300,11 @@ export function followUpBoard(
     ),
     element(
       'p',
-      'Prazos pelo calendário deste dispositivo. Atualize para conferir mudanças. Não há alertas automáticos.',
+      'O período usa o prazo da versão atual, inclusive nas encerradas. Datas pelo calendário deste dispositivo. Não há alertas automáticos.',
     ),
     header,
     filters,
+    presets,
     notice,
     editor,
     cards,
@@ -285,7 +314,8 @@ export function followUpBoard(
     if (busy) return;
     busy = true;
     root.setAttribute('aria-busy', 'true');
-    state.disabled = mine.disabled = true;
+    state.disabled = mine.disabled = from.disabled = to.disabled = true;
+    for (const choice of presets.children) choice.disabled = true;
     notice.textContent = '';
     try {
       await work();
@@ -301,7 +331,9 @@ export function followUpBoard(
       }
       notice.textContent = error.message || 'Não foi possível carregar as pendências.';
     } finally {
-      state.disabled = mine.disabled = false;
+      state.disabled = from.disabled = to.disabled = false;
+      mine.disabled = state.value === 'unavailable';
+      for (const choice of presets.children) choice.disabled = false;
       busy = false;
       root.removeAttribute('aria-busy');
     }
@@ -313,7 +345,7 @@ export function followUpBoard(
     return node;
   }
   function toggle(editing) {
-    cards.hidden = filters.hidden = header.hidden = editing;
+    cards.hidden = filters.hidden = presets.hidden = header.hidden = editing;
     editor.replaceChildren();
   }
   async function edit(action, row) {
@@ -646,7 +678,7 @@ export function followUpBoard(
       let after;
       const seen = new Set();
       do {
-        const page = await list({ patientId, state: status, mine: mine.value, after });
+        const page = await list({ patientId, state: status, mine: mine.value, after, ...range() });
         if (!root.isConnected) return;
         for (const item of page.items) {
           if (item.kind !== kind) continue;
@@ -733,8 +765,26 @@ export function followUpBoard(
   }
   async function load(after) {
     if (!after) cards.replaceChildren();
+    const unavailable = state.value === 'unavailable';
+    if (unavailable) mine.value = 'false';
+    if (
+      from.validity.badInput ||
+      to.validity.badInput ||
+      (from.value && to.value && from.value > to.value)
+    ) {
+      notice.textContent =
+        'Confira os vencimentos. A data inicial deve ser anterior ou igual à final.';
+      return;
+    }
     if (panels[state.value]) return taskPanel(panels[state.value]);
-    const page = await list({ patientId, state: state.value, mine: mine.value, after });
+    const page = await list({
+      patientId,
+      state: unavailable ? 'open' : state.value,
+      mine: mine.value,
+      after,
+      ...range(),
+      ...(unavailable ? { unavailable: 'true' } : {}),
+    });
     cards.querySelector('.hl-next')?.remove();
     if (!page.items.length && !after)
       cards.append(element('p', 'Nenhuma pendência para estes filtros.'));
