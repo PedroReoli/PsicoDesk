@@ -1,0 +1,12 @@
+{
+  "default": ["AI.md"],
+  "routes": {
+    "clinical": [".docs/cuidado-multiprofissional.md"],
+    "api": [".docs/api-clinica.md", ".docs/api.md"],
+    "database": [".docs/database.md"],
+    "permissions": [".docs/clinica-multipc.md"],
+    "release": [".docs/production-readiness.md", ".docs/verification-handoff.md"],
+    "deploy": [".docs/vps-clinica.md", ".docs/operations.md"],
+    "sync": [".docs/architecture.md"]
+  }
+}

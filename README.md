@@ -2,7 +2,7 @@
 
 Suíte open source para gestão de clínicas multiprofissionais de saúde. O desktop Windows funciona localmente e sem internet; a API de sincronização e o aplicativo móvel são componentes opcionais e já compartilham um protocolo de batches cifrados de ponta a ponta.
 
-[Escopo e pendências](.docs/meta-healthly.md) · [Swagger e APIs](.docs/api.md) · [Comandos de gestão](.docs/operations.md) · [Instalação na VPS](.docs/vps-clinica.md)
+[Guia para IAs](AI.md) · [Escopo e pendências](.docs/meta-healthly.md) · [Swagger e APIs](.docs/api.md) · [Comandos de gestão](.docs/operations.md) · [Instalação na VPS](.docs/vps-clinica.md)
 
 ## Atendimento multiprofissional
 
