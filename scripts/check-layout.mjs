@@ -49,6 +49,7 @@ try {
     }
     if (root.endsWith('clinic-web')) {
       for (const area of [
+        'Farmácia',
         'Fisioterapia',
         'Odontologia',
         'Enfermagem (enfermeiro)',
@@ -147,7 +148,14 @@ async function checkVisit(page, discipline) {
   const dental = discipline === 'Odontologia';
   const nurse = discipline === 'Enfermagem (enfermeiro)';
   const supervised = discipline.startsWith('Enfermagem') && !nurse;
-  if (nurse) {
+  const pharmacy = discipline === 'Farmácia';
+  if (pharmacy) {
+    await page.getByLabel('Modelo clínico').selectOption('Conciliação farmacêutica');
+    const result = page.getByLabel(/^Resultado da conferência/);
+    await result.selectOption('Divergências esclarecidas');
+    await page.getByLabel(/^Esclarecimentos e decisão/).fill('Detalhe excluído');
+    await result.selectOption('Pendências');
+  } else if (nurse) {
     await page.getByLabel('Modelo clínico').selectOption('Consulta de enfermagem');
     await page.getByLabel(/^Implementação nesta consulta/).selectOption('Programada');
   } else if (supervised) {
@@ -208,7 +216,11 @@ async function checkVisit(page, discipline) {
       sent.body.fields.Odontograma,
       '16 | Oclusal | Exemplo permanente\n81 | Incisal | Exemplo decíduo',
     );
-  else if (nurse) assert.ok(sent.body.fields['Pendências, responsáveis e prazo']);
+  else if (pharmacy) {
+    assert.equal(sent.body.fields['Resultado da conferência'], 'Pendências');
+    assert.ok(sent.body.fields['Próxima ação, responsável e prazo']);
+    assert.ok(!('Esclarecimentos e decisão documentada' in sent.body.fields));
+  } else if (nurse) assert.ok(sent.body.fields['Pendências, responsáveis e prazo']);
   else if (supervised) {
     assert.ok(sent.body.fields['Enfermeiro supervisor e referência da orientação']);
     assert.equal(sent.body.fields['Execução do cuidado'], 'Recusado');

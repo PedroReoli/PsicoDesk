@@ -394,6 +394,63 @@ const dentalLocation = [
     'Dentes e região bucal',
   ),
 ];
+const pharmacyHistory = [
+  required('Fontes consultadas, datas e limitações'),
+  required('Medicamentos em uso, concentração, forma, dose, via, frequência e duração'),
+  required('Alergias, intolerâncias e reações relatadas'),
+];
+const pharmacyVisits = [
+  guided('Consulta farmacêutica', [
+    platform,
+    home,
+    required('Motivo da consulta e objetivos do paciente'),
+    ...pharmacyHistory,
+    required('Acesso, adesão e dificuldades de uso'),
+    required('Avaliação da farmacoterapia e problemas identificados'),
+    required('Intervenções, metas e plano de acompanhamento'),
+    instructions,
+  ]),
+  guided('Conciliação farmacêutica', [
+    platform,
+    home,
+    required('Transição do cuidado, data e serviço de origem'),
+    ...pharmacyHistory,
+    required('Prescrição de referência e comparação com o uso relatado'),
+    choice('Resultado da conferência', [
+      'Sem divergência identificada',
+      'Divergências esclarecidas',
+      'Pendências',
+    ]),
+    conditional(
+      'Diferenças ou lacunas e comunicação com a equipe',
+      'Resultado da conferência',
+      'Divergências esclarecidas',
+      'Pendências',
+    ),
+    conditional(
+      'Esclarecimentos e decisão documentada',
+      'Resultado da conferência',
+      'Divergências esclarecidas',
+    ),
+    conditional('Próxima ação, responsável e prazo', 'Resultado da conferência', 'Pendências'),
+    instructions,
+  ]),
+  guided('Seguimento farmacoterapêutico', [
+    platform,
+    home,
+    required('Metas anteriores e período avaliado'),
+    required('Mudanças no uso, acesso e adesão'),
+    required('Efetividade, tolerabilidade e indicadores observados'),
+    choice('Suspeita de evento adverso', ['Relatada', 'Não relatada', 'Sem informação']),
+    conditional(
+      'Evento, evolução, providências e referência de notificação',
+      'Suspeita de evento adverso',
+      'Relatada',
+    ),
+    required('Avaliação, contato com a equipe e próximo retorno'),
+    instructions,
+  ]),
+];
 const dentalVisits = [
   guided('Exame odontológico', [
     platform,
@@ -527,6 +584,7 @@ const rulesByTitle = new Map(
     ...medicalVisits,
     ...psychiatryVisits,
     ...rehabilitationVisits,
+    ...pharmacyVisits,
     ...dentalVisits,
     ...nurseVisits,
     nurseCheck,
@@ -720,6 +778,18 @@ const templates = [
     ...visits.map(({ title, fields }) => [title, [area], fields]),
     report,
   ]),
+  ...pharmacyVisits.map(({ title, fields }) => [title, ['Farmácia'], fields]),
+  [
+    'Relatório farmacêutico',
+    ['Farmácia'],
+    [
+      ...destination,
+      'Período, fontes e limites',
+      'Farmacoterapia e achados relevantes',
+      'Intervenções e resultados',
+      'Comunicação, pendências e seguimento',
+    ],
+  ],
   ...dentalVisits.map(({ title, fields }) => [title, ['Odontologia'], fields]),
   [
     'Atendimento odontológico',
@@ -1017,6 +1087,9 @@ export function careEditor(container, discipline, author) {
     help.textContent = reportModels(discipline).some((model) => model.title === title)
       ? 'Este texto ficará no prontuário compartilhado. Para preparar uma via restrita ao autor, revisar e registrar a entrega, use Meus relatórios clínicos.'
       : 'Registre somente o necessário para a equipe vinculada. Guarde protocolos restritos em ambiente próprio.';
+    if (pharmacyVisits.some((visit) => visit.title === title))
+      help.textContent =
+        'Revise medicamentos e alergias separadamente no resumo clínico. Este registro não altera as listas nem agenda retornos.';
     const rules = rulesByTitle.get(title);
     if (rules)
       help.textContent +=
