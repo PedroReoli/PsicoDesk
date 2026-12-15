@@ -8,19 +8,19 @@
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-sm);
   transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease;
+    border-color var(--motion-quick) ease,
+    box-shadow var(--motion-quick) ease;
 }
 .input::placeholder {
-  color: #879a98;
+  color: #61708c;
 }
 .input:hover {
-  border-color: #96aaa6;
+  border-color: #6d80ae;
 }
 .input:focus {
   border-color: var(--color-focus);
   outline: none;
-  box-shadow: 0 0 0 3px rgb(10 143 126 / 14%);
+  box-shadow: 0 0 0 3px rgb(53 79 206 / 18%);
 }
 .input:disabled {
   color: var(--color-text-muted);

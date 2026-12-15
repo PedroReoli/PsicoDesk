@@ -11,13 +11,13 @@
   line-height: 1;
   cursor: pointer;
   transition:
-    background-color 160ms ease,
-    border-color 160ms ease,
-    transform 160ms ease;
+    background-color var(--motion-quick) ease,
+    border-color var(--motion-quick) ease,
+    transform var(--motion-quick) ease;
 }
 
 .button:not(:disabled):active {
-  transform: translateY(1px);
+  transform: translateY(1px) scale(0.985);
 }
 .button:disabled {
   cursor: not-allowed;
@@ -26,7 +26,7 @@
 .primary {
   color: white;
   background: var(--color-brand-600);
-  box-shadow: 0 1px 2px rgb(8 127 112 / 24%);
+  box-shadow: 0 1px 2px rgb(28 51 159 / 24%);
 }
 .primary:not(:disabled):hover {
   background: var(--color-brand-700);

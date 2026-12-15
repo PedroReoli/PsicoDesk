@@ -40,7 +40,7 @@ a {
 }
 
 :focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-focus) 34%, transparent);
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -69,5 +69,28 @@ a {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+
+:where(input, select, textarea) {
+  accent-color: var(--color-brand-600);
+}
+:where(time, td) {
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #main-content > * {
+    animation: screen-in var(--motion-enter) var(--motion-ease);
+  }
+  :where(tr, summary, select, textarea) {
+    transition:
+      background-color var(--motion-quick),
+      border-color var(--motion-quick);
+  }
+}
+@keyframes screen-in {
+  from {
+    opacity: 0.72;
+    transform: translateY(4px);
   }
 }

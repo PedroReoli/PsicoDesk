@@ -5,8 +5,8 @@
   height: 100%;
   background: var(--color-surface);
   border-left: 1px solid var(--color-border);
-  box-shadow: -14px 0 34px rgb(16 43 41 / 6%);
-  animation: enter 180ms ease-out;
+  box-shadow: -14px 0 34px rgb(24 39 87 / 6%);
+  animation: enter var(--motion-enter) var(--motion-ease);
 }
 .sm {
   width: min(26.25rem, 100%);
@@ -52,7 +52,7 @@
 @keyframes enter {
   from {
     opacity: 0;
-    transform: translateX(14px);
+    transform: translateX(7px);
   }
 }
 @media (max-width: 48rem) {

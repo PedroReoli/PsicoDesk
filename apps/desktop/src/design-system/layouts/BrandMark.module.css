@@ -8,33 +8,28 @@
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 2.4rem;
-  height: 2.4rem;
-  flex: 0 0 auto;
-}
-.symbol::after {
-  position: absolute;
-  top: 12%;
-  bottom: 12%;
-  left: 50%;
-  width: 2px;
-  content: '';
-  background: currentColor;
-  opacity: 0.8;
+  justify-content: space-between;
+  width: 2.125rem;
+  height: 2.125rem;
+  flex: none;
+  padding: 0.32rem 0.4rem;
+  border-radius: 0.7rem;
+  background: #96f1d3;
+  transform: rotate(-6deg);
 }
 .hemisphere {
-  width: 1.1rem;
-  height: 1.9rem;
-  border: 2px solid currentColor;
+  width: 0.4rem;
+  height: 100%;
+  background: var(--color-ink-950);
+  border-radius: 0.3rem;
 }
-.hemisphere:first-child {
-  border-right-width: 1px;
-  border-radius: 70% 38% 38% 70%;
-}
-.hemisphere:last-child {
-  border-left-width: 1px;
-  border-radius: 38% 70% 70% 38%;
+.symbol::after {
+  content: '';
+  position: absolute;
+  inset: 43% 23%;
+  border-radius: 1rem;
+  background: var(--color-ink-950);
+  transform: rotate(-16deg);
 }
 .wordmark {
   display: grid;
@@ -49,6 +44,6 @@
   margin-top: 2px;
   color: currentColor;
   font-size: 0.67rem;
-  opacity: 0.66;
+  opacity: 0.84;
   white-space: nowrap;
 }

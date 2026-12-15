@@ -14,7 +14,7 @@ export function BrandMark({ compact }: BrandMarkProps) {
       {!compact && (
         <span className={styles.wordmark}>
           <strong>Healthly</strong>
-          <small>Clínica em equilíbrio</small>
+          <small>Espaço da clínica</small>
         </span>
       )}
     </div>

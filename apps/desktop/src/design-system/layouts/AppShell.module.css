@@ -10,7 +10,7 @@
   min-width: 0;
   flex: 1;
   background:
-    radial-gradient(circle at 92% 0%, rgb(18 165 137 / 7%), transparent 24rem),
+    radial-gradient(circle at 92% 0%, rgb(65 91 209 / 7%), transparent 24rem),
     var(--color-surface-subtle);
 }
 .skipLink {

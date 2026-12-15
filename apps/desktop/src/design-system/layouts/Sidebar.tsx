@@ -24,7 +24,8 @@ function NavigationLink({ item, collapsed }: { item: NavigationItem; collapsed: 
   return (
     <NavLink
       to={item.path}
-      title={collapsed ? item.label : undefined}
+      aria-label={item.label}
+      title={item.label}
       className={({ isActive }) => classNames(styles.link, isActive && styles.active)}
     >
       <Icon name={item.icon} size={19} />
@@ -60,11 +61,29 @@ export function Sidebar({ collapsed, userDisplayName, userRole, onToggle }: Side
       <div className={styles.bottom}>
         {canViewSettings && <NavigationLink item={settingsNavigation} collapsed={collapsed} />}
         <div className={styles.profile}>
-          <span className={styles.avatar}>DR</span>
+          <span className={styles.avatar}>
+            {userDisplayName
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((part) => part.charAt(0))
+              .join('')
+              .toLocaleUpperCase('pt-BR')}
+          </span>
           {!collapsed && (
             <span>
               <strong>{userDisplayName}</strong>
-              <small>Profissional</small>
+              <small>
+                {
+                  {
+                    owner: 'Titular',
+                    admin: 'Administração',
+                    psychologist: 'Equipe clínica',
+                    receptionist: 'Recepção',
+                    finance: 'Financeiro',
+                  }[userRole]
+                }
+              </small>
             </span>
           )}
         </div>

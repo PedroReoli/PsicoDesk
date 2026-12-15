@@ -28,10 +28,13 @@
 .clickable {
   cursor: pointer;
 }
-.clickable:hover,
-.clickable:focus {
+.clickable:hover {
   background: var(--color-brand-50);
-  outline: none;
+}
+.clickable:focus-visible {
+  background: var(--color-brand-50);
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
 }
 .start {
   text-align: left;

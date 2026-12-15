@@ -1,4 +1,5 @@
 import { useEffect, useState, type SyntheticEvent } from 'react';
+import { BrandMark } from '../../../design-system/layouts/BrandMark';
 import { Button } from '../../../design-system/primitives/Button';
 import { Input } from '../../../design-system/primitives/Input';
 import { useAuthSession } from '../hooks/useAuthSession';
@@ -61,12 +62,9 @@ export function LoginPage() {
   return (
     <main className={styles.page}>
       <section className={styles.brand} aria-labelledby="welcome-title">
-        <span className={styles.mark} aria-hidden="true">
-          Ψ
-        </span>
-        <p>Healthly</p>
-        <h1 id="welcome-title">A clínica organizada, com os dados no seu computador.</h1>
-        <p>Agenda, pacientes, prontuários e financeiro em uma experiência offline e protegida.</p>
+        <BrandMark />
+        <h1 id="welcome-title">Sua clínica, no seu computador.</h1>
+        <p>Consulte a agenda e registre atendimentos mesmo sem conexão com a internet.</p>
       </section>
       <section className={styles.card} aria-label="Acesso ao Healthly">
         {checkingAccess && <p role="status">Verificando configuração local…</p>}
