@@ -1220,6 +1220,72 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     expect(trail.body).not.toContain(task.description);
   }, 20000);
 
+  test('categorias de enfermagem restringem modelos e preservam o perfil do autor no histórico', async () => {
+    const { cookie, pc2, person, profileUrl } = await linkedTeam();
+    const patient = (
+      await api('POST', 'entries/patients', cookie, { data: { name: 'Pessoa sintética' } })
+    ).json().id;
+    const base = 'patients/' + patient;
+    await api('PUT', base + '/links', cookie, [person.id]);
+    const profile = (discipline: string) => ({ discipline, registration: 'Coren fictício' });
+    const nurse = 'Enfermagem (enfermeiro)';
+    await api('PUT', profileUrl, pc2, profile(nurse), 403);
+    const assign = (area: string) => api('PUT', profileUrl, cookie, profile(area));
+    const post = (template: string, fields: Record<string, string>, expected = 400) =>
+      api(
+        'POST',
+        base + '/encounters',
+        pc2,
+        {
+          requestId: randomUUID(),
+          occurredAt: '2025-06-02T10:00:00Z',
+          modality: 'Presencial',
+          template,
+          fields,
+        },
+        expected,
+      );
+    const process = { 'Diagnósticos do enfermeiro': 'Informação confidencial de teste' };
+    await assign('Enfermagem');
+    await post('Processo de enfermagem', process);
+    await assign(nurse);
+    await post('Processo de enfermagem', process, 200);
+    const check = 'Checagem de cuidados sob supervisão';
+    const fields = {
+      'Referência da prescrição e cuidado previsto': 'Plano de teste',
+      'Execução do cuidado': 'Recusado',
+      'Motivo, comunicação e providências': 'Comunicação fictícia',
+      Intercorrências: 'Não observadas',
+      'Pendências e continuidade do cuidado': 'Retorno combinado',
+    };
+    const supervised = {
+      ...fields,
+      'Enfermeiro supervisor e referência da orientação': 'Supervisor de teste',
+    };
+    await post(check, supervised);
+    for (const area of ['Enfermagem (técnico)', 'Enfermagem (auxiliar)']) {
+      await assign(area);
+      const models = (await api('GET', 'care/templates', pc2))
+        .json()
+        .map((item: { title: string }) => item.title);
+      expect(models).toContain(check);
+      expect(models).not.toContain('Consulta de enfermagem');
+      await post('Processo de enfermagem', process);
+      await post(check, fields);
+      await post(check, { ...supervised, 'Horário, cuidado executado e resposta': 'Indevido' });
+      await post(check, supervised, 200);
+    }
+    const rows = (await api('GET', base + '/encounters', pc2)).json().items;
+    expect(rows).toHaveLength(3);
+    expect(rows[2].data.author).toContain(nurse);
+    expect(rows[0].data.author).toContain('Enfermagem (auxiliar)');
+    expect((await api('GET', 'audit', cookie)).body).not.toContain(
+      process['Diagnósticos do enfermeiro'],
+    );
+    await api('PUT', base + '/links', cookie, []);
+    await post(check, supervised, 403);
+  }, 20000);
+
   test('odontograma exige área, vínculo, elemento e faces válidos sem registrar conteúdo na auditoria', async () => {
     const { cookie, pc2, person, profileUrl } = await linkedTeam();
     const patient = (
