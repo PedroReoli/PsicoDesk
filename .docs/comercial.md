@@ -38,8 +38,27 @@ npm run comercial -- historico
 
 Repasse apenas o JSON de licença ao respectivo cliente. O titular seleciona o arquivo no mesmo cartão de Configurações. O app verifica a assinatura, o código e a vigência localmente. O código identifica o perfil de armazenamento do WebView e pode mudar se ele for apagado. A verificação offline depende do relógio local. O relatório HTML é uma fotografia dos dados comerciais, com clientes expansíveis e atrasos destacados. Gere outro arquivo após alterações.
 
-Para conferir um arquivo fora do aplicativo use `npm run comercial -- validar CODIGO_DA_INSTALACAO ARQUIVO_JSON CAMINHO_PUBLIC_PEM` com a chave pública confiável. Para interromper a emissão futura use `npm run comercial -- encerrar demo-001`. O encerramento preserva os vencimentos já gerados e as licenças emitidas até o vencimento. A solução não implementa revogação remota, antifraude de hardware, débito automático, conciliação bancária ou emissão fiscal.
+Para conferir um arquivo fora do aplicativo use `npm run comercial -- validar CODIGO_DA_INSTALACAO ARQUIVO_JSON CAMINHO_PUBLIC_PEM` com a chave pública confiável. Para interromper a emissão futura use `npm run comercial -- encerrar demo-001`. O encerramento preserva os vencimentos já gerados e as licenças emitidas até o vencimento. No modo manual, não há revogação remota, antifraude de hardware, débito automático, conciliação bancária ou emissão fiscal.
 
 ## Verificação
 
 Execute `node --test scripts/commercial/ledger.test.mjs`. Os testes usam contas fictícias e chaves efêmeras. Não inicialize o cadastro do operador em CI. Confira também [a documentação de criptografia do Node](https://nodejs.org/docs/latest-v24.x/api/crypto.html) e [a API SQLite](https://nodejs.org/docs/latest-v24.x/api/sqlite.html).
+
+## Stripe Checkout e renovação automática
+
+O emissor comercial usa o SDK oficial da Stripe instalado com `npm ci --include=dev`. Mantenha o emissor fora da API clínica. Configure `STRIPE_SECRET_KEY` pelo cofre do operador. O modo padrão é `test` e aceita somente chaves de teste. Use `STRIPE_RETURN_URL` com uma página HTTPS pública da sua empresa, sem parâmetros ou credenciais. O redirecionamento para essa página não comprova pagamento.
+
+Use uma pasta privada separada para testes e inicialize o cadastro uma vez. Não misture uma assinatura manual com um contrato Stripe no mesmo identificador. O exemplo cria uma assinatura mensal de teste de R$ 99,00 com a opção 8 do menu ou pelo comando abaixo.
+
+```sh
+npm run comercial -- stripe-checkout demo-002 premium 9900
+npm run comercial -- stripe-status
+npm run comercial -- stripe-sincronizar demo-002
+```
+
+1. O comando apresenta o URL privado de pagamento ao operador. Não o publique em logs de automação. Cada nova tentativa recebe um identificador aleatório, sem nomes ou informações de pacientes. Enquanto a sessão estiver aberta, repetir a mesma solicitação recupera o link existente.
+2. Use o [ambiente de testes da Stripe](https://docs.stripe.com/testing) para concluir a assinatura. A opção 9 sincroniza o cliente selecionado. A integração consulta a sessão e a assinatura e percorre as faturas pagas. Repetir a conciliação preserva os recebimentos importados. A geração manual de mensalidades ignora esses contratos.
+3. A Stripe administra as cobranças recorrentes. O operador pode agendar `node scripts/commercial/cli.mjs stripe-sincronizar CODIGO` para cada contrato concluído. Cancele assinaturas no painel da Stripe e sincronize novamente. O Healthly não cria um endpoint público de webhook. Uma licença offline já entregue continua vigente até a data informada no arquivo.
+4. O modo de testes não permite emitir licenças comerciais. Para a operação real, após homologação, configure outra pasta, `HEALTHLY_STRIPE_MODE=live`, uma chave do ambiente correspondente e a página de retorno definitiva. A emissão consulta novamente o provedor e exige assinatura ativa e período pago.
+
+O fluxo cobre uma mensalidade em reais, com quantidade um, sem rateio ou desconto. Divergências exigem revisão. Estornos, disputas, notas fiscais e alterações de preço precisam de conferência no provedor. A visão financeira local dos contratos Stripe importa pagamentos confirmados. Consulte as pendências e tentativas de cobrança no painel Stripe. Consulte [assinaturas no Checkout](https://docs.stripe.com/billing/subscriptions/checkout) e [consulta de faturas](https://docs.stripe.com/api/invoices/list).

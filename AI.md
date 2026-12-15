@@ -64,6 +64,8 @@ Os instaladores ficam em `apps/desktop/src-tauri/target/release/bundle`. A distr
 
 ## Publicação e recuperação
 
+Para distribuir o aplicativo Windows, consulte o [canal de atualizações assinadas](.docs/atualizacoes.md). Os segredos do atualizador são separados do certificado Windows e da chave comercial.
+
 1. Confira o SHA e os resultados do CI. O push na main dispara testes. Para gerar a imagem use [release-api](.github/workflows/release-api.yml). Guarde a referência completa com digest SHA-256.
 2. Identifique o host e o ambiente autorizados. Para o primeiro provisionamento siga o [guia Multi-PC](.docs/vps-clinica.md). Para atualização, execute no host configurado o bloco abaixo com a variável IMAGE definida para a referência completa.
 3. Verifique o backup recuperável e o resultado do preflight antes de publicar. Reserve `--primeiro-deploy` para uma base comprovadamente vazia. Preserve a chave existente da clínica.
