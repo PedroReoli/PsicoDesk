@@ -1733,3 +1733,27 @@ fn patient_audit_is_scoped_paginated_and_excludes_notes() {
         1
     );
 }
+
+#[test]
+fn rehabilitation_reports_follow_the_current_discipline() {
+    let (_dir, db, a, _, patient) = linked_pair();
+    for (area, other) in [
+        ("Fisioterapia", "Terapia ocupacional"),
+        ("Terapia ocupacional", "Fisioterapia"),
+    ] {
+        db.connection
+            .execute(
+                "UPDATE users SET professional_registration=?1 WHERE id=?2",
+                rusqlite::params![format!("{area} · CREFITO fictício"), a.id],
+            )
+            .unwrap();
+        let save = |specialty: &str| {
+            let input = json!({"requestId":uuid::Uuid::new_v4(),"action":"draft","draft":{
+              "title":format!("Relatório de {specialty}"),"requester":"Solicitante","recipient":"Paciente",
+              "purpose":"Continuidade do cuidado","place":"Local","body":"Evolução funcional de teste."}});
+            db.change_report(&patient.id, &a.id, serde_json::from_value(input).unwrap())
+        };
+        assert!(save(other).is_err());
+        save(area).unwrap();
+    }
+}

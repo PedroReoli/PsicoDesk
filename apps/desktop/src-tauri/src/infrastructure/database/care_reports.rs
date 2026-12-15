@@ -199,6 +199,8 @@ fn model_allowed(area: &str, title: &str) -> bool {
             area == "Psicologia"
         }
         "Plano alimentar" | "Relatório nutricional" => area == "Nutrição",
+        "Relatório de Fisioterapia" => area == "Fisioterapia",
+        "Relatório de Terapia ocupacional" => area == "Terapia ocupacional",
         "Relatório médico circunstanciado" => matches!(area, "Medicina" | "Psiquiatria"),
         "Relatório fonoaudiológico" | "Laudo fonoaudiológico" | "Parecer fonoaudiológico" => {
             area == "Fonoaudiologia"
