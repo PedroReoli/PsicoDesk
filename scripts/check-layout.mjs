@@ -108,6 +108,24 @@ async function checkVisit(page, discipline) {
       return route.fulfill({ json: { items: [{ id: patient, name: 'Pessoa fictícia' }] } });
     if (path === '/api/session/activity') return route.fulfill({ status: 204 });
     if (path.endsWith('/care-summary')) return route.fulfill({ json: { entry: null } });
+    if (sent && path.endsWith('/encounters') && route.request().method() === 'GET') {
+      const header = { patientId: patient, author: 'Equipe de teste' };
+      const id = sent.body.requestId;
+      const older = new URL(route.request().url()).searchParams.has('before');
+      const first = {
+        id,
+        createdAt: '2026-01-01T12:00:00Z',
+        data: { ...header, body: 'Fonte do teste', encounter: sent.body },
+      };
+      const amendment = {
+        id: 'correction',
+        createdAt: '2026-01-02T12:00:00Z',
+        data: { ...header, body: 'Correção de teste', amendmentOf: id },
+      };
+      return route.fulfill({
+        json: older ? { items: [first] } : { items: [amendment], next: 'correction' },
+      });
+    }
     if (route.request().method() === 'POST') {
       sent = { path, body: route.request().postDataJSON() };
       return route.fulfill({ json: { id: sent.body.requestId, version: 1 } });
@@ -172,4 +190,17 @@ async function checkVisit(page, discipline) {
     );
   else assert.equal(sent.body.fields['Execução da sessão'], 'Impedida');
   assert.equal(JSON.stringify(sent.body).includes('Detalhe excluído'), false);
+  if (dental) {
+    await click('Carregar todo o prontuário para consultar dentes');
+    const panel = page.locator('.hl-tooth-history');
+    await panel.locator('summary').first().click();
+    await panel.locator('select').selectOption('81');
+    await panel.getByText('Exemplo decíduo', { exact: true }).waitFor();
+    await panel.getByText('Correção de teste', { exact: true }).waitFor();
+    assert.equal(await panel.getByText('Exemplo permanente', { exact: true }).count(), 0);
+    await page.setViewportSize({ width: 320, height: 720 });
+    assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+    await click('Minhas anotações restritas');
+    await panel.waitFor({ state: 'detached' });
+  }
 }
