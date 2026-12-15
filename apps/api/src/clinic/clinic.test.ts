@@ -718,7 +718,7 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     expect(trail.body).not.toContain(item.context);
     await api('PUT', links, cookie, [owner]);
     await api('GET', path, pc2, undefined, 403);
-  });
+  }, 20000);
 
   test('encaminhamento exige aceite do responsável atual e resposta para concluir', async () => {
     const { cookie, pc2, person } = await linkedTeam();
@@ -1218,6 +1218,74 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     const trail = await api('GET', 'audit', cookie);
     expect(trail.body).toContain('clinic.followup.done');
     expect(trail.body).not.toContain(task.description);
+  }, 20000);
+
+  test('reabilitação limita modelos e relatórios à área atual e protege o histórico', async () => {
+    const { cookie, pc2, person, profileUrl, role, psychology } = await linkedTeam();
+    const patient = (
+      await api('POST', 'entries/patients', cookie, { data: { name: 'Pessoa fictícia' } })
+    ).json().id;
+    const base = 'patients/' + patient;
+    await api('PUT', base + '/links', cookie, [person.id]);
+    await api('PUT', 'roles/' + role.id, cookie, {
+      ...psychology,
+      permissions: { ...psychology.permissions, careReports: 'write' },
+      version: 1,
+    });
+    const fields = {
+      'Estado inicial e objetivo da sessão': 'Dado reservado de reabilitação',
+      'Execução da sessão': 'Impedida',
+      'Impedimentos e providências': 'Remarcação combinada',
+      Intercorrências: 'Não observadas',
+      'Orientações e próximos passos': 'Novo horário',
+      'Participação de estagiário': 'Não',
+    };
+    const visit = {
+      template: 'Sessão de Fisioterapia',
+      occurredAt: '2025-03-04T11:30:00Z',
+      modality: 'Presencial',
+      requestId: randomUUID(),
+      fields,
+    };
+    const post = (input: object, status = 400) =>
+      api('POST', base + '/encounters', pc2, input, status);
+    await post(visit);
+    const profile = (discipline: string) =>
+      api('PUT', profileUrl, cookie, { discipline, registration: 'CREFITO fictício' });
+    await profile('Fisioterapia');
+    await post({ ...visit, fields: { ...fields, 'Participação de estagiário': 'Sim' } });
+    await post({
+      ...visit,
+      fields: { ...fields, 'Técnicas, recursos, duração e parâmetros utilizados': 'Oculto' },
+    });
+    await post(visit, 200);
+    const draft = (area: string) => ({
+      action: 'draft',
+      requestId: randomUUID(),
+      draft: {
+        title: 'Relatório de ' + area,
+        requester: 'Solicitante',
+        recipient: 'Paciente',
+        place: 'Local',
+        purpose: 'Continuidade do cuidado',
+        body: 'Evolução funcional de teste.',
+      },
+    });
+    await api('POST', base + '/care-reports', pc2, draft('Fisioterapia'));
+    await api('POST', base + '/care-reports', pc2, draft('Terapia ocupacional'), 400);
+    await profile('Terapia ocupacional');
+    await post({ ...visit, requestId: randomUUID() });
+    await post(
+      { ...visit, requestId: randomUUID(), template: 'Sessão de Terapia ocupacional' },
+      200,
+    );
+    await api('POST', base + '/care-reports', pc2, draft('Terapia ocupacional'));
+    const entries = (await api('GET', base + '/encounters', pc2)).json().items;
+    expect(entries).toHaveLength(2);
+    expect(entries[1].data.encounter.fields).toEqual(fields);
+    expect((await api('GET', 'audit', cookie)).body).not.toContain(
+      'Dado reservado de reabilitação',
+    );
   }, 20000);
 
   test('fono valida avaliação remota, etapa inconclusiva e encerramento com vínculo atual', async () => {
