@@ -20,7 +20,7 @@ it('alterna entre prontuário e anotações sem misturar pesquisa, envio ou aden
   const row = (id: string, body: string) => ({
     id,
     createdAt: new Date().toISOString(),
-    data: { body },
+    data: { body, author: id === first ? 'Ana' : 'João' },
   });
   const path = './api/patients/' + patientId;
   vi.stubGlobal('fetch', async (url: string, config: RequestInit) => {
@@ -68,9 +68,29 @@ it('alterna entre prontuário e anotações sem misturar pesquisa, envio ou aden
     picker.dispatchEvent(new Event('change'));
     await tick();
     const fullSearch = document.querySelector<HTMLInputElement>('input[type=search]')!;
+    function filter(name: string, value: string) {
+      const control = document.querySelector<HTMLInputElement | HTMLSelectElement>(
+        '[name="' + name + '"]',
+      )!;
+      control.value = value;
+      control.dispatchEvent(new Event('input'));
+    }
+    filter('query', 'adendo');
+    expect(document.querySelectorAll('article.item:not([hidden])')).toHaveLength(0);
+    await click('Limpar filtros');
+    filter('author', 'joao');
+    expect(document.querySelectorAll('article.item:not([hidden])')).toHaveLength(0);
+    expect(document.body.textContent).toContain('entre os registros carregados');
+    await click('Pesquisar em todo o histórico');
+    expect(document.querySelectorAll('article.item:not([hidden])')).toHaveLength(2);
+    expect(urls.join(' ')).not.toContain('joao');
+    filter('from', '2031-03-01');
+    filter('to', '2030-01-01');
+    expect(document.body.textContent).toContain('A data inicial deve ser anterior');
+    expect(document.querySelectorAll('article.item:not([hidden])')).toHaveLength(0);
+    await click('Limpar filtros');
     fullSearch.value = 'avaliacao';
     fullSearch.dispatchEvent(new Event('input'));
-    await click('Pesquisar em todo o histórico');
     expect(document.querySelectorAll('article.item:not([hidden])')).toHaveLength(1);
     expect(document.body.textContent).toContain('Alergias e intolerâncias');
     expect(document.body.textContent).toContain('Medicamentos em uso');
@@ -105,11 +125,20 @@ it('alterna entre prontuário e anotações sem misturar pesquisa, envio ou aden
     document.querySelector('textarea')!.value = 'Complemento de teste';
     await click('Salvar anotação restrita');
     expect(notes[0]!.data.amendmentOf).toBe(notes[1]!.id);
+    expect(document.querySelector('[name=author]')).toBeNull();
+    filter('kind', 'amendment');
+    expect(document.querySelectorAll('article.item:not([hidden])')).toHaveLength(1);
+    expect(document.querySelector('article.item:not([hidden])')?.textContent).toContain(
+      'Complemento de teste',
+    );
+    filter('kind', 'original');
+    expect(document.querySelector('article.item:not([hidden])')?.textContent).toContain(text);
     expect(posts).toEqual([path + '/restricted-notes', path + '/restricted-notes']);
     expect(document.body.textContent).not.toContain('Meus relatórios clínicos');
     user.permissions.careReports = 'read';
     await click('Voltar ao prontuário');
     expect(document.body.textContent).not.toContain(text);
+    expect(document.querySelector<HTMLSelectElement>('select[name=kind]')?.value).toBe('');
     expect(document.querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('');
     await click('Meus relatórios clínicos');
     expect(urls).toContain(path + '/care-reports');

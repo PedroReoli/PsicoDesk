@@ -1,3 +1,4 @@
+import { historyEntry, historyFilter } from './history-filter.js';
 import { dentalHistory } from './odontogram.js';
 import { researchBoard } from './research.js';
 import { attendanceReport } from './attendance.js';
@@ -573,6 +574,41 @@ async function recordsPage(area, key, patientId, restricted = false) {
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase();
+  const index = new WeakMap();
+  const controls = {};
+  function criteria() {
+    return historyFilter({
+      query: query.value,
+      ...Object.fromEntries(
+        Object.entries(controls).map(([name, control]) => [name, control.value]),
+      ),
+    });
+  }
+  if (key === 'records') {
+    for (const spec of [
+      ...(!restricted ? [field('author', 'Profissional responsável', 'text', false)] : []),
+      field('from', 'Registrado a partir de', 'date', false),
+      field('to', 'Registrado até', 'date', false),
+      field('kind', 'Tipo de lançamento', 'select', false, [
+        ['', 'Todos'],
+        ['original', 'Registros originais'],
+        ['amendment', 'Adendos'],
+      ]),
+    ]) {
+      const label = makeInput(spec, '');
+      controls[spec.key] = label.lastChild;
+      label.lastChild.addEventListener('input', filterItems);
+      filters.append(label);
+    }
+    filters.append(
+      button('Limpar filtros', () => {
+        query.value = '';
+        for (const control of Object.values(controls)) control.value = '';
+        filterItems();
+        query.focus();
+      }),
+    );
+  }
   const matches = status();
   const activeView = revision;
   let cursor;
@@ -587,7 +623,7 @@ async function recordsPage(area, key, patientId, restricted = false) {
       scan.disabled = true;
       return;
     }
-    if (!query.value.trim() && !dentalScan) {
+    if (criteria().invalid || (!criteria().active && !dentalScan)) {
       query.focus();
       return;
     }
@@ -621,21 +657,29 @@ async function recordsPage(area, key, patientId, restricted = false) {
 
   function filterItems() {
     const term = normalize(query.value.trim());
+    const filter = criteria();
     let count = 0;
     for (const item of list.querySelectorAll('article')) {
-      item.hidden = !normalize(item.textContent).includes(term);
+      item.hidden =
+        key === 'records'
+          ? !filter.matches(index.get(item))
+          : !normalize(item.textContent).includes(term);
       if (!item.hidden) count++;
     }
-    scan.hidden = !scanning && ((!term && !dentalScan) || !cursor);
+    scan.hidden = !scanning && (filter.invalid || (!filter.active && !dentalScan) || !cursor);
     if (!scanning)
       scan.textContent =
-        term || !dentalScan ? scanLabel : 'Carregar todo o prontuário para consultar dentes';
-    matches.textContent = term
-      ? count +
-        (byPatient && !cursor
-          ? ' resultado(s) em todo o histórico selecionado'
-          : ' resultado(s) entre os registros carregados')
-      : '';
+        filter.active || !dentalScan
+          ? scanLabel
+          : 'Carregar todo o prontuário para consultar dentes';
+    matches.textContent = filter.invalid
+      ? 'A data inicial deve ser anterior ou igual à data final.'
+      : filter.active
+        ? count +
+          (byPatient && !cursor
+            ? ' resultado(s) em todo o histórico selecionado'
+            : ' resultado(s) entre os registros carregados')
+        : '';
   }
   query.addEventListener('input', filterItems);
   async function openEditor(record, fixed) {
@@ -950,6 +994,17 @@ async function recordsPage(area, key, patientId, restricted = false) {
               ? 'Quitado'
               : 'Saldo: ' + money.format((data.amount - record.paid) / 100),
           ),
+        );
+      if (key === 'records')
+        index.set(
+          item,
+          historyEntry({
+            id: record.id,
+            createdAt: record.createdAt,
+            authorName: data.author ?? record.professionalId,
+            amendmentOf: data.amendmentOf,
+            body: [...item.children].map((child) => child.textContent).join(' '),
+          }),
         );
       const actions = el('div', undefined, 'actions');
       if (has(key, 'write') && !appendOnlyModules.has(key))

@@ -74,6 +74,7 @@ export function clinicRoutes(
       ['research.js', 'research.js', 'text/javascript; charset=utf-8'],
       ['odontogram.js', 'odontogram.js', 'text/javascript; charset=utf-8'],
       ['odontogram.css', 'odontogram.css', 'text/css; charset=utf-8'],
+      ['history-filter.js', 'history-filter.js', 'text/javascript; charset=utf-8'],
       ['care.js', 'care.js', 'text/javascript; charset=utf-8'],
       ['app.js', 'app.js', 'text/javascript; charset=utf-8'],
       ['styles.css', 'styles.css', 'text/css; charset=utf-8'],
