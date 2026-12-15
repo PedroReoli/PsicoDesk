@@ -1,3 +1,4 @@
+import { LocalRoles } from '../components/LocalRoles';
 import { NursingCategory } from '../components/NursingCategory';
 import { useMemo, useState } from 'react';
 import { EmptyState } from '../../../design-system/composites/EmptyState';
@@ -113,6 +114,9 @@ export default function SettingsPage() {
           </section>
           <SyncSettingsPanel />
           <RecoveryBackupSettings />
+          {session?.user.role === 'owner' && (
+            <LocalRoles sessionToken={session.token} users={users} />
+          )}
           {session?.user.role === 'owner' && <ClinicImportSettings sessionToken={session.token} />}
           {(session?.user.role === 'owner' || session?.user.role === 'admin') && (
             <LocalAuditPanel sessionToken={session.token} userId={session.user.id} />
