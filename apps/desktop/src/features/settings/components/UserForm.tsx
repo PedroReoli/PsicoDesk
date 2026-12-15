@@ -1,10 +1,18 @@
 import { disciplines } from '../../../../../api/clinic-web/care.js';
-import { useState, type SyntheticEvent } from 'react';
+import { invokeCommand } from '../../../shared/services/tauriClient';
+import type { Role } from './LocalRoles';
+import { useEffect, useState, type SyntheticEvent } from 'react';
 import { Button } from '../../../design-system/primitives/Button';
 import { Input } from '../../../design-system/primitives/Input';
 import type { CreateUserInput, ManagedUserRole } from '../types/settings.types';
 import styles from '../styles/settings.module.css';
-export function UserForm({ onSubmit }: { onSubmit: (input: CreateUserInput) => Promise<void> }) {
+export function UserForm({
+  onSubmit,
+  ownerToken,
+}: {
+  ownerToken?: string | undefined;
+  onSubmit: (input: CreateUserInput) => Promise<void>;
+}) {
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -13,8 +21,27 @@ export function UserForm({ onSubmit }: { onSubmit: (input: CreateUserInput) => P
   const [registration, setRegistration] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [roles, setRoles] = useState<Role[] | null>(ownerToken ? null : []);
+  const [choice, setChoice] = useState('');
+  useEffect(() => {
+    if (!ownerToken) return;
+    let active = true;
+    void invokeCommand<Role[]>('list_local_roles', { sessionToken: ownerToken })
+      .then((rows) => {
+        if (active) setRoles(rows);
+      })
+      .catch(() => {
+        if (active) setError('Falha ao carregar cargos. Reabra o cadastro para tentar novamente.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [ownerToken]);
+  const eligible = roles?.filter((item) => item.base === role) ?? [];
+  const selected = eligible.find((item) => item.id === choice);
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!roles || (eligible.length && choice !== 'default' && !selected?.id)) return;
     if (role === 'psychologist' && !registration.trim()) {
       setError('Informe o registro ou a qualificação profissional.');
       return;
@@ -23,6 +50,7 @@ export function UserForm({ onSubmit }: { onSubmit: (input: CreateUserInput) => P
     setError(null);
     try {
       await onSubmit({
+        ...(selected?.id ? { localRole: { id: selected.id, version: selected.version } } : {}),
         displayName,
         username,
         password,
@@ -83,6 +111,7 @@ export function UserForm({ onSubmit }: { onSubmit: (input: CreateUserInput) => P
               aria-checked={role === value}
               onClick={() => {
                 setRole(value);
+                setChoice('');
               }}
             >
               {label}
@@ -90,6 +119,32 @@ export function UserForm({ onSubmit }: { onSubmit: (input: CreateUserInput) => P
           ))}
         </div>
       </fieldset>
+      {eligible.length > 0 && (
+        <label>
+          Cargo local
+          <select
+            required
+            value={choice}
+            onChange={(event) => {
+              setChoice(event.target.value);
+            }}
+          >
+            <option value="">Escolha o acesso inicial</option>
+            {eligible.map((item) => (
+              <option key={item.id} value={item.id ?? ''}>
+                {item.name}
+              </option>
+            ))}
+            <option value="default">Todas as permissões do perfil de origem</option>
+          </select>
+        </label>
+      )}
+      {selected && (
+        <p>
+          Esta conta usará as restrições do cargo desde o primeiro acesso e ficará sem sincronização
+          móvel.
+        </p>
+      )}
       {role === 'psychologist' && (
         <>
           <label>
@@ -124,7 +179,12 @@ export function UserForm({ onSubmit }: { onSubmit: (input: CreateUserInput) => P
           {error}
         </p>
       )}
-      <Button type="submit" loading={busy} fullWidth>
+      <Button
+        type="submit"
+        disabled={!roles || (eligible.length > 0 && !choice)}
+        loading={busy}
+        fullWidth
+      >
         Criar usuário
       </Button>
     </form>

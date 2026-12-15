@@ -105,6 +105,65 @@ pub struct LocalRole {
 }
 
 impl Database {
+    pub fn create_managed_user(
+        &self,
+        actor: &str,
+        name: &str,
+        username: &str,
+        hash: &str,
+        input: &crate::domain::models::CreateUserInput,
+    ) -> Result<crate::domain::models::UserSummary, AppError> {
+        if input.role == Role::Owner {
+            return Err(AppError::Forbidden);
+        }
+        if input.local_role.is_some() {
+            self.require_role_owner(actor)?;
+        }
+        let tx = self.connection.unchecked_transaction()?;
+        if !tx.query_row("SELECT EXISTS(SELECT 1 FROM users WHERE id=? AND status='active' AND role IN ('owner','admin'))",[actor],|r|r.get::<_,bool>(0))?{return Err(AppError::Forbidden)}
+        let user = self.insert_user(
+            name,
+            username,
+            hash,
+            &input.role,
+            input.professional_registration.as_deref(),
+        )?;
+        if let Some(choice) = &input.local_role {
+            if tx.execute(
+                "UPDATE local_roles SET version=version+1 WHERE id=? AND base=? AND version=?",
+                params![choice.id, input.role.as_str(), choice.version],
+            )? != 1
+            {
+                return Err(AppError::Conflict(
+                    "O cargo mudou. Feche e reabra o cadastro para revisar o acesso.".into(),
+                ));
+            }
+            tx.execute(
+                "INSERT INTO local_role_members(user_id,role_id) VALUES(?,?)",
+                params![user.id, choice.id],
+            )?;
+            self.local_access(&user.id)?.ok_or(AppError::Forbidden)?;
+            self.insert_audit_event(
+                Some(actor),
+                "local_role.assigned",
+                "local_role",
+                Some(&choice.id),
+                "success",
+                &json!({"member":user.id,"version":choice.version+1}),
+            )?;
+        }
+        self.insert_audit_event(
+            Some(actor),
+            "user.created",
+            "user",
+            Some(&user.id),
+            "success",
+            &json!({"role":input.role.as_str()}),
+        )?;
+        tx.commit()?;
+        Ok(user)
+    }
+
     pub fn local_access(&self, user: &str) -> Result<Option<LocalAccess>, AppError> {
         let (role, assigned, base, name, raw): (
             String,

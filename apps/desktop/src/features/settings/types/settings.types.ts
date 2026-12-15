@@ -26,6 +26,7 @@ export interface ManagedUser {
   createdAt: string;
 }
 export interface CreateUserInput {
+  localRole?: { id: string; version: number };
   displayName: string;
   username: string;
   password: string;

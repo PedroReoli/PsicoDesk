@@ -12,7 +12,7 @@ const bases = {
   finance: 'Financeiro',
 };
 type Base = keyof typeof bases;
-interface Role extends LocalAccess {
+export interface Role extends LocalAccess {
   base: Base;
   members: string[];
   version: number;

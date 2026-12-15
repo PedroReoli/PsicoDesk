@@ -1,3 +1,4 @@
+import { UserForm } from './UserForm';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { LocalRoles } from './LocalRoles';
@@ -68,4 +69,24 @@ it('exige confirmação ao restaurar permissões e mantém a versão ao salvar',
     sessionToken: 'test',
     input: { ...role, members: [] },
   });
+});
+
+it('exige decisão explícita sobre o cargo ao criar a conta e envia a versão exibida', async () => {
+  vi.mocked(invokeCommand).mockResolvedValueOnce([role]);
+  const submit = vi.fn().mockResolvedValue(undefined);
+  render(<UserForm ownerToken="owner" onSubmit={submit} />);
+  fireEvent.click(screen.getByRole('radio', { name: 'Recepção' }));
+  const select = await screen.findByLabelText('Cargo local');
+  const button = screen.getByRole('button', { name: 'Criar usuário' });
+  expect(button).toBeDisabled();
+  fireEvent.change(select, { target: { value: 'one' } });
+  fireEvent.change(screen.getByLabelText(/^Nome de exibição/), { target: { value: 'Pessoa' } });
+  fireEvent.change(screen.getByLabelText(/^Usuário/), { target: { value: 'pessoa' } });
+  fireEvent.change(screen.getByLabelText(/^Senha temporária/), {
+    target: { value: 'senha-ficticia' },
+  });
+  fireEvent.click(button);
+  expect(submit).toHaveBeenCalledWith(
+    expect.objectContaining({ role: 'receptionist', localRole: { id: 'one', version: 3 } }),
+  );
 });

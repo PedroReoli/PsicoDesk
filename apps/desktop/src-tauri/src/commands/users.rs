@@ -65,26 +65,8 @@ pub fn create_user(
         .database
         .lock()
         .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?;
-    let user = db
-        .insert_user(
-            &name,
-            &username,
-            &hash,
-            &input.role,
-            input.professional_registration.as_deref(),
-        )
-        .map_err(CommandError::from)?;
-    audit::record(
-        &db,
-        Some(&principal),
-        "user.created",
-        "user",
-        Some(&user.id),
-        "success",
-        json!({"role":user.role.as_str()}),
-    )
-    .map_err(CommandError::from)?;
-    Ok(user)
+    db.create_managed_user(&principal.user_id, &name, &username, &hash, &input)
+        .map_err(Into::into)
 }
 
 #[tauri::command(rename_all = "camelCase")]

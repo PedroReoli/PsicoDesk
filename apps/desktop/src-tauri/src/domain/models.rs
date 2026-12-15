@@ -63,11 +63,19 @@ pub struct LoginInput {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateUserInput {
+    pub local_role: Option<LocalRoleChoice>,
     pub display_name: String,
     pub username: String,
     pub password: String,
     pub role: Role,
     pub professional_registration: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalRoleChoice {
+    pub id: String,
+    pub version: i64,
 }
 
 #[derive(Debug, Deserialize)]

@@ -223,6 +223,7 @@ export default function SettingsPage() {
         }}
       >
         <UserForm
+          ownerToken={session?.user.role === 'owner' ? session.token : undefined}
           onSubmit={async (input) => {
             await createUser(input);
             setUserPanel(false);

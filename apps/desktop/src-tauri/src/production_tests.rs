@@ -1951,3 +1951,37 @@ fn custom_local_roles_limit_shared_access_and_retire_mobile_pairing() {
     db.update_user_status(&first, "inactive").unwrap();
     assert!(db.check_local_access(&first, "schedule", false).is_err());
 }
+
+#[test]
+fn provisioning_a_restricted_account_is_atomic_and_checks_the_reviewed_version() {
+    use crate::domain::models::CreateUserInput;
+    let (_dir, db, _) = test_database();
+    let owner = db
+        .insert_user("Titular", "owner", "hash", &Role::Owner, None)
+        .unwrap();
+    let admin = db
+        .insert_user("Admin", "admin", "hash", &Role::Admin, None)
+        .unwrap();
+    db.save_local_role(&owner.id,serde_json::from_value(json!({"name":"Conferência","base":"finance","version":0,"members":[],"policy":{"patients":"none","schedule":"none","finance":"read","records":"none","documents":"none"}})).unwrap()).unwrap();
+    let role = db.list_local_roles(&owner.id).unwrap().remove(0);
+    let input:CreateUserInput=serde_json::from_value(json!({"displayName":"Pessoa","username":"pessoa","password":"exemplo","role":"finance","localRole":{"id":role.id,"version":1}})).unwrap();
+    let create =
+        |actor: &str, login: &str| db.create_managed_user(actor, "Pessoa", login, "hash", &input);
+    assert!(matches!(
+        create(&admin.id, "pessoa"),
+        Err(AppError::Forbidden)
+    ));
+    let account = create(&owner.id, "pessoa").unwrap();
+    db.check_local_access(&account.id, "finance", false)
+        .unwrap();
+    assert!(matches!(
+        db.check_local_access(&account.id, "finance", true),
+        Err(AppError::Forbidden)
+    ));
+    assert!(matches!(
+        create(&owner.id, "segunda"),
+        Err(AppError::Conflict(_))
+    ));
+    assert!(db.find_user_credential("segunda").unwrap().is_none());
+    assert_eq!(db.list_local_roles(&owner.id).unwrap()[0].version, 2);
+}
