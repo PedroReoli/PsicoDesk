@@ -14,7 +14,7 @@
 }
 .slot {
   display: grid;
-  grid-template-columns: 90px 1fr auto;
+  grid-template-columns: 90px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 16px;
   padding: 18px;
@@ -66,4 +66,101 @@
 .statusChoices legend {
   width: 100%;
   margin-bottom: var(--space-2);
+}
+.calendar {
+  display: grid;
+  gap: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+}
+.week,
+.filters {
+  flex-wrap: wrap;
+}
+.filters {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 0.88rem;
+  color: var(--color-text-muted);
+}
+.kind {
+  display: grid;
+  gap: 8px;
+  font-weight: 700;
+}
+.kind select,
+.filters select {
+  padding: 9px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border-strong);
+  font: inherit;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.filters span {
+  margin-inline-start: auto;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+.days button {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+  border: 1px solid transparent;
+  padding: 12px 3px;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: background-color var(--motion-quick) ease;
+}
+.days button strong {
+  font-size: 1.45rem;
+}
+.days button span {
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.days button:hover,
+.days button[aria-current='date'] {
+  border-color: var(--color-brand-500);
+  color: var(--color-brand-700);
+  background: var(--color-brand-50);
+}
+.days button[aria-pressed='true'] {
+  background: var(--color-brand-700);
+  color: white;
+}
+.days button[aria-pressed='true'] small {
+  color: #a4f4df;
+}
+.days button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.slot {
+  overflow-wrap: anywhere;
+}
+.slot h2 {
+  font-size: 1.05rem;
+}
+.slot p {
+  font-size: 0.88rem;
+  text-transform: none;
+}
+@media (max-width: 860px) {
+  .days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .slot {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
 }

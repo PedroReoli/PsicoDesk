@@ -7,7 +7,7 @@ import type {
   AppointmentInput,
   AppointmentUpdateInput,
 } from '../types/appointment.types';
-function weekRange(reference: Date) {
+export function weekRange(reference: Date) {
   const start = new Date(reference);
   start.setHours(0, 0, 0, 0);
   start.setDate(start.getDate() - start.getDay());

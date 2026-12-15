@@ -588,8 +588,19 @@ async function checkDesktopRole(page) {
             ];
           case 'list_restricted_notes':
             return [{ ...record, body: 'Nota individual' }];
-          case 'list_appointments':
-            return [];
+          case 'list_appointments': {
+            window.weekRequests = (window.weekRequests ?? 0) + 1;
+            if (window.weekRequests === 1) return [];
+            return [
+              {
+                id: 'slot1',
+                patientName: 'Pessoa na agenda',
+                professionalName: 'Profissional A',
+                status: 'confirmed',
+                startsAt: new Date(Date.parse(args.from) + 36 * 3600000).toISOString(),
+              },
+            ];
+          }
           default:
             window.unexpectedCommands.push(command);
             throw new Error('Comando inesperado');
@@ -613,6 +624,20 @@ async function checkDesktopRole(page) {
   await create.waitFor();
   assert.ok(await create.isDisabled());
   assert.ok(await page.getByRole('button', { name: 'Agendar atendimento' }).isDisabled());
+  await page.getByRole('button', { name: 'Próxima semana' }).click();
+  await page.getByText('Pessoa na agenda').waitFor();
+  assert.equal(await page.getByRole('button', { name: /Atualizar horário/ }).count(), 0);
+  const days = page.getByRole('group', { name: 'Filtrar por dia' }).getByRole('button');
+  assert.equal(await days.count(), 7);
+  await days.first().click();
+  await page.getByText('Dia livre').waitFor();
+  await days.nth(1).focus();
+  await page.keyboard.press('Enter');
+  await page.getByText('Pessoa na agenda').waitFor();
+  await page.getByRole('combobox', { name: 'Situação' }).selectOption('cancelled');
+  await page.getByText('Nenhum atendimento nesta situação').waitFor();
+  await page.getByRole('button', { name: 'Ver semana inteira' }).click();
+  await page.getByText('Pessoa na agenda').waitFor();
   await page.evaluate(() => {
     location.hash = '/pacientes';
   });

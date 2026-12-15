@@ -6,9 +6,16 @@ import { useDirectoryOptions } from '../../../shared/hooks/useDirectoryOptions';
 import type { AppointmentInput } from '../types/appointment.types';
 import { hasValidPeriod, normalizeAppointmentInput } from '../types/appointment.types';
 import styles from '../styles/scheduling.module.css';
+function localTime(date: Date, hour: number, minutes: number) {
+  const local = new Date(date);
+  local.setHours(hour, minutes, 0, 0);
+  return new Date(local.getTime() - local.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
 export function AppointmentForm({
   onSubmit,
+  date,
 }: {
+  date?: Date | undefined;
   onSubmit: (input: AppointmentInput) => Promise<void>;
 }) {
   const patients = useDirectoryOptions('patients');
@@ -16,8 +23,8 @@ export function AppointmentForm({
   const [input, setInput] = useState<AppointmentInput>({
     patientId: '',
     professionalId: '',
-    startsAt: '',
-    endsAt: '',
+    startsAt: date ? localTime(date, 9, 0) : '',
+    endsAt: date ? localTime(date, 10, 0) : '',
     kind: 'individual',
   });
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +47,7 @@ export function AppointmentForm({
   }
   return (
     <form className={styles.form} onSubmit={submit}>
+      <strong>1 · Quem participa</strong>
       <OptionPicker
         label="Paciente"
         options={patients.options}
@@ -62,6 +70,10 @@ export function AppointmentForm({
         error={professionals.error}
         required
       />
+      <strong>2 · Horário e duração</strong>
+      {date && (
+        <small>O horário sugerido é editável. Confira a disponibilidade antes de salvar.</small>
+      )}
       <Input
         label="Início"
         type="datetime-local"
@@ -71,6 +83,22 @@ export function AppointmentForm({
         }}
         required
       />
+      <div className={styles.filters} role="group" aria-label="Calcular término">
+        {[30, 45, 50, 60].map((minutes) => (
+          <Button
+            key={minutes}
+            size="sm"
+            variant="secondary"
+            disabled={!input.startsAt}
+            onClick={() => {
+              const end = new Date(Date.parse(input.startsAt) + minutes * 60000);
+              setInput({ ...input, endsAt: localTime(end, end.getHours(), end.getMinutes()) });
+            }}
+          >
+            {minutes} min
+          </Button>
+        ))}
+      </div>
       <Input
         label="Término"
         type="datetime-local"
@@ -80,14 +108,21 @@ export function AppointmentForm({
         }}
         required
       />
-      <Input
-        label="Tipo de atendimento"
-        value={input.kind}
-        onChange={(event) => {
-          setInput({ ...input, kind: event.target.value });
-        }}
-        required
-      />
+      <label className={styles.kind}>
+        3 · Tipo de atendimento
+        <select
+          value={input.kind}
+          onChange={(event) => {
+            setInput({ ...input, kind: event.target.value });
+          }}
+        >
+          <option value="individual">Individual</option>
+          <option value="couple">Casal</option>
+          <option value="family">Família</option>
+          <option value="group">Grupo</option>
+          <option value="assessment">Avaliação</option>
+        </select>
+      </label>
       {error && (
         <p className={styles.error} role="alert">
           {error}
