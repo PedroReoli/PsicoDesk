@@ -328,6 +328,23 @@ function requestContent(key: string, input: z.ZodType) {
             },
           },
         },
+        odontologia: {
+          summary: 'Odontologia com registro de faces e dentição mista',
+          value: {
+            ...base,
+            requestId: '50000000-0000-4000-8000-000000000001',
+            template: 'Evolução odontológica',
+            fields: {
+              'Local do registro': 'Dentes',
+              Odontograma:
+                '16 | Mesial, Oclusal | Descrição de teste\n81 | Incisal | Registro fictício',
+              'Etapa do plano e confirmação da decisão': 'Etapa de teste',
+              'Procedimentos realizados, técnicas e materiais utilizados': 'Registro fictício',
+              Intercorrências: 'Não observadas',
+              'Resposta, orientações e acompanhamento': 'Retorno agendado',
+            },
+          },
+        },
         ocupacional: {
           summary: 'Terapia ocupacional com transferência',
           value: {

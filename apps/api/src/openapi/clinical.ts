@@ -287,6 +287,12 @@ care(
           str,
           z.object({
             required: z.boolean(),
+            widget: z
+              .literal('odontogram')
+              .optional()
+              .describe(
+                'Uma linha por dente no formato FDI | Faces | Descrição. Use Elemento inteiro ou as faces por extenso separadas por vírgula e espaço. Até 500 caracteres por descrição, sem barra vertical.',
+              ),
             options: z.array(str).optional(),
             when: z.object({ field: str, values: z.array(str) }).optional(),
           }),

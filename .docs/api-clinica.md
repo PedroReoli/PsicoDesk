@@ -120,6 +120,15 @@ Para Psicologia, os modelos guiados são `Planejamento da avaliação psicológi
 
 Para Fisioterapia e Terapia ocupacional, consulte o catálogo ao trocar de perfil. As etapas de avaliação e plano, sessão, reavaliação e encerramento exigem a indicação de estágio. Uma sessão impedida exclui procedimentos e resposta. Não envie campos ocultos de uma escolha anterior. No Swagger de `POST /patients/{id}/encounters`, selecione o exemplo de sessão parcial ou de transferência conforme a área da conta. Use `/patients/:id/care-reports` para as minutas privadas com título da área e permissão de relatórios clínicos.
 
+Nos modelos guiados de Odontologia, `GET /care/templates` identifica o campo especial por `widget: "odontogram"`. Quando aplicável, envie `fields.Odontograma` como texto, com uma linha por número FDI e separadores literais. O Swagger oferece o exemplo completo de dentição mista em `POST /patients/{id}/encounters`.
+
+```text
+16 | Mesial, Oclusal | Descrição fictícia
+81 | Elemento inteiro | Outra descrição fictícia
+```
+
+São aceitos quadrantes 1 a 4 com elementos 1 a 8 e quadrantes 5 a 8 com elementos 1 a 5. Use `Elemento inteiro` sozinho ou combine nomes sem repetição. As opções são Mesial, Distal, Vestibular, Palatina nos superiores ou Lingual nos inferiores e Incisal nos elementos 1 a 3 ou Oclusal nos demais. Cada descrição tem até 500 caracteres sem barra vertical ou quebra de linha. O campo inteiro tem até 10.000 caracteres. O serviço rejeita números duplicados e faces incompatíveis. Se o local for apenas região bucal, omita o odontograma. O histórico permanece em `data.encounter.fields.Odontograma` e no texto legível. Os registros anteriores de texto livre não são convertidos.
+
 Exemplo de sessão impedida em `POST /patients/:id/encounters`
 
 ```json
