@@ -44,6 +44,31 @@ async function send(action) {
       format.resolvedOptions().timeZone +
       ').';
     options.replaceChildren();
+    if (data.video) {
+      confirm.hidden = true;
+      if (data.video.room) {
+        const url = new URL(data.video.room);
+        if (url.protocol !== 'https:') throw new Error();
+        const enter = document.createElement('a');
+        enter.href = url.href;
+        enter.target = '_blank';
+        enter.rel = 'noopener noreferrer';
+        enter.textContent = 'Entrar na teleconsulta em ' + url.host;
+        options.append(enter);
+      } else {
+        const note = document.createElement('p');
+        note.textContent =
+          'A sala será liberada em ' + format.format(new Date(data.video.availableAt)) + '.';
+        const refresh = document.createElement('button');
+        refresh.textContent = 'Verificar disponibilidade';
+        refresh.onclick = () => {
+          refresh.disabled = true;
+          void send('view');
+        };
+        options.append(note, refresh);
+      }
+      return;
+    }
     if (!data.confirmed && data.alternatives?.length) {
       const group = document.createElement('fieldset');
       group.className = 'slot-choices';

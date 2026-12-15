@@ -35,7 +35,8 @@ Consulte [prontidão de produção](production-readiness.md) e [limites dos docu
 - [x] Painel comercial interativo no terminal com confirmação de ações.
 - [ ] Cobrança por provedor, conciliação de eventos e gestão dos benefícios contratados.
 - [x] Confirmação online pelo paciente com escolha entre horários autorizados, proteção contra conflitos e revogação.
-- [ ] Portal longitudinal do paciente, consulta aberta de disponibilidade, preferências de comunicação, lembretes WhatsApp e teleconsulta.
+- [x] Preferência de WhatsApp, prévia com envio manual e teleconsulta com sala HTTPS externa configurável.
+- [ ] Portal longitudinal do paciente, consulta aberta de disponibilidade, envio automático por provedor e homologação de vídeo com a clínica.
 - [ ] Atualizador assinado, distribuição nativa e conferência de recuperação em estações de teste.
 - [ ] Assinatura de documentos clínicos, integração TISS e RNDS, ampliação dos protocolos de pesquisa e exemplos de integração da API.
 - [ ] Revisão visual guiada de cada fluxo restante, incluindo aplicativo móvel e cenários de erro.

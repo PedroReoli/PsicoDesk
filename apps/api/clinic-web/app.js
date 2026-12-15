@@ -50,6 +50,16 @@ const configs = {
     field('socialName', 'Nome social', 'text', false),
     field('birthDate', 'Nascimento', 'date', false),
     field('phone', 'Telefone', 'tel', false),
+    field(
+      'reminderChannel',
+      'Lembretes de agenda (confira a autorização e o número com + e DDD)',
+      'select',
+      false,
+      [
+        ['none', 'Não enviar'],
+        ['whatsapp', 'WhatsApp autorizado pelo destinatário'],
+      ],
+    ),
     field('email', 'E-mail', 'email', false),
     field('cpf', 'CPF', 'text', false),
     field('guardian', 'Responsável', 'text', false),
@@ -1106,10 +1116,65 @@ async function recordsPage(area, key, patientId, restricted = false) {
         actions.append(button('Editar', () => openEditor(record)));
       if (
         key === 'schedule' &&
-        has(key, 'write') &&
-        data.status === 'scheduled' &&
+        has('schedule', 'write') &&
+        has('patients') &&
+        ['scheduled', 'confirmed'].includes(data.status) &&
         Date.parse(data.startsAt) > Date.now()
       ) {
+        const preview = el('div', undefined, 'stack');
+        const prepare = button('Preparar lembrete', async () => {
+          prepare.disabled = true;
+          preview.replaceChildren();
+          try {
+            const result = await request('schedule/' + record.id + '/reminder', 'POST', {
+              version: record.version,
+            });
+            if (activeView !== revision) return;
+            const link = el('a', 'Abrir conversa no WhatsApp');
+            link.href =
+              'https://wa.me/' +
+              result.phone.slice(1) +
+              '?text=' +
+              encodeURIComponent(result.message);
+            link.rel = 'noopener noreferrer';
+            link.target = '_blank';
+            preview.append(
+              el('strong', 'Confira o destinatário · ' + result.phone),
+              el('p', result.message),
+              el(
+                'small',
+                'O WhatsApp receberá o número e o texto ao abrir a conversa. Revise antes de enviar.',
+              ),
+              link,
+              button('Fechar prévia', () => preview.replaceChildren()),
+            );
+          } catch (error) {
+            report(
+              feedback,
+              error.status === 403
+                ? 'Confira a autorização de lembretes, o telefone e as permissões da equipe.'
+                : error.message,
+              true,
+            );
+          } finally {
+            prepare.disabled = false;
+          }
+        });
+        actions.append(prepare, preview);
+      }
+      if (
+        key === 'schedule' &&
+        has(key, 'write') &&
+        ((data.status === 'scheduled' && Date.parse(data.startsAt) > Date.now()) ||
+          (data.status === 'confirmed' &&
+            me.videoOrigin &&
+            Date.parse(data.endsAt) > Date.now() &&
+            Date.parse(data.startsAt) < Date.now() + 86400000))
+      ) {
+        const video = data.status === 'confirmed';
+        const room = el('input');
+        room.type = 'url';
+        room.autocomplete = 'off';
         const output = el('div', undefined, 'stack');
         let busy = false;
         const offers = el('details', undefined, 'stack');
@@ -1136,6 +1201,7 @@ async function recordsPage(area, key, patientId, restricted = false) {
             const result = await request('schedule/' + record.id + '/invitation', 'POST', {
               version: record.version,
               action,
+              ...(action === 'video' ? { room: room.value.trim() } : {}),
               ...(action === 'issue' && offers.open
                 ? {
                     alternatives: fields
@@ -1152,7 +1218,7 @@ async function recordsPage(area, key, patientId, restricted = false) {
             }
             const label = el(
               'label',
-              'Link privado de uso único. Compartilhe somente com o destinatário verificado.',
+              'Link privado. Compartilhe somente com o destinatário verificado.',
             );
             const input = el('input');
             input.readOnly = true;
@@ -1171,9 +1237,26 @@ async function recordsPage(area, key, patientId, restricted = false) {
             busy = false;
           }
         }
+        if (video) {
+          const videoPanel = el('details', undefined, 'stack');
+          const label = el('label', 'Sala privada em ' + me.videoOrigin);
+          label.append(room);
+          videoPanel.append(
+            el('summary', 'Teleconsulta'),
+            el(
+              'p',
+              'Crie uma sala exclusiva e habilite a admissão pelo profissional. O endereço fica disponível 15 minutos antes do início.',
+            ),
+            label,
+            button('Gerar convite de teleconsulta', () => invitation('video')),
+          );
+          actions.append(videoPanel);
+        } else
+          actions.append(
+            offers,
+            button('Gerar link de confirmação', () => invitation('issue')),
+          );
         actions.append(
-          offers,
-          button('Gerar link de confirmação', () => invitation('issue')),
           button('Revogar link', () => invitation('revoke')),
           output,
         );

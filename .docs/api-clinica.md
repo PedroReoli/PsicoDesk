@@ -523,3 +523,22 @@ Em **Agenda**, a equipe com edição pode gerar um link para um horário futuro 
 4. A equipe pode revogar com `{"action":"revoke","version":2}` no primeiro endpoint. Editar, revogar, confirmar ou emitir outro convite avança a versão. Convites anteriores passam a retornar 404. A emissão com versão desatualizada retorna 409. Recarregue a agenda antes de tentar de novo.
 
 Ambos os endpoints exigem `X-Healthly-Clinic: 1`. A consulta e a confirmação revalidam clínica, profissional, emissor e escopo de agenda. Os eventos de sucesso são `clinic.invitation.issue`, `revoke`, `view` e `confirm` sob o mesmo prefixo. Na emissão, a equipe pode abrir **Oferecer outros horários** e informar até três inícios em `alternatives`. A duração e o profissional são preservados. Os horários extras permanecem livres para outras reservas. Para mudar o horário, envie em `choice` o valor exato de `startsAt` da alternativa retornada. Sem `choice`, a confirmação mantém o horário original. Se a alternativa ficar ocupada, o servidor devolve 409, preserva a reserva e a página recarrega as opções. A clínica continua responsável por cancelamentos.
+
+## Lembrete com revisão pelo atendente
+
+O padrão de lembretes em **Pacientes** é **Não enviar**. Após conferir a autorização do destinatário, informe o telefone em formato internacional com sinal de mais e selecione WhatsApp. Para trocar um número autorizado, salve o novo número com lembretes desativados e registre a nova autorização separadamente. O campo registra uma preferência. Mantenha a evidência da autorização no processo da clínica.
+
+Na agenda, **Preparar lembrete** chama `POST /clinic/api/schedule/{id}/reminder` com `{"version":1}` para horários futuros agendados ou confirmados. O servidor verifica edição de agenda, leitura de pacientes, vínculo quando exigido, versão, cadastro ativo e preferência atual. Ele devolve o telefone e um texto sem identificação clínica, nome, horário ou convite e grava `clinic.reminder.prepared`. A prévia deve ser descartada se o cadastro mudar.
+
+O atendente verifica o número e pode abrir uma conversa externa. Nesse momento o WhatsApp recebe o destinatário e o texto. O envio depende de uma ação no WhatsApp. A trilha registra preparação, sem comprovante de entrega. Não use a prévia como fila automática.
+
+## Teleconsulta por sala externa
+
+A funcionalidade inicia desabilitada. Configure `TELEHEALTH_ORIGIN` no ambiente da API com uma única origem HTTPS aprovada para essa instalação, por exemplo `https://video.example.org`, sem caminho ou barra final. Reinicie a API. Para provedores diferentes, use instâncias separadas até que exista uma configuração por clínica.
+
+1. Crie uma sala privada exclusiva na plataforma aprovada. Habilite admissão pelo profissional e confirme a identidade de quem entra. Use um endereço sem usuário, senha, parâmetros ou fragmento. Não inclua dados pessoais no caminho.
+2. Em **Agenda**, abra **Teleconsulta** em um horário confirmado em andamento ou com início em menos de 24 horas. Informe a URL e gere um convite. O endpoint de convite aceita `{"action":"video","version":2,"room":"https://video.example.org/sala-aleatoria"}`. O convite cifrado expira no fim da consulta ou em 24 horas, o que ocorrer antes.
+3. Compartilhe o link privado pelo canal acordado. A página mostra a hora de liberação e permite verificar de novo. A API libera a URL a partir de 15 minutos antes do início. O paciente decide se abre a plataforma externa.
+4. Revogue o convite na agenda se necessário. A revogação bloqueia consultas futuras ao Healthly. Para bloquear uma URL já revelada ou encerrar uma sessão ativa, feche a sala também no provedor.
+
+A auditoria diferencia espera e liberação da URL pelos eventos `clinic.video.waiting` e `clinic.video.disclosed`. Esses eventos não comprovam comparecimento. O Healthly não cria, hospeda ou grava a chamada. Registre o atendimento e o consentimento no fluxo clínico aplicável. A equipe deve revisar o processo conforme a [Lei 14.510/2022](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/lei/l14510.htm) e as regras de sua profissão antes do piloto. Consulte também as [orientações da OWASP sobre destinos externos](https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html).
