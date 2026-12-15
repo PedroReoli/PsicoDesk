@@ -1,0 +1,49 @@
+[
+  {
+    "author": "joana",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "taskId": "20000000-0000-4000-8000-000000000013",
+    "version": 1,
+    "createdAt": "2025-01-02T10:00:04Z",
+    "input": {
+      "action": "create",
+      "kind": "referral",
+      "destination": "Serviço de referência",
+      "description": "Avaliação interdisciplinar",
+      "assigneeId": "joana",
+      "dueDate": "2025-02-10",
+      "requestId": "20000000-0000-4000-8000-000000000013"
+    }
+  },
+  {
+    "author": "joana",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "taskId": "20000000-0000-4000-8000-000000000013",
+    "version": 2,
+    "createdAt": "2025-01-02T10:00:05Z",
+    "input": {
+      "action": "accept",
+      "progress": "Acompanhamento assumido",
+      "requestId": "20000000-0000-4000-8000-000000000014",
+      "previousId": "20000000-0000-4000-8000-000000000013"
+    }
+  },
+  {
+    "author": "joana",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "taskId": "20000000-0000-4000-8000-000000000013",
+    "version": 3,
+    "createdAt": "2025-01-02T10:00:06Z",
+    "input": {
+      "action": "done",
+      "progress": "Resposta discutida",
+      "reply": {
+        "source": "Equipe externa",
+        "receivedOn": "2025-01-02",
+        "continuity": "Reavaliar no retorno"
+      },
+      "requestId": "20000000-0000-4000-8000-000000000015",
+      "previousId": "20000000-0000-4000-8000-000000000014"
+    }
+  }
+]

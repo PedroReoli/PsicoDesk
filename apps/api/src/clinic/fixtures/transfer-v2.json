@@ -1,0 +1,164 @@
+{
+  "entries": [
+    {
+      "createdAt": "2025-01-01T00:00:00Z",
+      "data": {
+        "name": "Pessoa sintética",
+        "status": "active"
+      },
+      "id": "10000000-0000-4000-8000-000000000002",
+      "module": "patients",
+      "version": 1
+    }
+  ],
+  "followUps": [
+    {
+      "author": "joana",
+      "createdAt": "2025-01-02T10:00:00Z",
+      "input": {
+        "action": "create",
+        "assigneeId": "joana",
+        "description": "Revisar plano",
+        "dueDate": "2025-02-01",
+        "kind": "review",
+        "requestId": "20000000-0000-4000-8000-000000000006"
+      },
+      "patientId": "10000000-0000-4000-8000-000000000002",
+      "taskId": "20000000-0000-4000-8000-000000000006",
+      "version": 1
+    },
+    {
+      "author": "joana",
+      "createdAt": "2025-01-02T10:00:01Z",
+      "input": {
+        "action": "update",
+        "assigneeId": "joana",
+        "dueDate": "2025-02-02",
+        "previousId": "20000000-0000-4000-8000-000000000006",
+        "progress": "Reagendado",
+        "requestId": "20000000-0000-4000-8000-000000000007"
+      },
+      "patientId": "10000000-0000-4000-8000-000000000002",
+      "taskId": "20000000-0000-4000-8000-000000000006",
+      "version": 2
+    },
+    {
+      "author": "joana",
+      "createdAt": "2025-01-02T10:00:02Z",
+      "input": {
+        "action": "done",
+        "previousId": "20000000-0000-4000-8000-000000000007",
+        "progress": "Revisão encerrada",
+        "requestId": "20000000-0000-4000-8000-000000000008"
+      },
+      "patientId": "10000000-0000-4000-8000-000000000002",
+      "taskId": "20000000-0000-4000-8000-000000000006",
+      "version": 3
+    },
+    {
+      "author": "joana",
+      "createdAt": "2025-01-02T10:00:03Z",
+      "input": {
+        "action": "create",
+        "assigneeId": "joana",
+        "description": "Novo retorno",
+        "dueDate": "2025-03-01",
+        "kind": "return",
+        "requestId": "20000000-0000-4000-8000-000000000009"
+      },
+      "patientId": "10000000-0000-4000-8000-000000000002",
+      "taskId": "20000000-0000-4000-8000-000000000009",
+      "version": 1
+    }
+  ],
+  "links": [
+    {
+      "patientId": "10000000-0000-4000-8000-000000000002",
+      "professional": "joana"
+    }
+  ],
+  "observations": [
+    {
+      "author": "joana",
+      "createdAt": "2025-01-02T10:00:00Z",
+      "input": {
+        "action": "measure",
+        "context": "Texto de teste",
+        "indicator": "Teste",
+        "method": "Versão 1",
+        "observedOn": "2025-01-01",
+        "requestId": "20000000-0000-4000-8000-000000000004",
+        "unit": "kg",
+        "value": "1.000123"
+      },
+      "patientId": "10000000-0000-4000-8000-000000000002"
+    },
+    {
+      "author": "joana",
+      "createdAt": "2025-01-02T10:00:01Z",
+      "input": {
+        "action": "void",
+        "reason": "Erro sintético",
+        "requestId": "20000000-0000-4000-8000-000000000005",
+        "voids": "20000000-0000-4000-8000-000000000004"
+      },
+      "patientId": "10000000-0000-4000-8000-000000000002"
+    }
+  ],
+  "summaries": [
+    {
+      "author": "joana",
+      "createdAt": "2025-01-02T10:00:00Z",
+      "input": {
+        "items": [],
+        "kind": "allergies",
+        "previousId": null,
+        "requestId": "20000000-0000-4000-8000-000000000001",
+        "review": "Relato inicial",
+        "source": "Entrevista",
+        "status": "unknown"
+      },
+      "patientId": "10000000-0000-4000-8000-000000000002",
+      "version": 1
+    },
+    {
+      "author": "joana",
+      "createdAt": "2025-01-02T10:00:01Z",
+      "input": {
+        "items": [
+          {
+            "certainty": "suspected",
+            "reaction": "Reação sintética",
+            "severity": "unknown",
+            "substance": "Exemplo",
+            "when": "Não informado"
+          }
+        ],
+        "kind": "allergies",
+        "previousId": "20000000-0000-4000-8000-000000000001",
+        "requestId": "20000000-0000-4000-8000-000000000002",
+        "review": "Revisão sintética",
+        "source": "Entrevista",
+        "status": "reported"
+      },
+      "patientId": "10000000-0000-4000-8000-000000000002",
+      "version": 2
+    },
+    {
+      "author": "joana",
+      "createdAt": "2025-01-02T10:00:02Z",
+      "input": {
+        "items": [],
+        "kind": "medications",
+        "previousId": null,
+        "requestId": "20000000-0000-4000-8000-000000000003",
+        "review": "Revisão inicial",
+        "source": "Entrevista",
+        "status": "none"
+      },
+      "patientId": "10000000-0000-4000-8000-000000000002",
+      "version": 1
+    }
+  ],
+  "version": 2
+}

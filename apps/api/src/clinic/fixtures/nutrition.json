@@ -1,0 +1,18 @@
+{
+  "date": "2025-05-24",
+  "time": "09:15",
+  "energy": "VET de teste em kcal",
+  "consistency": "Via e consistência de teste",
+  "macros": "Macronutrientes fictícios",
+  "micros": "Micronutrientes fictícios",
+  "distribution": "Duas refeições fictícias",
+  "meals": [
+    {
+      "name": "Refeição A",
+      "schedule": "08:00",
+      "portions": "Porção reservada <img src=x>",
+      "alternatives": "Alternativa sintética"
+    },
+    { "name": "Refeição B", "schedule": "12:00", "portions": "Medida fictícia", "alternatives": "" }
+  ]
+}

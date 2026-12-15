@@ -1,0 +1,120 @@
+[
+  {
+    "author": "joana",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "taskId": "20000000-0000-4000-8000-000000000016",
+    "version": 1,
+    "createdAt": "2025-01-02T10:00:07Z",
+    "input": {
+      "action": "create",
+      "kind": "exam",
+      "description": "Exame de teste",
+      "requestedOn": "2024-12-29",
+      "assigneeId": "joana",
+      "dueDate": "2025-02-10",
+      "requestId": "20000000-0000-4000-8000-000000000016"
+    }
+  },
+  {
+    "author": "joana",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "taskId": "20000000-0000-4000-8000-000000000016",
+    "version": 2,
+    "createdAt": "2025-01-02T10:00:08Z",
+    "input": {
+      "action": "receive",
+      "progress": "Conferido identificador",
+      "result": {
+        "source": "Laboratório de teste",
+        "reference": "Protocolo 55",
+        "receivedOn": "2024-12-30"
+      },
+      "requestId": "20000000-0000-4000-8000-000000000017",
+      "previousId": "20000000-0000-4000-8000-000000000016"
+    }
+  },
+  {
+    "author": "joana",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "taskId": "20000000-0000-4000-8000-000000000016",
+    "version": 3,
+    "createdAt": "2025-01-02T10:00:09Z",
+    "input": {
+      "action": "review",
+      "progress": "Plano registrado",
+      "reviewedOn": "2024-12-31",
+      "requestId": "20000000-0000-4000-8000-000000000018",
+      "previousId": "20000000-0000-4000-8000-000000000017"
+    }
+  },
+  {
+    "author": "joana",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "taskId": "20000000-0000-4000-8000-000000000016",
+    "version": 4,
+    "createdAt": "2025-01-02T10:00:10Z",
+    "input": {
+      "action": "correct",
+      "progress": "Retificação recebida",
+      "result": {
+        "source": "Laboratório de teste",
+        "reference": "Protocolo 55 v2",
+        "receivedOn": "2025-01-01"
+      },
+      "requestId": "20000000-0000-4000-8000-000000000019",
+      "previousId": "20000000-0000-4000-8000-000000000018"
+    }
+  },
+  {
+    "author": "joana",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "taskId": "20000000-0000-4000-8000-000000000016",
+    "version": 5,
+    "createdAt": "2025-01-02T10:00:11Z",
+    "input": {
+      "action": "review",
+      "progress": "Plano atualizado",
+      "reviewedOn": "2025-01-01",
+      "requestId": "20000000-0000-4000-8000-000000000020",
+      "previousId": "20000000-0000-4000-8000-000000000019"
+    }
+  },
+  {
+    "author": "joana",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "taskId": "20000000-0000-4000-8000-000000000016",
+    "version": 6,
+    "createdAt": "2025-01-02T10:00:12Z",
+    "input": {
+      "requestId": "20000000-0000-4000-8000-000000000099",
+      "previousId": "20000000-0000-4000-8000-000000000020",
+      "action": "attempt",
+      "progress": "Repetir contato pelo canal combinado",
+      "attempt": {
+        "attemptedOn": "2025-01-01",
+        "channel": "Telefone",
+        "reason": "unanswered",
+        "escalatedTo": "Equipe de referência",
+        "nextOn": "2025-01-02"
+      }
+    }
+  },
+  {
+    "author": "joana",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "taskId": "20000000-0000-4000-8000-000000000016",
+    "version": 7,
+    "createdAt": "2025-01-02T10:00:13Z",
+    "input": {
+      "action": "done",
+      "progress": "Orientações registradas",
+      "communication": {
+        "recipient": "Paciente",
+        "channel": "Consulta",
+        "communicatedOn": "2025-01-01"
+      },
+      "requestId": "20000000-0000-4000-8000-000000000021",
+      "previousId": "20000000-0000-4000-8000-000000000099"
+    }
+  }
+]

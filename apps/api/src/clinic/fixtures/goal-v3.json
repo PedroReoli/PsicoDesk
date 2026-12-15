@@ -1,0 +1,77 @@
+[
+  {
+    "author": "joana",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "taskId": "20000000-0000-4000-8000-000000000022",
+    "version": 1,
+    "createdAt": "2025-01-02T10:00:14Z",
+    "input": {
+      "action": "create",
+      "kind": "goal",
+      "description": "Participar de uma atividade escolhida",
+      "goal": {
+        "agreedOn": "2024-11-01",
+        "priority": "Retomar atividades em grupo",
+        "indicator": "Participações por semana",
+        "baseline": "Nenhuma participação",
+        "target": "Duas participações por semana",
+        "actions": "Paciente escolhe o grupo e equipe combina o apoio"
+      },
+      "assigneeId": "joana",
+      "dueDate": "2024-12-01",
+      "requestId": "20000000-0000-4000-8000-000000000022"
+    }
+  },
+  {
+    "author": "joana",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "taskId": "20000000-0000-4000-8000-000000000022",
+    "version": 2,
+    "createdAt": "2025-01-02T10:00:15Z",
+    "input": {
+      "action": "assess",
+      "assessment": {
+        "assessedOn": "2024-12-01",
+        "outcome": "progressing",
+        "observed": "Uma participação por semana"
+      },
+      "progress": "Ajustar o horário com o grupo",
+      "dueDate": "2025-01-01",
+      "requestId": "20000000-0000-4000-8000-000000000023",
+      "previousId": "20000000-0000-4000-8000-000000000022"
+    }
+  },
+  {
+    "author": "joana",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "taskId": "20000000-0000-4000-8000-000000000022",
+    "version": 3,
+    "createdAt": "2025-01-02T10:00:16Z",
+    "input": {
+      "action": "update",
+      "progress": "Reagendado com a pessoa",
+      "dueDate": "2025-01-02",
+      "assigneeId": "joana",
+      "requestId": "20000000-0000-4000-8000-000000000024",
+      "previousId": "20000000-0000-4000-8000-000000000023"
+    }
+  },
+  {
+    "author": "joana",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "taskId": "20000000-0000-4000-8000-000000000022",
+    "version": 4,
+    "createdAt": "2025-01-02T10:00:17Z",
+    "input": {
+      "action": "done",
+      "assessment": {
+        "assessedOn": "2025-01-02",
+        "outcome": "achieved",
+        "observed": "Duas participações por semana"
+      },
+      "progress": "Manter a atividade combinada",
+      "requestId": "20000000-0000-4000-8000-000000000025",
+      "previousId": "20000000-0000-4000-8000-000000000024"
+    }
+  }
+]

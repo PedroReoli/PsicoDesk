@@ -1,0 +1,23 @@
+{
+  "title": "Relatório médico circunstanciado",
+  "requester": "Pessoa de teste",
+  "recipient": "Destinatário sintético",
+  "purpose": "Continuidade fictícia",
+  "place": "Local de teste",
+  "body": "Evolução sintética para revisão.",
+  "medical": {
+    "identityChecked": true,
+    "cpf": null,
+    "rqe": null,
+    "contact": "contato@example.test",
+    "address": "Endereço profissional fictício",
+    "startedOn": "2024-02-04",
+    "therapy": "Tratamento fictício",
+    "prognosis": "Prognóstico de teste",
+    "diagnosis": {
+      "text": "Diagnóstico reservado de teste",
+      "consentId": "20e587d1-70f9-412f-8462-d2fd2ae7db8d",
+      "confirmed": true
+    }
+  }
+}

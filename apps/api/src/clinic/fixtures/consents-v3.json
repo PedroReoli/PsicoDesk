@@ -1,0 +1,50 @@
+[
+  {
+    "author": "joana",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "createdAt": "2025-01-02T10:00:00Z",
+    "input": {
+      "requestId": "20000000-0000-4000-8000-000000000010",
+      "action": "grant",
+      "purpose": "sharing",
+      "scope": "Laudo de teste",
+      "recipient": "Clínica exemplo",
+      "representative": {
+        "name": "Responsável exemplo",
+        "authority": "Tutela"
+      },
+      "evidence": "Termo sintético",
+      "decidedOn": "2025-01-01",
+      "expiresOn": "2025-03-01"
+    }
+  },
+  {
+    "author": "joana",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "createdAt": "2025-01-02T10:00:01Z",
+    "input": {
+      "requestId": "20000000-0000-4000-8000-000000000011",
+      "action": "decline",
+      "purpose": "recording",
+      "scope": "Registro em vídeo",
+      "recipient": "",
+      "representative": null,
+      "evidence": "Termo sintético",
+      "decidedOn": "2025-01-01",
+      "expiresOn": null
+    }
+  },
+  {
+    "author": "titular",
+    "patientId": "10000000-0000-4000-8000-000000000002",
+    "createdAt": "2025-01-02T10:00:02Z",
+    "input": {
+      "action": "revoke",
+      "requestId": "20000000-0000-4000-8000-000000000012",
+      "revokes": "20000000-0000-4000-8000-000000000010",
+      "representative": null,
+      "evidence": "Protocolo sintético",
+      "decidedOn": "2025-01-02"
+    }
+  }
+]
