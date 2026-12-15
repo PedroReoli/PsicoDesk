@@ -28,10 +28,15 @@ jobs:
       - name: Assinar e verificar MSI e NSIS
         shell: pwsh
         env:
+          VITE_HEALTHLY_ISSUER_SPKI: ${{ vars.HEALTHLY_ISSUER_SPKI }}
           DESKTOP_SIGNING_PFX: ${{ secrets.DESKTOP_SIGNING_PFX }}
           DESKTOP_SIGNING_PASSWORD: ${{ secrets.DESKTOP_SIGNING_PASSWORD }}
         run: |
           $ErrorActionPreference = "Stop"
+          if ($env:VITE_HEALTHLY_ISSUER_SPKI) {
+            node -e "const key=require('node:crypto').createPublicKey({key:Buffer.from(process.env.VITE_HEALTHLY_ISSUER_SPKI,'base64'),format:'der',type:'spki'}); if(key.asymmetricKeyType!=='ed25519') process.exit(1)"
+            if ($LASTEXITCODE) { throw "Chave pública comercial inválida." }
+          }
           $pfx = Join-Path $env:RUNNER_TEMP "healthly-signing.pfx"
           $config = Join-Path $env:RUNNER_TEMP "healthly-signing.json"
           try {

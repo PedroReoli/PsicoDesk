@@ -11,7 +11,7 @@ npm run comercial -- iniciar
 npm run comercial -- chave-publica
 ```
 
-O primeiro comando cria o banco e um par Ed25519. A inicialização recusa substituir material existente. O segundo exibe apenas a chave pública SPKI em base64. Transfira esse valor ao ambiente de build em `VITE_HEALTHLY_ISSUER_SPKI`. No Windows gere o instalador com `npm run tauri -- build`. Sem a variável, a edição local continua disponível e o cartão de assinatura fica oculto. A chave pública de produção deve permanecer estável nas atualizações.
+O primeiro comando cria o banco e um par Ed25519. A inicialização recusa substituir material existente. O segundo exibe apenas a chave pública SPKI em base64. Transfira esse valor ao ambiente de build em `VITE_HEALTHLY_ISSUER_SPKI`. No workflow de distribuição, use a variável de ambiente GitHub `HEALTHLY_ISSUER_SPKI` em `desktop-signing` para incluir a chave pública no instalador assinado. A etapa valida o formato Ed25519 antes do build. No Windows gere o instalador com `npm run tauri -- build`. Sem a variável, a edição local continua disponível e o cartão de assinatura fica oculto. A chave pública de produção deve permanecer estável nas atualizações.
 
 ## Rotina mensal
 
