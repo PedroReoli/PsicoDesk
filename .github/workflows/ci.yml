@@ -46,6 +46,11 @@ jobs:
       - name: Gerar builds
         run: npm run build
 
+      - name: Validar navegação, permissões e layout no Chromium
+        run: |
+          npm exec --workspace @healthly/desktop -- playwright install --with-deps --only-shell chromium
+          node scripts/check-layout.mjs
+
       - name: Compilar bundles Android e iOS
         run: npm exec --workspace @healthly/mobile -- expo export --platform android --platform ios --output-dir "$RUNNER_TEMP/healthly-mobile-export"
 
