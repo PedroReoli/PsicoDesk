@@ -106,7 +106,10 @@ async function checkVisit(page, discipline) {
   const patient = '40000000-0000-4000-8000-000000000001';
   page.setDefaultTimeout(6000);
   let sent;
-  await page.route('https://healthly.test/api/**', (route) => {
+  const endpoint = 'https://healthly.test/api/**';
+  await page.goto('about:blank');
+  await page.unroute(endpoint);
+  await page.route(endpoint, (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/me')
       return route.fulfill({
@@ -173,7 +176,7 @@ async function checkVisit(page, discipline) {
     }
     return route.fulfill({ json: { items: [] } });
   });
-  await page.reload();
+  await page.goto('https://healthly.test/');
   const click = (name) => page.getByRole('button', { name, exact: true }).click();
   await click('Prontuários');
   await page.locator('select[name=patient]').selectOption(patient);
@@ -344,6 +347,7 @@ async function checkVisit(page, discipline) {
 
 async function checkResearch(page) {
   const endpoint = 'https://healthly.test/api/**';
+  await page.goto('about:blank');
   await page.unroute(endpoint);
   await page.route(endpoint, (route) => {
     const url = new URL(route.request().url());
@@ -380,7 +384,7 @@ async function checkResearch(page) {
     assert.equal(url.pathname, '/api/research');
     return route.fulfill({ json: { items: [] } });
   });
-  await page.reload();
+  await page.goto('https://healthly.test/');
   const button = (name) => page.getByRole('button', { name, exact: true });
   await button('Agenda de conferências').click();
   await page.locator('.research-review').first().waitFor();
@@ -404,6 +408,7 @@ async function checkResearch(page) {
 
 async function checkRoles(page) {
   const endpoint = 'https://healthly.test/api/**';
+  await page.goto('about:blank');
   await page.unroute(endpoint);
   const role = {
     id: 'test',
@@ -462,7 +467,7 @@ async function checkRoles(page) {
       });
     return route.fulfill({ json: { items: [] } });
   });
-  await page.reload();
+  await page.goto('https://healthly.test/');
   const click = (name) => page.getByRole('button', { name, exact: true }).click();
   await click('Editar cargo');
   await page.locator('select[name=research]').selectOption('read');
@@ -595,6 +600,27 @@ async function checkDesktopHistory(page) {
   await page.getByRole('link', { name: 'Prontuário', exact: true }).click();
   await page.getByRole('radio', { name: 'Paciente de teste' }).click();
   await page.getByText('Entrevista inicial', { exact: true }).waitFor();
+  await page.getByText('Somente leitura', { exact: true }).first().waitFor();
+  const search = page.getByLabel('Pesquisar por profissional', { exact: false });
+  await page.keyboard.press('Control+Shift+f');
+  assert.ok(await search.evaluate((field) => field === document.activeElement));
+  const jump = page.getByRole('button', { name: /Buscar no histórico/ });
+  await jump.click();
+  assert.ok(await search.evaluate((field) => field === document.activeElement));
+  for (const width of [768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 720 });
+    for (const name of ['Equipe', 'Paciente selecionado']) {
+      const group = page.getByRole('group', { name, exact: true });
+      assert.ok(
+        await group.evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth + 1 &&
+            el.getBoundingClientRect().right <= innerWidth + 1,
+        ),
+        name + ' em ' + width,
+      );
+    }
+  }
   await page.getByLabel('Profissional responsável').fill('claudia');
   await page.getByLabel('Tipo de lançamento').selectOption('amendment');
   await page.getByLabel('Registrado a partir de').fill('2026-01-22');
@@ -615,6 +641,9 @@ async function checkDesktopHistory(page) {
   await page.getByLabel('Pesquisar por profissional', { exact: false }).fill('avaliacao');
   await page.getByRole('button', { name: 'Minhas anotações restritas' }).click();
   await page.getByText('Nota individual', { exact: true }).waitFor();
+  await page.keyboard.press('Control+Shift+f');
+  assert.ok(await search.evaluate((field) => field === document.activeElement));
+  assert.equal(await page.getByRole('group', { name: 'Equipe', exact: true }).count(), 0);
   assert.equal(
     await page.getByLabel('Pesquisar por profissional', { exact: false }).inputValue(),
     '',
