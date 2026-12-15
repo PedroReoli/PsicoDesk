@@ -837,6 +837,104 @@ export class ClinicService {
     return { id, version: (previous?.version ?? 0) + 1 };
   }
 
+  async reservationInvite(
+    db: PoolClient,
+    actor: Actor,
+    id: string,
+    input: { version: number; action: 'issue' | 'revoke' },
+  ) {
+    requireAccess(actor, 'schedule', 'write');
+    const entry = await lookup(db, actor.clinicId, 'schedule', id);
+    if (scoped(actor, 'schedule') && entry.professional_id !== actor.id) throw errors.forbidden();
+    await checkLink(db, actor, 'schedule', entry.patient_id);
+    const data = schemas.schedule.parse(this.decrypt(actor.clinicId, entry));
+    const expires = Math.min(Date.now() + 24 * 60 * 60 * 1000, Date.parse(data.startsAt));
+    if (entry.version !== input.version || data.status !== 'scheduled' || expires <= Date.now())
+      throw errors.conflict(
+        'Atualize a agenda e selecione um horário futuro ainda não confirmado.',
+      );
+    const version = entry.version + 1;
+    await db.query('UPDATE clinic_entries SET version=version+1 WHERE clinic_id=$1 AND id=$2', [
+      actor.clinicId,
+      id,
+    ]);
+    await this.auditPatients(db, actor, 'clinic.invitation.' + input.action, 'schedule', id, [
+      entry.patient_id,
+    ]);
+    if (input.action === 'revoke') return { version, invitation: null, expiresAt: null };
+    const invitation = this.cipher
+      .seal('healthly/appointment/v1', {
+        clinicId: actor.clinicId,
+        id,
+        issuer: actor.id,
+        version,
+        expires,
+      })
+      .toString('base64url');
+    return { version, invitation, expiresAt: new Date(expires).toISOString() };
+  }
+
+  async reservationResponse(input: { invitation: string; action: 'view' | 'confirm' }) {
+    let claim: { clinicId: string; id: string; issuer: string; version: number; expires: number };
+    try {
+      const encrypted = Buffer.from(input.invitation, 'base64url');
+      if (encrypted.toString('base64url') !== input.invitation) throw errors.notFound();
+      claim = this.cipher.open('healthly/appointment/v1', encrypted) as typeof claim;
+    } catch {
+      throw errors.notFound();
+    }
+    const { clinicId, id, issuer, version, expires } = claim;
+    return this.database.transaction(async (db) => {
+      await serialize(db, clinicId, true);
+      if (expires <= Date.now()) throw errors.notFound();
+      const entry = await lookup(db, clinicId, 'schedule', id);
+      if (entry.version !== version || !entry.patient_id) throw errors.notFound();
+      const permission = await db.query(
+        `SELECT 1 FROM clinic_staff s JOIN clinics c ON c.id=s.clinic_id
+        LEFT JOIN clinic_roles r ON (s.clinic_id,s.role_id)=(r.clinic_id,r.id)
+        WHERE c.status='active' AND s.clinic_id=$1 AND s.id=$2 AND s.active
+        AND (s.role_id IS NULL OR (r.permissions->>'schedule'='write' AND
+        (NOT r.linked_patients_only OR (s.id=$3 AND EXISTS(
+          SELECT 1 FROM clinic_patient_links WHERE clinic_id=$1 AND patient_id=$4 AND staff_id=s.id)))))
+        AND EXISTS (SELECT 1 FROM clinic_staff WHERE clinic_id=$1 AND id=$3 AND active)`,
+        [clinicId, issuer, entry.professional_id, entry.patient_id],
+      );
+      if (!permission.rowCount) throw errors.notFound();
+      const raw = this.decrypt(clinicId, entry);
+      const data = schemas.schedule.parse(raw);
+      if (data.status !== 'scheduled' || Date.parse(data.startsAt) <= Date.now())
+        throw errors.notFound();
+      if (input.action === 'confirm') {
+        await db.query(
+          'UPDATE clinic_entries SET ciphertext=$3,version=version+1 WHERE clinic_id=$1 AND id=$2',
+          [
+            clinicId,
+            id,
+            this.cipher.seal(prefix(clinicId, id, 'schedule'), { ...raw, status: 'confirmed' }),
+          ],
+        );
+      }
+      await db.query(
+        `INSERT INTO audit_events(clinic_id,action,resource_type,resource_id,result,metadata)
+        VALUES ($1,$2,'schedule',$3,'success',$4)`,
+        [
+          clinicId,
+          'clinic.invitation.' + input.action,
+          id,
+          {
+            source: 'invitation',
+            patientKeys: [this.cipher.auditPatient(clinicId, entry.patient_id)],
+          },
+        ],
+      );
+      return {
+        startsAt: data.startsAt,
+        endsAt: data.endsAt,
+        confirmed: input.action === 'confirm',
+      };
+    });
+  }
+
   private async paidAmount(db: PoolClient, clinicId: string, charge: Entry) {
     const { rows } = await db.query<Entry>(
       `SELECT ${entryColumns} FROM clinic_entries WHERE clinic_id=$1 AND module='payments' AND related_id=$2`,

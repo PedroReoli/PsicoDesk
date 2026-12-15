@@ -132,6 +132,8 @@ const deviceExamples: Record<string, unknown> = {
   },
 };
 const examples: Record<string, unknown> = {
+  'POST /schedule/{id}/invitation': { action: 'issue', version: 1 },
+  'POST /reservation': { action: 'view', invitation: 'a'.repeat(160) },
   'POST /activate': { clinicId: roleId, username: 'exemplo', password, code: '0'.repeat(48) },
   'POST /mfa/start': { password },
   'POST /mfa/disable': { password, factor: '000000' },
@@ -532,7 +534,7 @@ function describeClinical(method: string, path: string) {
   const key = method + ' ' + path;
   const spec = clinicalDocs[key];
   if (!spec) throw new Error('Rota clínica sem contrato OpenAPI: ' + key);
-  const anonymous = ['/activate', '/login'].includes(path);
+  const anonymous = ['/activate', '/login', '/reservation'].includes(path);
   const parameters: object[] = Array.from(path.matchAll(/\{(\w+)\}/g), ([, name]) => ({
     name,
     in: 'path',

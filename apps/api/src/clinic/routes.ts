@@ -5,6 +5,8 @@ import { researchInput, researchQuery, reviewQuery } from './research.js';
 import { digest } from './crypto.js';
 import { errors } from '../domain/errors.js';
 import {
+  reservationInvite,
+  reservationResponse,
   activateInput,
   attendanceQuery,
   auditQuery,
@@ -60,6 +62,8 @@ export function clinicRoutes(
     }
 
     const assets = [
+      ['reserva', 'reservation.html', 'text/html; charset=utf-8'],
+      ['reservation.js', 'reservation.js', 'text/javascript; charset=utf-8'],
       ['', 'index.html', 'text/html; charset=utf-8'],
       ['attendance.js', 'attendance.js', 'text/javascript; charset=utf-8'],
       ['attendance.css', 'attendance.css', 'text/css; charset=utf-8'],
@@ -132,6 +136,19 @@ export function clinicRoutes(
           done();
         });
         const authLimit = { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } };
+        api.post('/schedule/:id/invitation', authLimit, async (request) =>
+          authorized(request, true, (db, actor) =>
+            service.reservationInvite(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              reservationInvite.parse(request.body),
+            ),
+          ),
+        );
+        api.post('/reservation', authLimit, async (request) =>
+          service.reservationResponse(reservationResponse.parse(request.body)),
+        );
         api.post('/login', authLimit, async (request, reply) => {
           const value = await service.login(loginInput.parse(request.body));
           cookie(reply, value, 8 * 60 * 60);

@@ -81,6 +81,21 @@ function group(tag: string) {
     };
   };
 }
+const booking = group('Confirmação de horário');
+booking(
+  'POST /schedule/{id}/invitation',
+  'Emitir ou revogar convite de confirmação',
+  'Exige edição de agenda e respeita o escopo profissional. Informe a versão lida. Cada ação avança a versão e invalida links anteriores. A emissão vale por até 24 horas ou até o início. Revogação devolve invitation e expiresAt nulos. Releia após 409.',
+  z.object({ version: num, invitation: str.nullable(), expiresAt: time.nullable() }),
+  s.reservationInvite,
+);
+booking(
+  'POST /reservation',
+  'Consultar ou confirmar horário reservado',
+  'O convite enviado no corpo autoriza apenas esse horário. Use view antes de confirm. A confirmação consome o convite. Convites vencidos, usados ou alterados retornam 404. Não registre o convite em logs. Limite de 12 chamadas por minuto.',
+  z.object({ startsAt: time, endsAt: time, confirmed: bool }),
+  s.reservationResponse,
+);
 const auth = group('Acesso à clínica');
 auth(
   'POST /activate',

@@ -73,6 +73,66 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     return { clinicId, owner, cookie: await login(clinicId, 'titular', code) };
   }
 
+  test('convite expõe só o horário, permite revogar e confirma uma única vez', async () => {
+    const { clinicId, owner, cookie } = await newClinic();
+    const patientId = (
+      await api('POST', 'entries/patients', cookie, { data: { name: 'Pessoa de teste' } })
+    ).json().id;
+    const data = {
+      patientId,
+      professionalId: owner,
+      status: 'scheduled',
+      kind: 'individual',
+      startsAt: '2035-05-04T12:00:00Z',
+      endsAt: '2035-05-04T13:00:00Z',
+    };
+    const { id } = (await api('POST', 'entries/schedule', cookie, { data })).json();
+    const path = 'schedule/' + id + '/invitation';
+    const issue = { version: 1, action: 'issue' };
+    await api('POST', path, undefined, issue, 401);
+    const first = (await api('POST', path, cookie, issue)).json();
+    await api('POST', path, cookie, issue, 409);
+    const view = { action: 'view', invitation: first.invitation };
+    expect((await api('POST', 'reservation', undefined, view)).json()).toEqual({
+      startsAt: data.startsAt,
+      endsAt: data.endsAt,
+      confirmed: false,
+    });
+    await api('POST', path, cookie, { action: 'revoke', version: 2 });
+    await api('POST', 'reservation', undefined, view, 404);
+    const { invitation } = (
+      await api('POST', path, cookie, { action: 'issue', version: 3 })
+    ).json();
+    await api(
+      'POST',
+      'reservation',
+      undefined,
+      { action: 'view', invitation: 'Z'.repeat(100) },
+      404,
+    );
+    const responses = await Promise.all(
+      [1, 2].map(() =>
+        app.inject({
+          method: 'POST',
+          url: '/clinic/api/reservation',
+          headers: { 'x-healthly-clinic': '1' },
+          payload: { action: 'confirm', invitation },
+        }),
+      ),
+    );
+    expect(responses.map((r) => r.statusCode).sort()).toEqual([200, 404]);
+    const updated = (await api('GET', 'entries/schedule', cookie)).json().items[0];
+    expect(updated.data.status).toBe('confirmed');
+    expect(updated.version).toBe(5);
+    const events = await db.query(
+      "SELECT metadata FROM audit_events WHERE clinic_id=$1 AND action='clinic.invitation.confirm'",
+      [clinicId],
+    );
+    expect(events.rows).toHaveLength(1);
+    expect(JSON.stringify(events.rows)).not.toContain(invitation);
+    expect(JSON.stringify(events.rows)).not.toContain(patientId);
+  }, 15000);
+
   test('expira por estação, ignora consultas automáticas e audita uma só vez', async () => {
     const { clinicId, cookie, owner } = await newClinic();
     const second = await login(clinicId, 'titular');
