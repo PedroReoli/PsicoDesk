@@ -372,6 +372,7 @@ Use `representative: null` quando o próprio paciente decidir. Finalidades dispo
 As rotas exigem vínculo ativo com o paciente, leitura de pacientes e acesso ao prontuário. Para registrar ou invalidar uma medida, o cargo precisa de escrita em prontuários.
 
 - `GET /patients/:id/observations` retorna `items` em ordem de registro decrescente, até 50 eventos, com autor, `own`, `id` e `createdAt`. Enquanto houver `next`, envie seu valor em `before`. Reúna as páginas e descarte do cálculo todos os IDs citados em `voids` antes de ordenar por `observedOn`.
+- `GET /patients/:id/observations/comparison?first=<uuid>&last=<uuid>` exige os dois IDs. A resposta devolve `first`, `last`, `delta` e `unit`. De 60 para 59,5 kg, por exemplo, `delta` será a string `"-0.5"`. O cálculo usa a data da medida, exige datas crescentes, preserva até seis casas decimais e não converte unidades. O servidor compara indicador, método e unidade literalmente. Par incompatível retorna 400. Medida ausente, de outro paciente ou invalidada retorna 404 após a checagem de acesso. A comparação gera o evento `clinic.observation.compared` associado ao paciente.
 - `POST /patients/:id/observations` recebe um UUID novo em `requestId` por evento. Reenvie o mesmo corpo e UUID em caso de perda da resposta. O exemplo usa dados fictícios.
 
 ```json
