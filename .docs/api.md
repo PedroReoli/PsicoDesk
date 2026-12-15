@@ -14,15 +14,7 @@ As rotas privadas HTTP de dispositivos em `/v1` usam `Authorization: Bearer <JWT
 
 ## Endpoints
 
-### Swagger e exportação local
-
-Com Node 24, npm 11 e dependências instaladas, execute `npm run ops -- openapi` na raiz. O comando compila os pacotes, monta a aplicação em memória e grava `artifacts/healthly.openapi.json`. Inclui a clínica opcional e as operações HTTP de dispositivos mesmo sem banco ou credencial real. Importe o arquivo em um leitor OpenAPI 3.0.3. O gerador não escuta em uma porta.
-
-Em desenvolvimento, abra `http://127.0.0.1:8787/documentation/` quando usar a porta padrão. A especificação fica em `/documentation/json`. O servidor registra as rotas da clínica quando a configuração do portal está ativa. A interface fica desativada em produção. A conexão WebSocket aparece nas orientações da operação de ticket. Arquivos de interface não são operações HTTP de negócio.
-
-**Use um ambiente de teste.** O botão de execução do Swagger chama o servidor conectado. Para a clínica, faça login na mesma origem, mantenha o cookie e envie o cabeçalho de escrita indicado. Para dispositivos, use o JWT do dispositivo. A importação aceita um código próprio. Os exemplos são fictícios. Substitua identificadores pelas referências sintéticas existentes no seu ambiente. Em `entries/{module}`, os exemplos usam `patients`. Regras condicionais, vínculos, estado da sessão, datas e sequência de versões são conferidos pelo serviço. Veja o [manual do portal](api-clinica.md).
-
-## Autenticação
+### Autenticação
 
 | Método | Path                   | Descrição                                 |
 | ------ | ---------------------- | ----------------------------------------- |

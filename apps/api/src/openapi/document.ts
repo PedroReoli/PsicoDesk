@@ -78,6 +78,59 @@ const role = {
   },
   linkedPatientsOnly: true,
 };
+const deviceId = '40000000-0000-4000-8000-000000000001';
+const clinicId = '10000000-0000-4000-8000-000000000001';
+const createdAt = '2026-01-01T12:00:00Z';
+const encryption = { algorithm: 'aes-256-gcm', keyId: 'exemplo-v1', nonce: 'AAAAAAAAAAAAAAAA' };
+const signingPublicKey = 'A'.repeat(43) + '=';
+const payloadHash = '0'.repeat(64);
+const payloadCiphertext = 'A'.repeat(32);
+const deviceExamples: Record<string, unknown> = {
+  '/v1/devices/register': {
+    clinicId,
+    enrollmentToken: 'somente-exemplo-codigo-de-uso-unico',
+    deviceName: 'Dispositivo de teste',
+    signingPublicKey,
+  },
+  '/v1/auth/token': { clinicId, deviceId, deviceSecret: 'somente-exemplo-segredo-de-dispositivo' },
+  '/v1/batches': {
+    schemaVersion: 1,
+    batchId: requestId,
+    originDeviceId: deviceId,
+    targetDeviceId: roleId,
+    createdAt,
+    expiresAt: '2026-01-02T12:00:00Z',
+    contentHash: payloadHash,
+    signerPublicKey: signingPublicKey,
+    signature: 'A'.repeat(86) + '==',
+    encryption,
+    payloadBase64: payloadCiphertext,
+  },
+  '/v1/batches/{id}/ack': { status: 'applied', importedAt: createdAt, resultHash: payloadHash },
+  '/v1/sync/push': {
+    schemaVersion: 1,
+    deviceId,
+    changes: [
+      {
+        changeId: requestId,
+        entityType: 'setting',
+        entityId: roleId,
+        operation: 'upsert',
+        expectedRevision: 0,
+        modifiedAt: createdAt,
+        encryption,
+        payloadCiphertext,
+        payloadHash,
+      },
+    ],
+  },
+  '/v1/uploads/presign': {
+    fileName: 'exemplo.pdf',
+    mimeType: 'application/pdf',
+    sizeBytes: 2048,
+    purpose: 'document',
+  },
+};
 const examples: Record<string, unknown> = {
   'POST /activate': { clinicId: roleId, username: 'exemplo', password, code: '0'.repeat(48) },
   'POST /mfa/start': { password },
@@ -328,6 +381,16 @@ export const documentApi: fastifySwagger.SwaggerTransformObject = (input) => {
               content: json(path.endsWith('presign') ? uploadInputSchema : syncPushSchema),
             },
           });
+        if (method === 'POST' && deviceExamples[path]) {
+          const body = (operation as { requestBody: { content: Record<string, object> } })
+            .requestBody;
+          Object.assign(body.content['application/json']!, { example: deviceExamples[path] });
+          Object.assign(operation, {
+            description:
+              description +
+              ' Exemplo apenas de estrutura. Use credenciais, datas, chaves e valores criptográficos gerados no seu ambiente de teste quando aplicável.',
+          });
+        }
         if (path.startsWith('/v1/audit/')) {
           const list = path.endsWith('/events');
           const response = list

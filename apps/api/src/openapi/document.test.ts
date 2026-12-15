@@ -1,3 +1,11 @@
+import {
+  acknowledgeBatchSchema,
+  createBatchSchema,
+  deviceTokenInputSchema,
+  registerDeviceInputSchema,
+  syncPushSchema,
+} from '@healthly/sync-protocol';
+import { uploadInputSchema } from '../routes/uploads.js';
 import { it, expect } from 'vitest';
 import { generateDocument } from './generate.js';
 import { clinicalDocs } from './clinical.js';
@@ -54,4 +62,24 @@ it('confere o JSON do Swagger com cada operação, permissões, contratos e exem
       .sizeBytes.maximum,
   ).toBe(20971520);
   expect(JSON.stringify(doc)).not.toContain('deterministic-device-secret');
+});
+
+it('valida exemplos dos dispositivos nos contratos do protocolo', async () => {
+  const doc = await generateDocument();
+  const contracts = {
+    '/v1/devices/register': registerDeviceInputSchema,
+    '/v1/auth/token': deviceTokenInputSchema,
+    '/v1/batches': createBatchSchema,
+    '/v1/batches/{id}/ack': acknowledgeBatchSchema,
+    '/v1/sync/push': syncPushSchema,
+    '/v1/uploads/presign': uploadInputSchema,
+  };
+  const inputs = Object.keys(doc.paths).filter(
+    (path) => path.startsWith('/v1/') && doc.paths[path].post?.requestBody,
+  );
+  expect(inputs.sort()).toEqual(Object.keys(contracts).sort());
+  for (const [path, contract] of Object.entries(contracts)) {
+    const { example } = doc.paths[path].post.requestBody.content['application/json'];
+    expect(contract.safeParse(example).success, path).toBe(true);
+  }
 });
