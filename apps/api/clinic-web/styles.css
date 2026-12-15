@@ -550,3 +550,28 @@ label:focus-within {
     animation: preview-enter 120ms ease-out;
   }
 }
+
+.role-summary {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  background: #eef2ff;
+  color: #18233d;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+.role-diff {
+  margin: 0;
+  padding-left: 1.2rem;
+  line-height: 1.6;
+}
+.role-summary p {
+  font-size: 0.95rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .role-summary {
+    animation: preview-enter 120ms ease-out;
+  }
+}

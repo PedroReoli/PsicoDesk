@@ -1060,10 +1060,140 @@ async function teamPage(area) {
   const feedback = status();
   const refresh = () => openSection('team');
   area.append(feedback, editorArea);
-  function editRole(role) {
+  const scopeLabel = (linked) =>
+    linked ? 'Pacientes vinculados' : 'Toda a clínica, com vínculo obrigatório no prontuário';
+  const accountLabel = (counts) =>
+    'Ativas · ' +
+    counts.active +
+    '  /  Aguardando ativação · ' +
+    counts.pending +
+    '  /  Inativas · ' +
+    counts.inactive;
+  function changes(previous, current, renamed) {
+    const list = el('ul', undefined, 'role-diff');
+    if (renamed) list.append(el('li', 'Nome do cargo alterado'));
+    if (!previous || previous.linkedPatientsOnly !== current.linkedPatientsOnly)
+      list.append(
+        el(
+          'li',
+          'Escopo · ' +
+            (previous ? scopeLabel(previous.linkedPatientsOnly) + ' → ' : '') +
+            scopeLabel(current.linkedPatientsOnly),
+        ),
+      );
+    for (const [key, label] of Object.entries(roleLabels)) {
+      const from = previous?.permissions[key] ?? 'none';
+      const to = current.permissions[key] ?? 'none';
+      if (from !== to)
+        list.append(el('li', label + ' · ' + accessLabels[from] + ' → ' + accessLabels[to]));
+    }
+    if (!list.childElementCount) list.append(el('li', 'Nenhuma alteração de acesso ou nome.'));
+    return list;
+  }
+  function failRole(error) {
+    if ([401, 403].includes(error.status)) {
+      area.replaceChildren(el('p', 'Acesso à gestão de cargos encerrado. Reabra o módulo.'));
+      return;
+    }
+    report(feedback, error.message, true);
+  }
+  async function roleHistory(role) {
+    const panel = el('section', undefined, 'card stack');
+    const entries = el('div', undefined, 'items');
+    const more = el('div');
+    panel.append(
+      el('h2', 'Histórico · ' + role.name),
+      el(
+        'small',
+        'Gravações ainda disponíveis na auditoria da clínica. O autor aparece com o nome atual.',
+      ),
+      button('Fechar', () => panel.remove()),
+      entries,
+      more,
+    );
+    editorArea.replaceChildren(panel);
+    panel.querySelector('button').focus();
+    async function page(before) {
+      more.replaceChildren(el('p', 'Consultando histórico…'));
+      try {
+        const response = await request(
+          'roles/' + role.id + '/history' + (before ? '?before=' + encodeURIComponent(before) : ''),
+        );
+        if (!panel.isConnected) return;
+        for (const row of response.items) {
+          const entry = el('article', undefined, 'role-summary');
+          const change = row.change;
+          entry.append(
+            el(
+              'strong',
+              (change ? 'Versão ' + change.version + ' · ' : '') +
+                new Date(row.createdAt).toLocaleString('pt-BR'),
+            ),
+            el('p', 'Autor · ' + (row.staffName ?? row.staffId ?? 'Sem identificação')),
+          );
+          if (change)
+            entry.append(
+              el('p', accountLabel(change.accounts)),
+              changes(change.previous, change.current, change.renamed),
+            );
+          else entry.append(el('p', 'Registro anterior ao detalhamento das permissões.'));
+          entries.append(entry);
+        }
+        if (!entries.childElementCount) entries.append(el('p', 'Sem gravações disponíveis.'));
+        more.replaceChildren();
+        if (response.next)
+          more.append(button('Carregar versões anteriores', () => page(response.next)));
+      } catch (error) {
+        if (!panel.isConnected) return;
+        more.replaceChildren(button('Tentar novamente', () => page(before)));
+        failRole(error);
+      }
+    }
+    await page();
+  }
+  async function editRole(role) {
     const panel = el('section', undefined, 'card stack');
     panel.append(el('h2', role ? 'Editar cargo' : 'Criar cargo'));
     panel.append(button('Fechar', () => panel.remove()));
+    editorArea.replaceChildren(panel);
+    panel.querySelector('button').focus();
+    let impact;
+    if (role) {
+      const notice = el('p', 'Conferindo contas do cargo…');
+      panel.append(notice);
+      try {
+        impact = await request('roles/' + role.id + '/impact');
+        if (!panel.isConnected) return;
+        if (impact.version !== role.version) {
+          notice.textContent = 'O cargo mudou desde a abertura da equipe.';
+          panel.append(button('Atualizar equipe', refresh));
+          return;
+        }
+        notice.textContent = accountLabel(impact.accounts);
+        if (impact.staff.length) {
+          const details = el('details');
+          details.append(el('summary', 'Ver contas deste cargo'));
+          for (const person of impact.staff)
+            details.append(
+              el(
+                'p',
+                person.name +
+                  ' · ' +
+                  person.username +
+                  ' · ' +
+                  (!person.active ? 'Inativa' : person.pending ? 'Aguardando ativação' : 'Ativa'),
+              ),
+            );
+          panel.append(details);
+        }
+      } catch (error) {
+        if (panel.isConnected) {
+          panel.remove();
+          failRole(error);
+        }
+        return;
+      }
+    }
     const specs = [
       field('name', 'Nome do cargo'),
       ...Object.entries(roleLabels).map(([key, name]) =>
@@ -1082,7 +1212,7 @@ async function teamPage(area) {
         ['all', 'Toda a clínica (prontuário exige vínculo)'],
       ]),
     ];
-    form(
+    const node = form(
       panel,
       specs,
       {
@@ -1095,16 +1225,77 @@ async function teamPage(area) {
       'Salvar cargo',
       async (values) => {
         const { name, scope, ...access } = values;
-        await request('roles' + (role ? '/' + role.id : ''), role ? 'PUT' : 'POST', {
-          name,
-          permissions: access,
-          linkedPatientsOnly: scope === 'linked',
-          ...(role ? { version: role.version } : {}),
-        });
+        try {
+          await request('roles' + (role ? '/' + role.id : ''), role ? 'PUT' : 'POST', {
+            name,
+            permissions: access,
+            linkedPatientsOnly: scope === 'linked',
+            ...(role ? { version: role.version, expectedMembership: impact.membership } : {}),
+          });
+        } catch (error) {
+          if ([401, 403].includes(error.status)) {
+            failRole(error);
+            return;
+          }
+          if (error.status === 409 && !panel.querySelector('.refresh-role')) {
+            const reload = button('Atualizar equipe', refresh);
+            reload.classList.add('refresh-role');
+            panel.append(reload);
+          }
+          throw error;
+        }
+        if (!panel.isConnected) return;
         await refresh();
       },
     );
-    editorArea.replaceChildren(panel);
+    const preview = el('section', undefined, 'role-summary');
+    preview.setAttribute('aria-live', 'polite');
+    node.firstChild.after(preview);
+    function update() {
+      const { name, scope, ...permissions } = Object.fromEntries(new FormData(node));
+      preview.replaceChildren(
+        el('strong', role ? 'Alterações para todas as contas deste cargo' : 'Acesso do novo cargo'),
+        changes(
+          role,
+          { permissions, linkedPatientsOnly: scope === 'linked' },
+          Boolean(role && role.name !== name.trim()),
+        ),
+      );
+      if (permissions.research !== 'none')
+        preview.append(
+          el(
+            'p',
+            'Pesquisa abrange protocolos da clínica inteira, independentemente dos vínculos.',
+          ),
+        );
+      if (permissions.records !== 'none' && permissions.patients === 'none')
+        preview.append(
+          el('p', 'O seletor de pacientes do prontuário requer leitura de Pacientes.'),
+        );
+      if (
+        permissions.careReports !== 'none' &&
+        (permissions.patients === 'none' ||
+          permissions.records === 'none' ||
+          (permissions.careReports === 'write' && permissions.records !== 'write'))
+      )
+        preview.append(
+          el(
+            'p',
+            'Relatórios clínicos exigem leitura de Pacientes e o mesmo nível ou superior em Prontuários.',
+          ),
+        );
+      if (scope === 'all')
+        preview.append(
+          el(
+            'p',
+            'O escopo geral pode expor dados administrativos de pacientes sem vínculo, conforme os módulos liberados.',
+          ),
+        );
+    }
+    node.addEventListener('input', update);
+    node.addEventListener('change', update);
+    update();
+    node.elements.namedItem('name').focus();
   }
   const roleOptions = roles.map((role) => [role.id, role.name]);
   function showCode(code, username) {
@@ -1184,7 +1375,15 @@ async function teamPage(area) {
           .join(' / ') || 'Sem módulos liberados',
       ),
     );
-    if (me.owner) card.append(button('Editar cargo', () => editRole(role)));
+    card.append(el('small', scopeLabel(role.linkedPatientsOnly)));
+    if (me.owner) {
+      const actions = el('div', undefined, 'actions');
+      actions.append(
+        button('Editar cargo', () => editRole(role)),
+        button('Histórico de permissões', () => roleHistory(role)),
+      );
+      card.append(actions);
+    }
     roleList.append(card);
   }
   const personList = el('section', undefined, 'stack');
