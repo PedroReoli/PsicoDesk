@@ -24,7 +24,9 @@ Por exemplo, crie **Consulta da agenda** para recepção, com **Só leitura** em
 
 - No cadastro pelo proprietário, escolha o cargo conforme o perfil. Se houver cargos compatíveis, confirme explicitamente o cargo ou o acesso integral do perfil. Administradores continuam podendo criar contas com o perfil padrão. Só o proprietário gerencia cargos.
 - Cada conta pode integrar um cargo. Ao alterá-lo, as sessões dos integrantes afetados são revogadas. Em caso de conflito, recarregue e revise os membros. O registro de auditoria inclui mudanças de permissões e identificadores das contas.
-- Remover uma conta do cargo restaura o perfil integral. Para trocar de cargo, desative a conta, remova o vínculo anterior, atribua o novo e confira o acesso antes de reativar. Para desligamento, mantenha a conta desativada.
+- Para transferir pessoas, abra o cargo de origem e desmarque as contas. Em **Destino das contas**, escolha outro cargo já salvo do mesmo perfil. Revise a lista e as permissões atuais e futuras, confirme e salve. Todas as contas desmarcadas vão para o mesmo destino, sem passar pelo perfil integral. Para destinos diferentes, salve uma transferência por vez.
+- Se algum dos cargos mudou depois da consulta, use **Recarregar cargos** e refaça a seleção. A transferência e os registros de auditoria são gravados juntos. As contas transferidas continuam sem sincronização móvel. Contas inativas permanecem inativas.
+- **Restaurar perfil integral** remove as restrições personalizadas das contas desmarcadas. Essa opção exige confirmação e pode ampliar o acesso. Para desligamento, desative a conta em **Usuários e perfis**.
 - A atribuição encerra o pareamento móvel. Os dados que já chegaram ao celular permanecem nele. Não é possível parear a conta de novo enquanto ela tiver um cargo personalizado. Ao migrar para o portal, configure e confira os cargos da clínica antes de convidar os usuários.
 
 ## Protocolos de pesquisa no portal
