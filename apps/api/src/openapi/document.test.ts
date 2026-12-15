@@ -1,3 +1,4 @@
+import { catalog, disciplines, encounterIssue } from '../../clinic-web/care.js';
 import {
   acknowledgeBatchSchema,
   createBatchSchema,
@@ -42,8 +43,15 @@ it('confere o JSON do Swagger com cada operação, permissões, contratos e exem
       if (spec.body) {
         const json = op.requestBody.content['application/json'];
         expect(json.schema).toBeDefined();
-        expect(json.example, key).toBeDefined();
-        expect(spec.body.safeParse(json.example).success, key).toBe(true);
+        if (json.examples) {
+          expect(json.example).toBeUndefined();
+          expect(Object.keys(json.examples).length).toBeGreaterThan(0);
+          for (const sample of Object.values<{ value: unknown }>(json.examples))
+            expect(spec.body.safeParse(sample.value).success, key).toBe(true);
+        } else {
+          expect(json.example, key).toBeDefined();
+          expect(spec.body.safeParse(json.example).success, key).toBe(true);
+        }
       }
       if (spec.response)
         expect(op.responses['200'].content['application/json'].schema).toBeDefined();
@@ -81,5 +89,25 @@ it('valida exemplos dos dispositivos nos contratos do protocolo', async () => {
   for (const [path, contract] of Object.entries(contracts)) {
     const { example } = doc.paths[path].post.requestBody.content['application/json'];
     expect(contract.safeParse(example).success, path).toBe(true);
+  }
+});
+
+it('confere todas as regras do catálogo e as opções clínicas do Swagger', async () => {
+  const model = clinicalDocs['GET /care/templates']!.response!;
+  for (const area of disciplines) expect(model.safeParse(catalog(area)).success, area).toBe(true);
+  const doc = await generateDocument();
+  const samples =
+    doc.paths['/clinic/api/patients/{id}/encounters'].post.requestBody.content['application/json']
+      .examples;
+  for (const [name, area] of [
+    ['livre', null],
+    ['fisioterapia', 'Fisioterapia'],
+    ['ocupacional', 'Terapia ocupacional'],
+  ] as const) {
+    const { template, fields, modality } = samples[name].value;
+    const allowed = catalog(area).find((item) => item.title === template);
+    expect(allowed).toBeDefined();
+    for (const key of Object.keys(fields)) expect(allowed!.fields).toContain(key);
+    expect(encounterIssue(template, modality, fields)).toBeUndefined();
   }
 });

@@ -300,6 +300,57 @@ const csrf = {
   description: 'Obrigatório nas escritas da clínica.',
   schema: { type: 'string', enum: ['1'], default: '1' },
 };
+const visitKey = 'POST /patients/{id}/encounters';
+function requestContent(key: string, input: z.ZodType) {
+  if (key !== visitKey) return json(input, examples[key]);
+  const base = { occurredAt: '2025-02-01T12:00:00Z', modality: 'Presencial' };
+  return {
+    'application/json': {
+      schema: schema(input),
+      examples: {
+        livre: { summary: 'Evolução livre em qualquer área', value: examples[key] },
+        fisioterapia: {
+          summary: 'Fisioterapia com sessão parcial',
+          value: {
+            ...base,
+            requestId: roleId,
+            template: 'Sessão de Fisioterapia',
+            fields: {
+              'Estado inicial e objetivo da sessão': 'Objetivo funcional sintético',
+              'Execução da sessão': 'Parcial',
+              'Técnicas, recursos, duração e parâmetros utilizados':
+                'Registro fictício dos procedimentos realizados',
+              'Resposta, tolerância e evolução físico-funcional': 'Resposta sintética',
+              'Impedimentos e providências': 'Interrupção solicitada e retorno combinado',
+              Intercorrências: 'Não observadas',
+              'Orientações e próximos passos': 'Rever o plano no retorno',
+              'Participação de estagiário': 'Não',
+            },
+          },
+        },
+        ocupacional: {
+          summary: 'Terapia ocupacional com transferência',
+          value: {
+            ...base,
+            requestId: deviceId,
+            template: 'Encerramento em Terapia ocupacional',
+            fields: {
+              Desfecho: 'Transferência',
+              'Período, atendimentos realizados e motivo do encerramento':
+                'Dois encontros em janeiro. Mudança de serviço.',
+              'Resultados frente às metas, limitações e situação final conhecida':
+                'Síntese fictícia das metas',
+              'Destino, informações compartilhadas e pendências':
+                'Serviço de exemplo. Entrega pendente.',
+              'Orientações, comunicação e continuidade possível': 'Contato com a equipe de destino',
+              'Participação de estagiário': 'Não',
+            },
+          },
+        },
+      },
+    },
+  };
+}
 function describeClinical(method: string, path: string) {
   const key = method + ' ' + path;
   const spec = clinicalDocs[key];
@@ -343,7 +394,7 @@ function describeClinical(method: string, path: string) {
     responses,
     security: anonymous ? [] : path === '/import' ? [{ importCode: [] }] : [{ clinicSession: [] }],
     ...(spec.body
-      ? { requestBody: { required: true, content: json(spec.body, examples[key]) } }
+      ? { requestBody: { required: true, content: requestContent(key, spec.body) } }
       : {}),
   };
 }

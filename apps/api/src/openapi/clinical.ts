@@ -277,8 +277,23 @@ const care = group('Atendimento e prontuário');
 care(
   'GET /care/templates',
   'Listar modelos por área',
-  'Leitura de prontuários. Use título e campos exatamente como devolvidos.',
-  z.array(z.looseObject({ title: str, fields: z.array(str) })),
+  'Leitura de prontuários. Use title em template e os nomes de fields como chaves. rules associa cada campo às suas regras. Quando houver when, compare modality ou o campo indicado com values. Omita campos incompatíveis. Para opções use um valor literal de options.',
+  z.array(
+    z.object({
+      title: str,
+      fields: z.array(str),
+      rules: z
+        .record(
+          str,
+          z.object({
+            required: z.boolean(),
+            options: z.array(str).optional(),
+            when: z.object({ field: str, values: z.array(str) }).optional(),
+          }),
+        )
+        .optional(),
+    }),
+  ),
 );
 care(
   'GET /care/patients',
@@ -297,7 +312,8 @@ care(
 care(
   'POST /patients/{id}/encounters',
   'Registrar atendimento estruturado',
-  'Escrita de prontuários e vínculo. Confira o modelo da área antes do envio. ' + write,
+  'Escrita de prontuários e vínculo. Consulte GET /clinic/api/care/templates com a mesma sessão antes do envio. Em reabilitação, informe supervisão quando houver estágio e omita intervenções de sessões impedidas. ' +
+    write,
   versioned,
   s.encounterInput,
 );
