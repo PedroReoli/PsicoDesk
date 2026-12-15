@@ -300,10 +300,46 @@ function form(section, specs, defaults, submitText, onSubmit) {
   section.append(node);
   return node;
 }
+const navigationIcons = {
+  patients:
+    'M15 20v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M16 4q6 3 0 6 M17 13q5 1 5 7',
+  schedule: 'M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h2 M14 14h2 M8 17h2',
+  records: 'M6 4h12a2 2 0 0 1 2 2v15H4V6a2 2 0 0 1 2-2 M9 3h6v4H9z M8 13h2l2-3 2 6 2-3h1',
+  billing: 'M3 6h18v13H3z M3 10h18 M7 15h4',
+  payments: 'M3 7h17v14H3z M3 7l14-4v4 M21 12h-6v5h6z',
+  documents: 'M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h5',
+  reports: 'M3 3v18h18 M8 16v-4 M13 16V6 M18 16V9',
+  research: 'M9 3h6 M10 3v7L4 20q0 1 1 1h14q1 0 1-1l-6-10V3 M8 14h8',
+  team: 'M5 5h14v15H5z M9 3h6v4H9z M12 11v5 M9.5 13.5h5',
+  audit: 'M12 2l8 4v6q0 6-8 10-8-4-8-10V6z M8 12l3 3 5-6',
+};
+function navIcon(section) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  for (const [k, v] of Object.entries({
+    viewBox: '0 0 24 24',
+    width: '19',
+    height: '19',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '1.65',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  }))
+    svg.setAttribute(k, v);
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', navigationIcons[section]);
+  svg.append(path);
+  return svg;
+}
 function showLogin(message = '', activate = false) {
   clearSession();
   const area = el('section', undefined, 'card login');
-  area.append(el('h1', 'Healthly Clínica'));
+  area.append(
+    el('div', 'Healthly', 'wordmark'),
+    el('h1', activate ? 'Primeiro acesso' : 'Entrar na clínica'),
+  );
   area.append(
     el(
       'p',
@@ -1453,12 +1489,13 @@ async function openSection(key, patientId, restricted = false) {
     if (key !== 'security' && (!key || !has(key)))
       key = Object.keys(labels).find((section) => has(section));
     const header = el('header', undefined, 'app-header');
-    const brand = el('div');
+    const brand = el('div', undefined, 'identity');
     brand.append(
       el('strong', me.clinicName),
       el('span', me.name + ' · ' + (me.roleName ?? 'Titular')),
     );
     header.append(
+      el('div', 'Healthly', 'wordmark'),
       brand,
       button('Segurança da conta', () => openSection('security')),
       button('Sair', async () => {
@@ -1476,6 +1513,7 @@ async function openSection(key, patientId, restricted = false) {
     for (const [section, title] of Object.entries(labels)) {
       if (!has(section)) continue;
       const link = button(title, () => openSection(section));
+      link.prepend(navIcon(section));
       if (section === key) link.setAttribute('aria-current', 'page');
       nav.append(link);
     }
@@ -1487,7 +1525,12 @@ async function openSection(key, patientId, restricted = false) {
     const feedback = status();
     area.append(toolbar, feedback);
     shell.append(nav, area);
-    app.replaceChildren(header, shell);
+    const skip = el('a', 'Pular para o conteúdo', 'skip');
+    skip.href = '#workspace';
+    area.id = 'workspace';
+    area.tabIndex = -1;
+    app.replaceChildren(skip, header, shell);
+    if (view > 1) area.focus();
     try {
       if (!key) area.append(el('p', 'Seu cargo ainda não tem acesso aos módulos.'));
       else if (key === 'security') securityPage(area);

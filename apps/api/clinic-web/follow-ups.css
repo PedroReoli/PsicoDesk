@@ -16,10 +16,10 @@
 .hl-follow article,
 .hl-follow form {
   padding: 1rem;
-  border: 1px solid #cadbd6;
+  border: 1px solid #dce3f0;
   border-radius: 14px;
   background: white;
-  color: #183d34;
+  color: #18233d;
 }
 .hl-follow-filters {
   display: grid;
@@ -37,8 +37,8 @@
 .hl-follow textarea,
 .hl-follow input {
   background: white;
-  color: #174539;
-  border: 1px solid #afc6bd;
+  color: #27395d;
+  border: 1px solid #a9b7d0;
   border-radius: 8px;
   padding: 0.65rem;
   font: inherit;
@@ -50,7 +50,7 @@
 }
 .hl-follow button[type='submit'],
 .hl-follow > .hl-follow-bar button:first-child {
-  background: #165849;
+  background: #354fce;
   color: white;
 }
 .hl-follow article p {
@@ -59,11 +59,11 @@
 }
 .hl-follow .hl-late,
 .hl-follow [role='status'] {
-  color: #942e1d;
+  color: #b42336;
 }
 .hl-follow span.hl-late,
 .hl-follow span.hl-due {
-  background: #edf6f1;
+  background: #eef2ff;
   padding: 0.4rem 0.7rem;
   border-radius: 8px;
   font-size: 0.9rem;
@@ -83,15 +83,15 @@
 
 .hl-follow button[aria-pressed='true'] {
   color: white;
-  background: #165849;
+  background: #354fce;
 }
 
 .hl-goal-history {
   overflow-x: auto;
-  border: 1px solid #cadbd6;
+  border: 1px solid #dce3f0;
   border-radius: 12px;
   background: white;
-  color: #183d34;
+  color: #18233d;
 }
 .hl-goal-history table {
   width: 100%;
@@ -109,11 +109,11 @@
 }
 .hl-goal-history caption,
 .hl-goal-history thead {
-  background: #edf6f1;
+  background: #eef2ff;
   font-weight: 600;
 }
 .hl-goal-history tr + tr {
-  border-top: 1px solid #cadbd6;
+  border-top: 1px solid #dce3f0;
 }
 .hl-goal-history tbody th {
   white-space: nowrap;

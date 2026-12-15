@@ -15,8 +15,8 @@
 .hl-reports section > article,
 .hl-sheet {
   background: white;
-  color: #1a3832;
-  border: 1px solid #cadbd6;
+  color: #18233d;
+  border: 1px solid #dce3f0;
   border-radius: 14px;
   padding: 1.2rem;
 }
@@ -29,9 +29,9 @@
 .hl-reports input,
 .hl-reports textarea,
 .hl-reports select {
-  border: 1px solid #a6bfb8;
+  border: 1px solid #a9b7d0;
   background: white;
-  color: #184d43;
+  color: #27395d;
   border-radius: 8px;
   padding: 0.7rem;
   font: inherit;
@@ -43,7 +43,7 @@
   font-weight: 600;
 }
 .hl-reports button:first-child {
-  background: #165849;
+  background: #354fce;
   color: white;
 }
 .hl-reports input[type='checkbox'] {
@@ -60,7 +60,7 @@
   display: none;
 }
 .hl-reports [role='status'] {
-  color: #a23125;
+  color: #b42336;
 }
 .hl-reports[aria-busy='true'] {
   opacity: 0.75;
@@ -116,7 +116,7 @@
   display: grid;
   gap: 0.8rem;
   min-width: 0;
-  border: 1px solid #cadbd6;
+  border: 1px solid #dce3f0;
   border-radius: 12px;
   padding: 1rem;
 }
@@ -128,7 +128,7 @@
   justify-self: start;
 }
 .hl-sheet .hl-meal {
-  border-top: 1px solid #cadbd6;
+  border-top: 1px solid #dce3f0;
   padding-top: 0.6rem;
   break-inside: avoid;
 }
