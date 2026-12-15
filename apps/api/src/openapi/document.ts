@@ -328,6 +328,31 @@ function requestContent(key: string, input: z.ZodType) {
             },
           },
         },
+        farmacia: {
+          summary: 'Conciliação após alta com divergência pendente',
+          value: {
+            ...base,
+            requestId: '70000000-0000-4000-8000-000000000001',
+            template: 'Conciliação farmacêutica',
+            fields: {
+              'Transição do cuidado, data e serviço de origem':
+                'Alta fictícia em 02/03/2026 do serviço A',
+              'Fontes consultadas, datas e limitações': 'Entrevista e carta de alta de 02/03/2026',
+              'Medicamentos em uso, concentração, forma, dose, via, frequência e duração':
+                'Produto de teste, dados de uso a confirmar',
+              'Alergias, intolerâncias e reações relatadas': 'Informação indisponível',
+              'Prescrição de referência e comparação com o uso relatado':
+                'Produto relatado ausente da carta de alta',
+              'Resultado da conferência': 'Pendências',
+              'Diferenças ou lacunas e comunicação com a equipe':
+                'Contato registrado com a equipe de origem',
+              'Próxima ação, responsável e prazo':
+                'Farmacêutico de teste verificará a resposta no retorno de 03/03/2026',
+              'Orientações ao paciente, responsável ou cuidador':
+                'Combinada conferência dos documentos no retorno',
+            },
+          },
+        },
         enfermagem: {
           summary: 'Enfermeiro com implementação programada',
           value: {
