@@ -24,10 +24,12 @@ Use HTTPS e JSON. Envie `X-Healthly-Clinic: 1` nas escritas. O login devolve o c
 | GET /care/patients | Exige leitura de cadastro e prontuário. Retorna identificação mínima de vinculados, até 100 por página. |
 | GET /care/templates | Exige leitura de prontuário. Retorna títulos e campos permitidos para a área atual. |
 | GET /patients/:id/encounters | Histórico por paciente, limitado a vinculados, até 100 por página. Sem vínculo, o conjunto é vazio. |
+| GET /patients/:id/encounters/:entryId | Lê uma evolução compartilhada ou adendo do paciente. Exige leitura em prontuários e vínculo atual. Mantém o formato de um item da listagem. |
 | POST /patients/:id/encounters | Exige escrita e vínculo. Valida modelo, campos e eventual agendamento. Retorna id e version. |
 | GET e POST /entries/:module | Módulos patients, schedule, records, billing, payments e documents. Leitura aceita patientId e before. Escrita recebe data e requestId opcional. |
 | PUT /entries/:module/:id | Atualização com data e version. Registros clínicos e pagamentos rejeitam edição. |
 | GET /patients/:id/restricted-notes | Lista somente anotações do autor autenticado para este paciente, em páginas de 50 com before. Exige vínculo e leitura de prontuários. |
+| GET /patients/:id/restricted-notes/:entryId | Lê uma anotação restrita ou adendo da conta atual com vínculo e leitura de prontuários. Outro autor recebe 404. |
 | POST /patients/:id/restricted-notes | Escrita com vínculo. Envie requestId UUID, body com 10 a 20.000 caracteres e amendmentOf opcional, limitado a uma anotação da mesma conta e paciente. |
 | GET /patients/:id/care-reports | Versões do autor por paciente, com até 25 eventos por página. Aceita before. |
 | POST /patients/:id/care-reports | Cria uma minuta, registra revisão ou documenta a entrega externa. Retorna o id do evento. |
@@ -150,6 +152,8 @@ Nos modelos guiados de Odontologia, `GET /care/templates` identifica o campo esp
 ```
 
 São aceitos quadrantes 1 a 4 com elementos 1 a 8 e quadrantes 5 a 8 com elementos 1 a 5. Use `Elemento inteiro` sozinho ou combine nomes sem repetição. As opções são Mesial, Distal, Vestibular, Palatina nos superiores ou Lingual nos inferiores e Incisal nos elementos 1 a 3 ou Oclusal nos demais. Cada descrição tem até 500 caracteres sem barra vertical ou quebra de linha. O campo inteiro tem até 10.000 caracteres. O serviço rejeita números duplicados e faces incompatíveis. Se o local for apenas região bucal, omita o odontograma. O histórico permanece em `data.encounter.fields.Odontograma` e no texto legível. Os registros anteriores de texto livre não são convertidos.
+
+Para abrir o contexto de um adendo, use o valor de `data.amendmentOf` como `entryId` na rota do mesmo paciente e do mesmo histórico. A resposta contém um único registro. Repita enquanto houver referência anterior e interrompa em caso de identificador repetido. O servidor verifica acesso em cada solicitação. Em caso de 403, descarte a visualização. Em caso de 404, informe que a referência está indisponível e mantenha a separação dos históricos. Cada leitura bem-sucedida gera `clinic.encounter.viewed` ou `clinic.restricted.viewed`, com identificador do registro e associação à trilha do paciente, sem incluir o texto da anotação.
 
 A consulta por dente usa as páginas já autorizadas de `GET /patients/:id/encounters`. Para continuar, passe `next` no parâmetro `before` mantendo o mesmo paciente. O painel agrupa os elementos em memória e vincula os adendos por `data.amendmentOf`, inclusive quando o documento original aparece em página posterior. A seleção do dente não é um parâmetro enviado ao servidor. As leituras são auditadas por página, sem um evento específico para a escolha do dente. Se uma página de continuação do prontuário ficar vazia, o portal limpa a visualização e retorna à seleção de paciente. Essa verificação acontece durante a consulta e não apaga cópias fora da aplicação.
 
