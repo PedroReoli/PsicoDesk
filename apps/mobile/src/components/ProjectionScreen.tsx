@@ -66,7 +66,7 @@ export function ProjectionScreen({
   emptyTitle: string;
 }) {
   const { credentials } = useAuth();
-  const { data, loading, error, refresh } = useProjection(entity);
+  const { data, loading, error, refresh, refreshing } = useProjection(entity);
   if (!credentials || !canAccess(credentials.role, resourceForEntity(entity)))
     return (
       <Screen title={title}>
@@ -82,7 +82,7 @@ export function ProjectionScreen({
       <ResourceList
         data={data}
         loading={loading}
-        refreshing={false}
+        refreshing={refreshing}
         error={error}
         onRefresh={() => {
           void refresh();

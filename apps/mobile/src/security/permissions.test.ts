@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { canAccess } from './permissions.ts';
+import { canAccess, visibleCounters } from './permissions.ts';
 describe('RBAC mobile', () => {
+  it('restringe indicadores do painel por função', () => {
+    assert.deepEqual(visibleCounters('finance'), ['charge']);
+    assert.deepEqual(visibleCounters('receptionist'), ['patient', 'appointment']);
+    assert.deepEqual(visibleCounters('psychologist'), ['patient', 'appointment']);
+    assert.deepEqual(visibleCounters('owner'), ['patient', 'appointment', 'charge']);
+  });
   it('nega prontuário a recepção e financeiro a psicólogo', () => {
     assert.equal(canAccess('receptionist', 'clinicalRecord'), false);
     assert.equal(canAccess('psychologist', 'finance'), false);

@@ -9,8 +9,13 @@ const grants: Record<MobileRole, readonly MobileResource[]> = {
   finance: ['dashboard', 'finance', 'settings'],
 };
 export function canAccess(role: MobileRole, resource: MobileResource) {
-  return grants[role].includes(resource);
+  return grants[role]?.includes(resource) ?? false;
 }
 export function resourceForEntity(entity: ProjectionEntity): MobileResource {
   return entity === 'charge' || entity === 'payment' ? 'finance' : entity;
+}
+
+const overview = ['patient', 'appointment', 'charge'] as const;
+export function visibleCounters(role: MobileRole) {
+  return overview.filter((entity) => canAccess(role, resourceForEntity(entity)));
 }

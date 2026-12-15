@@ -1,3 +1,5 @@
+import { canAccess, resourceForEntity, visibleCounters } from '../security/permissions';
+import type { MobileRole } from '../types/sync';
 import { decryptPayload, encryptPayload } from '../security/dataCipher';
 import type { ProjectionEntity, TransferItem } from '../types/sync';
 import { getDatabase } from './database';
@@ -87,7 +89,12 @@ export async function applyProjection(plaintext: unknown) {
 export async function applyProjectionInCurrentTransaction(plaintext: unknown) {
   return materializeTransferItems(writer, plaintext);
 }
-export async function listProjection(entityType: ProjectionEntity): Promise<ProjectionRecord[]> {
+export async function listProjection(
+  entityType: ProjectionEntity,
+  role: MobileRole,
+): Promise<ProjectionRecord[]> {
+  if (!canAccess(role, resourceForEntity(entityType)))
+    throw new Error('Área indisponível para este perfil.');
   const rows = await (
     await getDatabase()
   ).getAllAsync<Row>(
@@ -104,11 +111,13 @@ export async function listProjection(entityType: ProjectionEntity): Promise<Proj
     })),
   );
 }
-export async function projectionCounts() {
+export async function projectionCounts(role: MobileRole) {
+  const entities = visibleCounters(role);
   const rows = await (
     await getDatabase()
   ).getAllAsync<{ entity_type: ProjectionEntity; total: number }>(
-    'SELECT entity_type,COUNT(*) total FROM mobile_projection GROUP BY entity_type',
+    `SELECT entity_type,COUNT(*) total FROM mobile_projection WHERE entity_type IN (${entities.map(() => '?').join(',')}) GROUP BY entity_type`,
+    ...entities,
   );
   return Object.fromEntries(rows.map((row) => [row.entity_type, row.total])) as Partial<
     Record<ProjectionEntity, number>
