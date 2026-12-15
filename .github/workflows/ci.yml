@@ -40,6 +40,9 @@ jobs:
       - name: Conferir catálogo clínico por profissão
         run: npm run ops -- check-catalog
 
+      - name: Validar contratos comerciais offline
+        run: node --test scripts/commercial/ledger.test.mjs
+
       - name: Executar testes
         run: npm test
 
