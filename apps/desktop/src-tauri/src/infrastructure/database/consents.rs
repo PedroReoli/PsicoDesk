@@ -125,7 +125,7 @@ impl Database {
                             || input
                                 .scope
                                 .as_deref()
-                                .is_none_or(|s| len(s) > 500 || s.contains(['\n', '\r']))))
+                                .map_or(true, |s| len(s) > 500 || s.contains(['\n', '\r']))))
                     || (input.purpose.as_deref() == Some("sharing") && len(recipient) < 2)
                     || input.expires_on.is_some_and(|d| {
                         !valid_date(d) || input.action != "grant" || d < input.decided_on

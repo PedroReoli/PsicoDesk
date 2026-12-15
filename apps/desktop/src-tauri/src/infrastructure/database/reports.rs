@@ -59,7 +59,7 @@ impl Database {
         let visible = |module: &str| {
             access
                 .as_ref()
-                .is_none_or(|a| a.policy.allows(module, false))
+                .map_or(true, |a| a.policy.allows(module, false))
         };
         let include_finance = visible("finance") && permits(&actor.role, Permission::ManageFinance);
         let schedule = visible("schedule") && permits(&actor.role, Permission::ManageSchedule);

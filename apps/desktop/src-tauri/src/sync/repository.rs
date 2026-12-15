@@ -162,7 +162,7 @@ pub fn save_config(connection: &Connection, config: &SyncConfig) -> Result<(), S
             "Selecione o usuário local do celular.".into(),
         ));
     }
-    let changed = previous.as_ref().is_none_or(|previous| {
+    let changed = previous.as_ref().map_or(true, |previous| {
         previous.recipient_user_id != config.recipient_user_id
             || previous.target_device_id != config.target_device_id
             || previous.peer_signing_key_fingerprint != config.peer_signing_key_fingerprint

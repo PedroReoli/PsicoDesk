@@ -119,7 +119,7 @@ impl NutritionPlan {
                     && valid_field(&m.portions, 2, 1500)
                     && m.alternatives
                         .as_ref()
-                        .is_none_or(|v| v.encode_utf16().count() <= 1000)
+                        .map_or(true, |v| v.encode_utf16().count() <= 1000)
             })
     }
 }
