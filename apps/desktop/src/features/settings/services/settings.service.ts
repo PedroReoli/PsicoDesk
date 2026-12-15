@@ -13,8 +13,18 @@ import type {
   SyncStatus,
 } from '../types/settings.types';
 export const settingsService = {
-  listAudit: (sessionToken: string, before: string | null, result: AuditResult | null) =>
-    invokeCommand<LocalAuditPage>('list_local_audit_events', { sessionToken, before, result }),
+  listAudit: (
+    sessionToken: string,
+    before: string | null,
+    result: AuditResult | null,
+    patientId: string | null,
+  ) =>
+    invokeCommand<LocalAuditPage>('list_local_audit_events', {
+      sessionToken,
+      before,
+      result,
+      patientId,
+    }),
   list: (sessionToken: string) => invokeCommand<AppSetting[]>('get_app_settings', { sessionToken }),
   update: (sessionToken: string, key: string, value: unknown) =>
     invokeCommand<AppSetting>('update_app_setting', { sessionToken, input: { key, value } }),

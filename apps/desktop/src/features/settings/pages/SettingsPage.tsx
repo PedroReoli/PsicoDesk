@@ -18,7 +18,7 @@ import { SESSION_POLICY_UPDATED_EVENT, useAuthSession } from '../../auth/hooks/u
 const roleLabel = {
   owner: 'Proprietário',
   admin: 'Administrador',
-  psychologist: 'Psicólogo',
+  psychologist: 'Profissional clínico',
   receptionist: 'Recepção',
   finance: 'Financeiro',
 } as const;
@@ -141,7 +141,7 @@ export default function SettingsPage() {
                     <div>
                       <strong>{user.displayName}</strong>
                       <p>
-                        @{user.username} · {roleLabel[user.role]}
+                        @{user.username} · {user.professionalRegistration ?? roleLabel[user.role]}
                       </p>
                     </div>
                     <div className={styles.userActions}>
@@ -169,7 +169,7 @@ export default function SettingsPage() {
             <div className={styles.cardHeader}>
               <div>
                 <h2>Backups criptografados</h2>
-                <p>As cópias permanecem na área privada do PsicoDesk neste computador.</p>
+                <p>As cópias permanecem na área privada do Healthly neste computador.</p>
               </div>
               <Button loading={creating} onClick={() => void backup()}>
                 Criar backup agora

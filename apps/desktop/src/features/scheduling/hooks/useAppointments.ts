@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/set-state-in-effect -- O efeito dispara uma consulta assíncrona; o estado é atualizado pelo ciclo da operação. */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuthSession } from '../../auth/hooks/useAuthSession';
 import { schedulingService } from '../services/scheduling.service';
 import type {
@@ -20,17 +20,25 @@ export function useAppointments(reference: Date) {
   const [items, setItems] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const generation = useRef(0);
   const load = useCallback(async () => {
-    if (!session) return;
+    const current = ++generation.current;
+    setItems([]);
+    if (!session) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     const range = weekRange(reference);
     try {
-      setItems(await schedulingService.list(session.token, range.from, range.to));
+      const rows = await schedulingService.list(session.token, range.from, range.to);
+      if (current === generation.current) setItems(rows);
     } catch (cause) {
+      if (current !== generation.current) return;
       setError(cause instanceof Error ? cause.message : 'Falha ao carregar a agenda.');
     } finally {
-      setLoading(false);
+      if (current === generation.current) setLoading(false);
     }
   }, [session, reference]);
   useEffect(() => {
@@ -38,12 +46,16 @@ export function useAppointments(reference: Date) {
   }, [load]);
   async function create(input: AppointmentInput) {
     if (!session) throw new Error('Sessão expirada.');
+    const version = generation.current;
     const item = await schedulingService.create(session.token, input);
+    if (version !== generation.current) return;
     setItems((current) => [...current, item].sort((a, b) => a.startsAt.localeCompare(b.startsAt)));
   }
   async function update(appointmentId: string, input: AppointmentUpdateInput) {
     if (!session) throw new Error('Sessão expirada.');
+    const version = generation.current;
     const item = await schedulingService.updateStatus(session.token, appointmentId, input);
+    if (version !== generation.current) return;
     setItems((current) =>
       current
         .map((entry) => (entry.id === item.id ? item : entry))

@@ -1,6 +1,9 @@
 export interface Patient {
   id: string;
   fullName: string;
+  birthDate?: string;
+  guardianName?: string;
+  guardianPhone?: string;
   socialName?: string | null;
   phone?: string | null;
   email?: string | null;
@@ -11,6 +14,9 @@ export interface Patient {
 
 export interface PatientInput {
   fullName: string;
+  birthDate?: string;
+  guardianName?: string;
+  guardianPhone?: string;
   socialName?: string;
   phone?: string;
   email?: string;

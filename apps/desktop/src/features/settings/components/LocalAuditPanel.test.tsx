@@ -56,7 +56,7 @@ describe('Auditoria local', () => {
     await screen.findByText(/Responsável/);
     fireEvent.click(screen.getByRole('button', { name: 'Ver mais eventos' }));
     await screen.findByText(/Sistema/);
-    expect(settingsService.listAudit).toHaveBeenCalledWith('fixture-session', '25', 'denied');
+    expect(settingsService.listAudit).toHaveBeenCalledWith('fixture-session', '25', 'denied', null);
     expect(screen.getAllByText('Tentativa de entrada')).toHaveLength(2);
   });
 
@@ -72,5 +72,41 @@ describe('Auditoria local', () => {
       expect(screen.queryByRole('alert')).toBeNull();
     });
     await screen.findByText('Nenhum evento neste filtro.');
+  });
+  it('valida o identificador localmente e combina paciente com resultado', async () => {
+    vi.mocked(settingsService.listAudit).mockResolvedValue({ items: [], nextCursor: null });
+    renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver auditoria' }));
+    await screen.findByText('Nenhum evento neste filtro.');
+    const input = screen.getByLabelText('Identificador do paciente');
+    const submit = screen.getByRole('button', { name: 'Filtrar por paciente' });
+    fireEvent.change(input, { target: { value: 'Texto privado' } });
+    fireEvent.click(submit);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(settingsService.listAudit).toHaveBeenCalledTimes(1);
+    const id = '12345678-1111-4444-aaaa-123456789abc';
+    fireEvent.change(input, { target: { value: id.toUpperCase() } });
+    fireEvent.click(submit);
+    await waitFor(() => {
+      expect(settingsService.listAudit).toHaveBeenLastCalledWith('fixture-session', null, null, id);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Negado' }));
+    await waitFor(() => {
+      expect(settingsService.listAudit).toHaveBeenLastCalledWith(
+        'fixture-session',
+        null,
+        'denied',
+        id,
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar paciente' }));
+    await waitFor(() => {
+      expect(settingsService.listAudit).toHaveBeenLastCalledWith(
+        'fixture-session',
+        null,
+        'denied',
+        null,
+      );
+    });
   });
 });

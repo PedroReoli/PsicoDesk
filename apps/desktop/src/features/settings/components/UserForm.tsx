@@ -1,3 +1,4 @@
+import { disciplines } from '../../../../../api/clinic-web/care.js';
 import { useState, type SyntheticEvent } from 'react';
 import { Button } from '../../../design-system/primitives/Button';
 import { Input } from '../../../design-system/primitives/Input';
@@ -8,11 +9,16 @@ export function UserForm({ onSubmit }: { onSubmit: (input: CreateUserInput) => P
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<ManagedUserRole>('psychologist');
+  const [area, setArea] = useState('Psicologia');
   const [registration, setRegistration] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (role === 'psychologist' && !registration.trim()) {
+      setError('Informe o registro ou a qualificação profissional.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -21,7 +27,8 @@ export function UserForm({ onSubmit }: { onSubmit: (input: CreateUserInput) => P
         username,
         password,
         role,
-        professionalRegistration: registration.length ? registration : undefined,
+        professionalRegistration:
+          role === 'psychologist' ? [area, registration.trim()].join(' · ') : undefined,
       });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Falha ao criar usuário.');
@@ -62,7 +69,7 @@ export function UserForm({ onSubmit }: { onSubmit: (input: CreateUserInput) => P
         <div role="radiogroup" aria-label="Perfil do usuário">
           {(
             [
-              ['psychologist', 'Psicólogo'],
+              ['psychologist', 'Profissional clínico'],
               ['receptionist', 'Recepção'],
               ['finance', 'Financeiro'],
               ['admin', 'Administrador'],
@@ -84,14 +91,31 @@ export function UserForm({ onSubmit }: { onSubmit: (input: CreateUserInput) => P
         </div>
       </fieldset>
       {role === 'psychologist' && (
-        <Input
-          label="Registro profissional"
-          value={registration}
-          onChange={(event) => {
-            setRegistration(event.target.value);
-          }}
-          required
-        />
+        <>
+          <label>
+            Área de atuação
+            <select
+              value={area}
+              onChange={(event) => {
+                setArea(event.target.value);
+              }}
+            >
+              {disciplines.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </label>
+          <Input
+            label="Registro profissional, UF e especialidade ou qualificação de origem"
+            maxLength={120}
+            pattern=".*\S.*"
+            value={registration}
+            onChange={(event) => {
+              setRegistration(event.target.value);
+            }}
+            required
+          />
+        </>
       )}
       {error && (
         <p className={styles.error} role="alert">

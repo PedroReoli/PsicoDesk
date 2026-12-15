@@ -1,0 +1,26 @@
+import { useEffect, useRef } from 'react';
+import { consentBoard } from '../../../../../api/clinic-web/consents.js';
+import '../../../../../api/clinic-web/follow-ups.css';
+import { invokeCommand } from '../../../shared/services/tauriClient';
+import { useAuthSession } from '../../auth/hooks/useAuthSession';
+
+export function Consents({ patientId, patientName }: { patientId: string; patientName: string }) {
+  const host = useRef<HTMLDivElement>(null);
+  const { session } = useAuthSession();
+  useEffect(() => {
+    if (!host.current || !session) return;
+    const root = document.createElement('section');
+    host.current.replaceChildren(root);
+    const args = { sessionToken: session.token, patientId };
+    consentBoard(root, {
+      patientName,
+      canWrite: true,
+      list: (before) => invokeCommand('list_consents', { ...args, before }),
+      save: (input) => invokeCommand('record_consent', { ...args, input }),
+    });
+    return () => {
+      root.remove();
+    };
+  }, [session, patientId, patientName]);
+  return <div ref={host} />;
+}

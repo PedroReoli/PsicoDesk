@@ -1,3 +1,4 @@
+import { useAuthSession } from '../../auth/hooks/useAuthSession';
 import { PageHeader } from '../../../design-system/composites/PageHeader';
 import { EmptyState } from '../../../design-system/composites/EmptyState';
 import { Button } from '../../../design-system/primitives/Button';
@@ -8,6 +9,10 @@ import styles from '../styles/dashboard.module.css';
 const money = (value: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value / 100);
 export default function DashboardPage() {
+  const { session } = useAuthSession();
+  const role = session?.user.role;
+  const schedule = role !== undefined && role !== 'finance';
+  const finance = role === 'owner' || role === 'admin' || role === 'finance';
   const { data, loading, error, reload } = useDashboard();
   return (
     <section className={styles.page}>
@@ -27,46 +32,52 @@ export default function DashboardPage() {
         data && (
           <>
             <div className={styles.metrics}>
-              <MetricCard label="Sessões no mês" value={data.sessionsThisMonth} />
-              <MetricCard label="Pacientes ativos" value={data.activePatients} />
-              <MetricCard label="Receita no mês" value={money(data.revenueThisMonthMinor)} />
-              <MetricCard label="Ocupação" value={`${String(data.occupancyPercent)}%`} />
+              {schedule && <MetricCard label="Sessões no mês" value={data.sessionsThisMonth} />}
+              {schedule && <MetricCard label="Pacientes ativos" value={data.activePatients} />}
+              {finance && (
+                <MetricCard label="Receita no mês" value={money(data.revenueThisMonthMinor)} />
+              )}
+              {schedule && (
+                <MetricCard label="Agenda concluída" value={`${String(data.occupancyPercent)}%`} />
+              )}
             </div>
-            {data.pendingAmountMinor > 0 && (
+            {finance && data.pendingAmountMinor > 0 && (
               <div className={styles.warning} role="status">
                 <strong>Valores pendentes</strong>
                 <span>{money(data.pendingAmountMinor)} aguardam recebimento.</span>
               </div>
             )}
-            <section className={styles.agenda}>
-              <div className={styles.sectionTitle}>
-                <div>
-                  <span>Hoje</span>
-                  <h2>Próximos atendimentos</h2>
+            {schedule && (
+              <section className={styles.agenda}>
+                <div className={styles.sectionTitle}>
+                  <div>
+                    <span>Hoje</span>
+                    <h2>Atendimentos de hoje</h2>
+                  </div>
                 </div>
-              </div>
-              {data.appointmentsToday.length === 0 ? (
-                <EmptyState
-                  title="Agenda livre hoje"
-                  description="Nenhum atendimento está programado para o restante do dia."
-                />
-              ) : (
-                <div>
-                  {data.appointmentsToday.map((item) => (
-                    <article className={styles.appointment} key={item.id}>
-                      <time dateTime={item.startsAt}>
-                        {new Date(item.startsAt).toLocaleTimeString('pt-BR', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </time>
-                      <strong>{item.patientName}</strong>
-                      <Badge>{item.status}</Badge>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </section>
+                {data.appointmentsToday.length === 0 ? (
+                  <EmptyState
+                    title="Agenda livre hoje"
+                    description="Nenhum atendimento está programado para hoje."
+                  />
+                ) : (
+                  <div>
+                    {data.appointmentsToday.map((item) => (
+                      <article className={styles.appointment} key={item.id}>
+                        <time dateTime={item.startsAt}>
+                          {new Date(item.startsAt).toLocaleTimeString('pt-BR', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </time>
+                        <strong>{item.patientName}</strong>
+                        <Badge>{item.status}</Badge>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
           </>
         )
       )}

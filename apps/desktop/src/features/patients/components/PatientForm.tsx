@@ -28,7 +28,8 @@ export function PatientForm({
     setSaving(true);
     setSubmitError(null);
     try {
-      await onSubmit(input);
+      const { birthDate, ...rest } = input;
+      await onSubmit(birthDate ? input : rest);
       setInput({ fullName: '' });
     } catch (cause) {
       setSubmitError(
@@ -74,6 +75,29 @@ export function PatientForm({
           update('email', event.target.value);
         }}
         error={errors.email}
+      />
+      <Input
+        label="Data de nascimento"
+        type="date"
+        value={input.birthDate ?? ''}
+        onChange={(event) => {
+          update('birthDate', event.target.value);
+        }}
+      />
+      <Input
+        label="Responsável legal"
+        value={input.guardianName ?? ''}
+        onChange={(event) => {
+          update('guardianName', event.target.value);
+        }}
+      />
+      <Input
+        label="Telefone do responsável"
+        type="tel"
+        value={input.guardianPhone ?? ''}
+        onChange={(event) => {
+          update('guardianPhone', event.target.value);
+        }}
       />
       {submitError && (
         <p className={styles.error} role="alert">

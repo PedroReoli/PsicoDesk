@@ -146,7 +146,7 @@ export function RecoveryBackupSettings() {
         {backups.length === 0 ? (
           <EmptyState
             title="Nenhum backup portátil"
-            description="A primeira exportação será salva em Documentos/PsicoDesk/Backups."
+            description="A primeira exportação será salva em Documentos/Healthly/Backups."
           />
         ) : (
           <div className={styles.backups}>

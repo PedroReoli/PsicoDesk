@@ -1,20 +1,43 @@
-import { useState, type SyntheticEvent } from 'react';
+import { careEditor } from '../../../../../api/clinic-web/care.js';
+import { useAuthSession } from '../../auth/hooks/useAuthSession';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { Button } from '../../../design-system/primitives/Button';
 import { validateClinicalBody } from '../types/clinical-record.types';
 import styles from '../styles/clinical-records.module.css';
 export function ClinicalRecordForm({
   onSubmit,
-  submitLabel = 'Assinar registro',
+  submitLabel = 'Salvar registro',
+  amendment = false,
+  restricted = false,
 }: {
   onSubmit: (body: string) => Promise<void>;
   submitLabel?: string;
+  amendment?: boolean;
+  restricted?: boolean;
 }) {
+  const { session } = useAuthSession();
+  const editor = useRef<HTMLDivElement>(null);
+  const compose = useRef<((body: string) => string) | null>(null);
+  const registration = session?.user.professionalRegistration ?? '';
+  useEffect(() => {
+    if (editor.current && !amendment && !restricted) {
+      const area = registration.includes(' · ') ? registration.split(' · ')[0] : 'Psicologia';
+      compose.current = careEditor(editor.current, area ?? '', registration);
+    }
+  }, [registration, amendment, restricted]);
   const [body, setBody] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    const validation = validateClinicalBody(body);
+    let note = body;
+    try {
+      if (compose.current) note = compose.current(body);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Revise o registro.');
+      return;
+    }
+    const validation = validateClinicalBody(note);
     if (validation) {
       setError(validation);
       return;
@@ -22,7 +45,7 @@ export function ClinicalRecordForm({
     setSaving(true);
     setError(null);
     try {
-      await onSubmit(body);
+      await onSubmit(note);
       setBody('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Falha ao salvar o registro.');
@@ -32,8 +55,13 @@ export function ClinicalRecordForm({
   }
   return (
     <form className={styles.form} onSubmit={submit}>
+      {!amendment && !restricted && <div ref={editor} className={styles.care} />}
       <label className={styles.label}>
-        Descrição clínica
+        {restricted
+          ? 'Conteúdo restrito ao autor'
+          : amendment
+            ? 'Texto do adendo'
+            : 'Texto livre ou complemento'}
         <textarea
           value={body}
           onChange={(event) => {
@@ -41,12 +69,12 @@ export function ClinicalRecordForm({
           }}
           rows={12}
           maxLength={20000}
-          required
+          required={amendment || restricted}
           aria-describedby="record-help"
         />
       </label>
       <p id="record-help" className={styles.help}>
-        Depois de assinado, este conteúdo não poderá ser editado. Correções são registradas como
+        Depois de salvo, este conteúdo não poderá ser editado. Correções são registradas como
         adendos.
       </p>
       {error && (

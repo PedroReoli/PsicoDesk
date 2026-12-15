@@ -15,19 +15,25 @@ export function ClinicImportSettings({ sessionToken }: { sessionToken: string })
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!confirmed) return;
+    if (!confirmed || busy) return;
     setBusy(true);
     setError('');
     setDone('');
     try {
-      const result = await invokeCommand<{ patients: number; records: number; documents: number }>(
-        'send_clinic_import',
-        { sessionToken, input: { server, code } },
-      );
+      const result = await invokeCommand<{
+        patients: number;
+        records: number;
+        documents: number;
+        summaries: number;
+        observations: number;
+        consents: { grant: number; decline: number; revoke: number };
+        followUps: number;
+        openTasks: number;
+      }>('send_clinic_import', { sessionToken, input: { server, code } });
       setCode('');
       setConfirmed(false);
       setDone(
-        `Cópia enviada. Pacientes: ${String(result.patients)}. Prontuários: ${String(result.records)}. Documentos: ${String(result.documents)}.`,
+        `Cópia conferida com ${String(result.patients)} pacientes, ${String(result.records)} registros de prontuário e ${String(result.documents)} documentos. Foram transferidas ${String(result.summaries)} revisões do resumo, ${String(result.observations)} medidas e invalidações e ${String(result.followUps)} eventos de acompanhamento. Consentimentos — ${String(result.consents.grant)} concessões, ${String(result.consents.decline)} recusas e ${String(result.consents.revoke)} revogações. Pendências abertas no portal — ${String(result.openTasks)}.`,
       );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível enviar a cópia.');
@@ -46,6 +52,10 @@ export function ClinicImportSettings({ sessionToken }: { sessionToken: string })
         <Button
           variant="ghost"
           onClick={() => {
+            setConfirmed(false);
+            setCode('');
+            setError('');
+            setDone('');
             setExpanded(!expanded);
           }}
           disabled={busy}
@@ -57,7 +67,11 @@ export function ClinicImportSettings({ sessionToken }: { sessionToken: string })
         <form onSubmit={submit}>
           <p>
             Gere um código em Equipe e cargos no portal da clínica. Use o endereço HTTPS desse mesmo
-            portal.
+            portal. A cópia inclui o histórico do resumo clínico, das medidas, das pendências e dos
+            consentimentos. Confira os nomes de usuário dos autores e responsáveis antes de enviar.
+            As evoluções individuais de grupos são transferidas. Os registros coletivos, as
+            anotações restritas e a área Meus relatórios clínicos permanecem no desktop e nos
+            backups locais.
           </p>
           <Input
             label="Endereço HTTPS da clínica"
@@ -65,6 +79,8 @@ export function ClinicImportSettings({ sessionToken }: { sessionToken: string })
             required
             value={server}
             onChange={(event) => {
+              setDone('');
+              setConfirmed(false);
               setServer(event.target.value);
             }}
             disabled={busy}
@@ -77,6 +93,8 @@ export function ClinicImportSettings({ sessionToken }: { sessionToken: string })
             maxLength={48}
             value={code}
             onChange={(event) => {
+              setDone('');
+              setConfirmed(false);
               setCode(event.target.value);
             }}
             disabled={busy}

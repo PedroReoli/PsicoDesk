@@ -22,6 +22,10 @@ const actions: Partial<Record<string, string>> = {
   'charge.created': 'Cobrança criada',
   'clinical_record.amended': 'Adendo registrado',
   'clinical_record.created': 'Prontuário registrado',
+  'report.listed': 'Relatórios clínicos consultados',
+  'report.print_requested': 'Impressão de minuta solicitada',
+  'restricted.listed': 'Anotações restritas consultadas',
+  'clinical_records.access': 'Tentativa de acesso ao prontuário',
   'clinical_records.read': 'Prontuário consultado',
   'document.export_failed': 'Erro na exportação do documento',
   'document.export_requested': 'Exportação de documento solicitada',
@@ -49,9 +53,13 @@ export function LocalAuditPanel({
 }) {
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<AuditResult | null>(null);
+  const [patientId, setPatientId] = useState<string | null>(null);
+  const [reference, setReference] = useState('');
+  const [error, setError] = useState('');
   const history = useInfiniteQuery({
-    queryKey: ['local-audit', userId, result],
-    queryFn: ({ pageParam }) => settingsService.listAudit(sessionToken, pageParam, result),
+    queryKey: ['local-audit', userId, result, patientId],
+    queryFn: ({ pageParam }) =>
+      settingsService.listAudit(sessionToken, pageParam, result, patientId),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: open,
@@ -79,6 +87,43 @@ export function LocalAuditPanel({
       </div>
       {open && (
         <>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = reference.trim().toLowerCase();
+              if (value && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value)) {
+                setError('Use o identificador exibido em Pacientes.');
+                return;
+              }
+              setError('');
+              setPatientId(value || null);
+            }}
+          >
+            <label>
+              Identificador do paciente
+              <input
+                autoComplete="off"
+                value={reference}
+                onChange={(event) => {
+                  setReference(event.target.value);
+                }}
+              />
+            </label>
+            <Button type="submit">Filtrar por paciente</Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setReference('');
+                setPatientId(null);
+                setError('');
+              }}
+            >
+              Limpar paciente
+            </Button>
+            {error && <p role="alert">{error}</p>}
+            {patientId && <p>Paciente · {patientId}</p>}
+          </form>
           <fieldset className={styles.choiceGroup}>
             <legend>Resultado</legend>
             <div>

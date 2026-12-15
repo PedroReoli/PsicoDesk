@@ -89,7 +89,7 @@ export default function DocumentsPage() {
                 <div>
                   <p>
                     Esta cópia .txt ficará legível fora do cofre, em
-                    Documentos/PsicoDesk/Documentos.
+                    Documentos/Healthly/Documentos.
                   </p>
                   <Button
                     onClick={() =>
@@ -128,7 +128,7 @@ export default function DocumentsPage() {
       <RightPanel
         open={panel}
         title="Gerar documento"
-        description="O arquivo será criado e protegido dentro da área privada do PsicoDesk."
+        description="O arquivo será criado e protegido dentro da área privada do Healthly."
         width="lg"
         onClose={() => {
           setPanel(false);

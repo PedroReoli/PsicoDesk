@@ -5,12 +5,16 @@ import { EmptyState } from '../../../design-system/composites/EmptyState';
 import { Button } from '../../../design-system/primitives/Button';
 import { Input } from '../../../design-system/primitives/Input';
 import { Badge } from '../../../design-system/primitives/Badge';
+import { CareTeam } from '../components/CareTeam';
+import { useAuthSession } from '../../auth/hooks/useAuthSession';
 import { PatientForm } from '../components/PatientForm';
 import { usePatients } from '../hooks/usePatients';
 import type { Patient } from '../types/patient.types';
 import styles from '../styles/patients.module.css';
 
 export default function PatientsPage() {
+  const { session } = useAuthSession();
+  const [team, setTeam] = useState<Patient | null>(null);
   const [query, setQuery] = useState('');
   const [panelOpen, setPanelOpen] = useState(false);
   const [editing, setEditing] = useState<Patient | null>(null);
@@ -82,6 +86,9 @@ export default function PatientsPage() {
               </div>
               <div>
                 <h2>{patient.socialName ?? patient.fullName}</h2>
+                {(session?.user.role === 'owner' || session?.user.role === 'admin') && (
+                  <small>Identificador · {patient.id}</small>
+                )}
                 <p>
                   {patient.socialName
                     ? patient.fullName
@@ -91,18 +98,49 @@ export default function PatientsPage() {
               <Badge tone={patient.status === 'active' ? 'success' : 'neutral'}>
                 {patient.status === 'active' ? 'Ativo' : 'Inativo'}
               </Badge>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setEditing(patient);
-                  setPanelOpen(true);
-                }}
-              >
-                Editar
-              </Button>
+              <div>
+                {(session?.user.role === 'owner' || session?.user.role === 'admin') && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setTeam(patient);
+                    }}
+                  >
+                    Equipe
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setEditing(patient);
+                    setPanelOpen(true);
+                  }}
+                >
+                  Editar
+                </Button>
+              </div>
             </article>
           ))}
         </div>
+      )}
+      {team && session && (
+        <RightPanel
+          open
+          title="Equipe de cuidado"
+          description={team.fullName}
+          onClose={() => {
+            setTeam(null);
+          }}
+        >
+          <CareTeam
+            key={team.id}
+            patientId={team.id}
+            sessionToken={session.token}
+            close={() => {
+              setTeam(null);
+            }}
+          />
+        </RightPanel>
       )}
       <RightPanel
         open={panelOpen}
@@ -120,6 +158,9 @@ export default function PatientsPage() {
             ? {
                 initial: {
                   fullName: editing.fullName,
+                  ...(editing.birthDate ? { birthDate: editing.birthDate } : {}),
+                  ...(editing.guardianName ? { guardianName: editing.guardianName } : {}),
+                  ...(editing.guardianPhone ? { guardianPhone: editing.guardianPhone } : {}),
                   ...(editing.socialName ? { socialName: editing.socialName } : {}),
                   ...(editing.phone ? { phone: editing.phone } : {}),
                   ...(editing.email ? { email: editing.email } : {}),
