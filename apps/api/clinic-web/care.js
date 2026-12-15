@@ -486,6 +486,85 @@ const dentalLocation = [
     'Dentes e região bucal',
   ),
 ];
+const nutritionAssessment = [
+  choice('Antropometria', ['Disponível', 'Parcial', 'Indisponível']),
+  conditional(
+    'Peso, estatura, IMC e outras medidas com data, método e unidades',
+    'Antropometria',
+    'Disponível',
+    'Parcial',
+  ),
+  conditional(
+    'Limitações da antropometria e providências',
+    'Antropometria',
+    'Parcial',
+    'Indisponível',
+  ),
+  required('Exame físico, indicadores clínicos e laboratoriais e limitações'),
+  required('Hipótese ou diagnóstico nutricional e protocolo de referência'),
+];
+const nutritionPlan = [
+  choice('Conduta dietética', [
+    'Novo plano',
+    'Manter plano',
+    'Ajustar plano',
+    'Sem prescrição nesta consulta',
+  ]),
+  conditional(
+    'Necessidades, prescrição dietética e referência da versão do plano',
+    'Conduta dietética',
+    'Novo plano',
+    'Ajustar plano',
+  ),
+  conditional('Referência do plano mantido e justificativa', 'Conduta dietética', 'Manter plano'),
+  conditional('Motivo e próximos passos', 'Conduta dietética', 'Sem prescrição nesta consulta'),
+  required('Orientações, metas e prazo de reavaliação'),
+];
+const nutritionVisits = [
+  guided('Primeira consulta de Nutrição', [
+    platform,
+    home,
+    required('Motivo, história clínica e familiar, medicamentos e suplementos'),
+    required('Triagem, critérios, risco e nível de assistência'),
+    required('Rotina, atividade física, mobilidade, acesso e preferências alimentares'),
+    required('Alterações recentes de peso, queixas e sintomas digestivos'),
+    required('Consumo alimentar, restrições, alergias e tolerância'),
+    ...nutritionAssessment,
+    ...nutritionPlan,
+  ]),
+  guided('Reavaliação nutricional', [
+    platform,
+    home,
+    required('Período, metas e plano anterior'),
+    required('Consumo, adesão, tolerância e dificuldades'),
+    required('Mudanças clínicas, medicamentos e resposta às intervenções'),
+    ...nutritionAssessment,
+    ...nutritionPlan,
+  ]),
+  guided('Educação alimentar e nutricional', [
+    platform,
+    home,
+    required('Demanda, participantes e objetivos pactuados'),
+    required('Atividade, estratégias e materiais utilizados'),
+    required('Compreensão, participação e barreiras'),
+    required('Acordos para autocuidado e acompanhamento'),
+  ]),
+  guided('Encerramento do acompanhamento nutricional', [
+    choice('Motivo do encerramento', ['Alta', 'Interrupção', 'Transferência', 'Óbito']),
+    required('Período, evolução e circunstâncias do encerramento'),
+    conditional(
+      'Orientação final fornecida ou fundamento da dispensa',
+      'Motivo do encerramento',
+      'Alta',
+    ),
+    conditional('Contatos, providências e pendências', 'Motivo do encerramento', 'Interrupção'),
+    conditional(
+      'Destino, síntese comunicada e continuidade',
+      'Motivo do encerramento',
+      'Transferência',
+    ),
+  ]),
+];
 const pharmacyHistory = [
   required('Fontes consultadas, datas e limitações'),
   required('Medicamentos em uso, concentração, forma, dose, via, frequência e duração'),
@@ -677,6 +756,7 @@ const rulesByTitle = new Map(
     ...medicalVisits,
     ...psychiatryVisits,
     ...rehabilitationVisits,
+    ...nutritionVisits,
     ...pharmacyVisits,
     ...dentalVisits,
     ...nurseVisits,
@@ -768,6 +848,7 @@ const templates = [
       ...plan,
     ],
   ],
+  ...nutritionVisits.map(({ title, fields }) => [title, ['Nutrição'], fields]),
   [
     'Avaliação nutricional',
     ['Nutrição'],
@@ -1182,6 +1263,9 @@ export function careEditor(container, discipline, author) {
     help.textContent = reportModels(discipline).some((model) => model.title === title)
       ? 'Este texto ficará no prontuário compartilhado. Para preparar uma via restrita ao autor, revisar e registrar a entrega, use Meus relatórios clínicos.'
       : 'Registre somente o necessário para a equipe vinculada. Guarde protocolos restritos em ambiente próprio.';
+    if (nutritionVisits.some((visit) => visit.title === title))
+      help.textContent +=
+        ' Registre indicadores em Medidas de acompanhamento para comparar datas. Informe a referência da versão do plano sem copiar conteúdo privativo. A via para entrega é preparada em Meus relatórios clínicos.';
     if (pharmacyVisits.some((visit) => visit.title === title))
       help.textContent =
         'Revise medicamentos e alergias separadamente no resumo clínico. Este registro não altera as listas nem agenda retornos.';
