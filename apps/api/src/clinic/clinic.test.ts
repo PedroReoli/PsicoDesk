@@ -23,7 +23,7 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     ({ app } = await buildDeterministicTestApp({
       production: true,
       clinic: {
-        service: new ClinicService(db, key, 'https://video.example.org'),
+        service: new ClinicService(db, key, 'https://meet.google.com'),
         importer: new ClinicImport(db, key),
       },
     }));
@@ -218,7 +218,7 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     const patientId = (
       await api('POST', 'entries/patients', cookie, { data: { name: 'Nome protegido' } })
     ).json().id;
-    const room = 'https://video.example.org/sala-ficticia';
+    const room = 'https://meet.google.com/abc-defg-hij';
     for (const delay of [60, 5]) {
       const startsAt = new Date(Date.now() + delay * 60000).toISOString();
       const endsAt = new Date(Date.now() + (delay + 30) * 60000).toISOString();

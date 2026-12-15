@@ -8,17 +8,7 @@ export const configSchema = z.object({
   HOST: z.string().default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(8787),
   DATABASE_URL: z.url(),
-  TELEHEALTH_ORIGIN: z
-    .string()
-    .refine((value) => {
-      try {
-        const url = new URL(value);
-        return url.protocol === 'https:' && url.origin === value;
-      } catch {
-        return false;
-      }
-    }, 'Informe somente a origem HTTPS da plataforma, sem barra final.')
-    .optional(),
+  TELEHEALTH_ORIGIN: z.literal('https://meet.google.com').optional(),
   CLINIC_DATA_KEY: z
     .string()
     .regex(/^[0-9a-f]{64}$/i)

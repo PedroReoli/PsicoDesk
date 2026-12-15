@@ -532,12 +532,12 @@ Na agenda, **Preparar lembrete** chama `POST /clinic/api/schedule/{id}/reminder`
 
 O atendente verifica o número e pode abrir uma conversa externa. Nesse momento o WhatsApp recebe o destinatário e o texto. O envio depende de uma ação no WhatsApp. A trilha registra preparação, sem comprovante de entrega. Não use a prévia como fila automática.
 
-## Teleconsulta por sala externa
+## Teleconsulta por Google Meet
 
-A funcionalidade inicia desabilitada. Configure `TELEHEALTH_ORIGIN` no ambiente da API com uma única origem HTTPS aprovada para essa instalação, por exemplo `https://video.example.org`, sem caminho ou barra final. Reinicie a API. Para provedores diferentes, use instâncias separadas até que exista uma configuração por clínica.
+A funcionalidade inicia desabilitada. Configure `TELEHEALTH_ORIGIN` no ambiente da API com o valor exato `https://meet.google.com`, sem barra final. Reinicie a API.
 
-1. Crie uma sala privada exclusiva na plataforma aprovada. Habilite admissão pelo profissional e confirme a identidade de quem entra. Use um endereço sem usuário, senha, parâmetros ou fragmento. Não inclua dados pessoais no caminho.
-2. Em **Agenda**, abra **Teleconsulta** em um horário confirmado em andamento ou com início em menos de 24 horas. Informe a URL e gere um convite. O endpoint de convite aceita `{"action":"video","version":2,"room":"https://video.example.org/sala-aleatoria"}`. O convite cifrado expira no fim da consulta ou em 24 horas, o que ocorrer antes.
+1. Use **Criar sala no Google Meet** e copie o link de uma sala exclusiva. Consulte o [guia do Google Meet](https://support.google.com/meet/answer/9303069?hl=pt-BR). Habilite admissão pelo profissional e confirme a identidade de quem entra. Use um endereço sem usuário, senha, parâmetros ou fragmento. Não inclua dados pessoais no caminho.
+2. Em **Agenda**, abra **Teleconsulta** em um horário confirmado em andamento ou com início em menos de 24 horas. Informe a URL e gere um convite. O endpoint de convite aceita `{"action":"video","version":2,"room":"https://meet.google.com/abc-defg-hij"}`. O convite cifrado expira no fim da consulta ou em 24 horas, o que ocorrer antes.
 3. Compartilhe o link privado pelo canal acordado. A página mostra a hora de liberação e permite verificar de novo. A API libera a URL a partir de 15 minutos antes do início. O paciente decide se abre a plataforma externa.
 4. Revogue o convite na agenda se necessário. A revogação bloqueia consultas futuras ao Healthly. Para bloquear uma URL já revelada ou encerrar uma sessão ativa, feche a sala também no provedor.
 

@@ -747,7 +747,7 @@ async function checkInvitation(page) {
         confirmed: true,
         video: {
           availableAt: '2035-05-04T11:45:00Z',
-          room: ready ? 'https://video.example.org/room' : null,
+          room: ready ? 'https://meet.google.com/abc-defg-hij' : null,
         },
       },
     }),
@@ -760,6 +760,6 @@ async function checkInvitation(page) {
   ready = true;
   await refresh.click();
   const room = page.getByRole('link', { name: /Entrar na teleconsulta/ });
-  assert.equal(await room.getAttribute('href'), 'https://video.example.org/room');
+  assert.equal(await room.getAttribute('href'), 'https://meet.google.com/abc-defg-hij');
   assert.equal(await room.getAttribute('rel'), 'noopener noreferrer');
 }

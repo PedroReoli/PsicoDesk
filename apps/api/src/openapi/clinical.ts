@@ -92,7 +92,7 @@ booking(
 booking(
   'POST /schedule/{id}/invitation',
   'Emitir ou revogar convite de confirmação',
-  'Exige edição de agenda e respeita o escopo profissional. Informe a versão lida. Cada ação avança a versão e invalida links anteriores. Em alternatives ofereça até três inícios livres, com a duração original. A emissão vale por até 24 horas ou até o início. Com video, envie room HTTPS na origem aprovada para horário confirmado nas próximas 24 horas ou em andamento. Revogação devolve invitation e expiresAt nulos. Releia após 409.',
+  'Exige edição de agenda e respeita o escopo profissional. Informe a versão lida. Cada ação avança a versão e invalida links anteriores. Em alternatives ofereça até três inícios livres, com a duração original. A emissão vale por até 24 horas ou até o início. Com video, envie room no formato https://meet.google.com/abc-defg-hij para horário confirmado nas próximas 24 horas ou em andamento. Revogação devolve invitation e expiresAt nulos. Releia após 409.',
   z.object({ version: num, invitation: str.nullable(), expiresAt: time.nullable() }),
   s.reservationInvite,
 );

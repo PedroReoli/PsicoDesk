@@ -1239,10 +1239,16 @@ async function recordsPage(area, key, patientId, restricted = false) {
         }
         if (video) {
           const videoPanel = el('details', undefined, 'stack');
-          const label = el('label', 'Sala privada em ' + me.videoOrigin);
+          const label = el('label', 'Link privado do Google Meet');
+          room.placeholder = 'https://meet.google.com/abc-defg-hij';
+          const create = el('a', 'Criar sala no Google Meet');
+          create.href = 'https://meet.google.com/new';
+          create.target = '_blank';
+          create.rel = 'noopener noreferrer';
           label.append(room);
           videoPanel.append(
-            el('summary', 'Teleconsulta'),
+            el('summary', 'Teleconsulta com Google Meet'),
+            create,
             el(
               'p',
               'Crie uma sala exclusiva e habilite a admissão pelo profissional. O endereço fica disponível 15 minutos antes do início.',

@@ -929,10 +929,13 @@ export class ClinicService {
         room.password ||
         room.hash ||
         room.search ||
-        room.pathname === '/' ||
+        room.origin !== 'https://meet.google.com' ||
+        !/^\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(room.pathname) ||
         room.href.length > 400
       )
-        throw errors.badRequest('Use uma sala HTTPS da plataforma autorizada, sem parâmetros.');
+        throw errors.badRequest(
+          'Use um link do Google Meet no formato https://meet.google.com/abc-defg-hij, sem parâmetros.',
+        );
       roomUrl = room.href;
     } else if (input.room) throw errors.badRequest('Use a ação de teleconsulta.');
     const expires = Math.min(
