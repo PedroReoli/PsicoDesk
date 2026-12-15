@@ -149,10 +149,12 @@ pub fn login(state: State<'_, AppState>, input: LoginInput) -> CommandResult<Ses
     let idle_timeout_minutes = db
         .session_idle_timeout_minutes()
         .map_err(crate::error::CommandError::from)?;
-    state
+    let access = db.local_access(&principal.user_id)?;
+    let mut session = state
         .sessions
-        .create(principal, credential.user, idle_timeout_minutes)
-        .map_err(Into::into)
+        .create(principal, credential.user, idle_timeout_minutes)?;
+    session.local_role = access;
+    Ok(session)
 }
 
 #[tauri::command(rename_all = "camelCase")]
@@ -196,10 +198,10 @@ pub fn get_session(state: State<'_, AppState>, session_token: String) -> Command
         .into_iter()
         .find(|user| user.id == principal.user_id)
         .ok_or_else(|| crate::error::CommandError::from(AppError::InvalidSession))?;
-    state
-        .sessions
-        .describe(&session_token, user)
-        .map_err(Into::into)
+    let access = db.local_access(&principal.user_id)?;
+    let mut session = state.sessions.describe(&session_token, user)?;
+    session.local_role = access;
+    Ok(session)
 }
 
 #[tauri::command(rename_all = "camelCase")]

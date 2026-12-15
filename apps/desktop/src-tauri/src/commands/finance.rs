@@ -21,10 +21,7 @@ pub fn list_charges(
 ) -> CommandResult<Vec<Charge>> {
     let principal = authenticate(&state, &session_token).map_err(CommandError::from)?;
     require(&principal, Permission::ManageFinance).map_err(CommandError::from)?;
-    state
-        .database
-        .lock()
-        .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?
+    crate::commands::scoped_database(&state, &principal.user_id, "finance", false)?
         .list_charges(status.as_deref())
         .map_err(Into::into)
 }
@@ -45,10 +42,7 @@ pub fn create_charge(
     if input.amount_minor <= 0 {
         return Err(AppError::Validation("O valor deve ser maior que zero.".into()).into());
     }
-    let db = state
-        .database
-        .lock()
-        .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?;
+    let db = crate::commands::scoped_database(&state, &principal.user_id, "finance", true)?;
     let charge = db
         .insert_charge(&input, &principal.user_id)
         .map_err(CommandError::from)?;
@@ -83,10 +77,7 @@ pub fn register_payment(
     input.paid_at = validation::utc_datetime(&input.paid_at, "Data do pagamento")
         .map_err(CommandError::from)?
         .to_rfc3339();
-    let mut db = state
-        .database
-        .lock()
-        .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?;
+    let mut db = crate::commands::scoped_database(&state, &principal.user_id, "finance", true)?;
     let payment = db
         .register_payment(&charge_id, &input, &principal.user_id)
         .map_err(CommandError::from)?;

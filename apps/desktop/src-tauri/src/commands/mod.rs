@@ -22,3 +22,17 @@ pub(crate) fn authenticate(state: &AppState, token: &str) -> Result<Principal, A
     }
     state.sessions.principal(token)
 }
+
+pub(crate) fn scoped_database<'a>(
+    state: &'a AppState,
+    user: &str,
+    module: &str,
+    write: bool,
+) -> Result<std::sync::MutexGuard<'a, crate::infrastructure::database::Database>, AppError> {
+    let db = state
+        .database
+        .lock()
+        .map_err(|_| AppError::Internal("Banco indisponível".into()))?;
+    db.check_local_access(user, module, write)?;
+    Ok(db)
+}

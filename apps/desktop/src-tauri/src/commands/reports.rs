@@ -4,7 +4,7 @@ use crate::{
     application::authorization::{require, Permission},
     commands::authenticate,
     domain::models::DashboardReport,
-    error::{AppError, CommandError, CommandResult},
+    error::{CommandError, CommandResult},
     state::AppState,
 };
 
@@ -16,10 +16,7 @@ pub fn get_dashboard_report(
     let principal = authenticate(&state, &session_token).map_err(CommandError::from)?;
     require(&principal, Permission::ViewDashboard).map_err(CommandError::from)?;
 
-    state
-        .database
-        .lock()
-        .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?
+    crate::commands::scoped_database(&state, &principal.user_id, "dashboard", false)?
         .dashboard_report(&principal)
         .map_err(Into::into)
 }
@@ -32,9 +29,6 @@ pub fn attendance_report(
     to: String,
 ) -> CommandResult<serde_json::Value> {
     let principal = authenticate(&state, &session_token)?;
-    let db = state
-        .database
-        .lock()
-        .map_err(|_| AppError::Internal("Banco indisponível".into()))?;
+    let db = crate::commands::scoped_database(&state, &principal.user_id, "schedule", false)?;
     Ok(db.attendance_report(&principal, &from, &to)?)
 }

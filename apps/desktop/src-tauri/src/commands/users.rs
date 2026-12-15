@@ -147,3 +147,35 @@ pub fn set_nursing_category(
         .revoke_user(&user_id)
         .map_err(CommandError::from)
 }
+
+use crate::infrastructure::database::local_roles::LocalRole;
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn list_local_roles(
+    state: State<'_, AppState>,
+    session_token: String,
+) -> CommandResult<Vec<LocalRole>> {
+    let actor = authenticate(&state, &session_token)?;
+    let db = state
+        .database
+        .lock()
+        .map_err(|_| AppError::Internal("Banco indisponível".into()))?;
+    Ok(db.list_local_roles(&actor.user_id)?)
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn save_local_role(
+    state: State<'_, AppState>,
+    session_token: String,
+    input: LocalRole,
+) -> CommandResult<Vec<LocalRole>> {
+    let actor = authenticate(&state, &session_token)?;
+    let db = state
+        .database
+        .lock()
+        .map_err(|_| AppError::Internal("Banco indisponível".into()))?;
+    for id in db.save_local_role(&actor.user_id, input)? {
+        state.sessions.revoke_user(&id)?;
+    }
+    Ok(db.list_local_roles(&actor.user_id)?)
+}

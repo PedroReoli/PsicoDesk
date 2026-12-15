@@ -79,6 +79,8 @@ pub struct UpdateUserStatusInput {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionDto {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub local_role: Option<crate::infrastructure::database::local_roles::LocalAccess>,
     pub token: String,
     pub expires_at: String,
     pub user: UserSummary,

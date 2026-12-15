@@ -48,6 +48,7 @@ impl SessionStore {
                 },
             );
         Ok(SessionDto {
+            local_role: None,
             token,
             expires_at: expires_at.to_rfc3339(),
             user,
@@ -81,6 +82,7 @@ impl SessionStore {
             .filter(|session| session.is_valid_at(now))
             .ok_or(AppError::InvalidSession)?;
         Ok(SessionDto {
+            local_role: None,
             token: token.into(),
             expires_at: session.expires_at.to_rfc3339(),
             user,

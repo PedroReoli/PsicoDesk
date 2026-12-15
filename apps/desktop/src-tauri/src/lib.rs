@@ -40,6 +40,8 @@ pub fn run() {
             commands::auth::generate_password_recovery_code,
             commands::auth::recover_password,
             commands::users::list_users,
+            commands::users::list_local_roles,
+            commands::users::save_local_role,
             commands::users::create_user,
             commands::users::update_user_status,
             commands::users::set_nursing_category,
