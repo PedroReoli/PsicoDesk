@@ -575,3 +575,19 @@ label:focus-within {
     animation: preview-enter 120ms ease-out;
   }
 }
+
+.amendment-context .prior-record {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.85rem;
+  margin-block: 0.5rem;
+  border-inline-start: 3px solid currentColor;
+  background: var(--soft, #f5f7fc);
+}
+.amendment-context button {
+  margin: 0.25rem 0.4rem 0.25rem 0;
+}
+.amendment-context button[hidden],
+.amendment-context .status:empty {
+  display: none;
+}

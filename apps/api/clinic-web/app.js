@@ -558,6 +558,74 @@ function display(spec, value, names) {
     return names.get(value) ?? value;
   return spec.options?.find(([key]) => value === key)?.[1] ?? value;
 }
+function amendmentContext(record, read) {
+  const panel = el('section', undefined, 'amendment-context');
+  const trail = el('div');
+  const feedback = status();
+  const start = record.data.amendmentOf;
+  let next = start;
+  const seen = new Set([record.id]);
+  let generation = 0;
+  const close = button('Fechar contexto', () => {
+    generation++;
+    seen.clear();
+    seen.add(record.id);
+    next = start;
+    trail.replaceChildren();
+    report(feedback, '');
+    close.hidden = true;
+    more.hidden = false;
+    more.disabled = false;
+    more.textContent = 'Ver registro anterior';
+    more.focus();
+  });
+  close.hidden = true;
+  const more = button('Ver registro anterior', async () => {
+    if (more.disabled || !next) return;
+    const version = ++generation;
+    more.disabled = true;
+    report(feedback, 'Consultando registro…');
+    try {
+      if (seen.has(next)) throw new Error('Referência circular no histórico.');
+      const parent = await read(next);
+      if (version !== generation || !panel.isConnected) return;
+      if (parent.id !== next) throw new Error('Referência incompatível com este adendo.');
+      seen.add(parent.id);
+      next = parent.data.amendmentOf;
+      const block = el('div', undefined, 'prior-record');
+      const title = el('strong', next ? 'Adendo anterior' : 'Registro original');
+      title.tabIndex = -1;
+      block.append(
+        title,
+        el(
+          'small',
+          datetime.format(new Date(parent.createdAt)) +
+            ' · ' +
+            (parent.data.author || parent.professionalId || 'Registro anterior'),
+        ),
+        el('p', parent.data.body),
+      );
+      trail.append(block);
+      close.hidden = false;
+      more.hidden = !next;
+      more.textContent = 'Ver registro anterior';
+      report(feedback, '');
+      title.focus();
+    } catch (error) {
+      if (version === generation && panel.isConnected)
+        report(
+          feedback,
+          error.status === 404 ? 'Registro anterior indisponível neste histórico.' : error.message,
+          true,
+        );
+    } finally {
+      if (version === generation) more.disabled = false;
+    }
+  });
+  panel.append(trail, feedback, more, close);
+  return panel;
+}
+
 async function recordsPage(area, key, patientId, restricted = false) {
   const feedback = status();
   const edit = el('div');
@@ -1006,6 +1074,33 @@ async function recordsPage(area, key, patientId, restricted = false) {
             body: [...item.children].map((child) => child.textContent).join(' '),
           }),
         );
+      if (key === 'records' && data.amendmentOf) {
+        const subject = patientId || data.patientId;
+        item.append(
+          amendmentContext(record, async (id) => {
+            const scope = restricted ? 'restricted-notes' : 'encounters';
+            try {
+              const parent = await request(
+                'patients/' +
+                  encodeURIComponent(subject) +
+                  '/' +
+                  scope +
+                  '/' +
+                  encodeURIComponent(id),
+              );
+              if (activeView !== revision || (!restricted && parent.data.patientId !== subject))
+                throw new Error('Registro indisponível neste histórico.');
+              return parent;
+            } catch (error) {
+              if (error.status === 403 && activeView === revision) {
+                area.replaceChildren();
+                await openSection('records');
+              }
+              throw error;
+            }
+          }),
+        );
+      }
       const actions = el('div', undefined, 'actions');
       if (has(key, 'write') && !appendOnlyModules.has(key))
         actions.append(button('Editar', () => openEditor(record)));

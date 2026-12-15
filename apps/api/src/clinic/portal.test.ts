@@ -20,12 +20,32 @@ it('alterna entre prontuário e anotações sem misturar pesquisa, envio ou aden
   const row = (id: string, body: string) => ({
     id,
     createdAt: new Date().toISOString(),
-    data: { body, author: id === first ? 'Ana' : 'João' },
+    data: {
+      body,
+      author: id === first ? 'Ana' : 'João',
+      ...(id !== first && id !== second ? { amendmentOf: second } : {}),
+    },
   });
+  let revoked = false;
   const path = './api/patients/' + patientId;
   vi.stubGlobal('fetch', async (url: string, config: RequestInit) => {
     urls.push(url);
     if (url.startsWith(path + '/care-summary?')) return Response.json({ entry: null });
+    if (url === path + '/encounters/' + first)
+      return Response.json({
+        id: first,
+        createdAt: new Date().toISOString(),
+        data: { patientId, body: 'Primeira evolução', author: 'Ana' },
+      });
+    if (revoked && url === path + '/encounters/' + second)
+      return Response.json({ message: 'Sem vínculo' }, { status: 403 });
+    if (url === path + '/encounters/' + second)
+      return Response.json({
+        id: second,
+        createdAt: new Date().toISOString(),
+        data: { patientId, body: 'Outro registro', author: 'João', amendmentOf: first },
+      });
+    if (url === path + '/restricted-notes/' + notes[1]?.id) return Response.json(notes[1]);
     if (url === path + '/encounters')
       return Response.json({ items: [row(first, 'Histórico recente')], next: first });
     if (url === path + '/encounters?before=' + first)
@@ -106,6 +126,27 @@ it('alterna entre prontuário e anotações sem misturar pesquisa, envio ou aden
       'Encerramento fonoaudiológico',
     );
     expect(urls.join(' ')).not.toContain('suspensao');
+    await click('Ver registro anterior');
+    expect(urls).toContain(path + '/encounters/' + second);
+    expect(document.querySelector('.prior-record')?.textContent).toContain('Outro registro');
+    await click('Ver registro anterior');
+    expect(document.querySelectorAll('.prior-record')).toHaveLength(2);
+    expect(document.querySelector('.prior-record:last-child')?.textContent).toContain(
+      'Primeira evolução',
+    );
+    expect(fullSearch.value).toBe('suspensao');
+    expect(document.querySelectorAll('article.item:not([hidden])')).toHaveLength(1);
+    await click('Fechar contexto');
+    expect(document.querySelector('.prior-record')).toBeNull();
+    revoked = true;
+    await click('Ver registro anterior');
+    expect(document.body.textContent).not.toContain('Avaliação longitudinal');
+    expect(document.querySelector('article.item')).toBeNull();
+    revoked = false;
+    const again = document.querySelector<HTMLSelectElement>('select[name=patient]')!;
+    again.value = patientId;
+    again.dispatchEvent(new Event('change'));
+    await tick();
     await click('Minhas anotações restritas');
     expect(document.body.textContent).not.toContain('Avaliação longitudinal');
     expect(document.body.textContent).not.toContain('Resumo clínico');
@@ -131,6 +172,10 @@ it('alterna entre prontuário e anotações sem misturar pesquisa, envio ou aden
     expect(document.querySelector('article.item:not([hidden])')?.textContent).toContain(
       'Complemento de teste',
     );
+    await click('Ver registro anterior');
+    expect(urls).toContain(path + '/restricted-notes/' + notes[1]!.id);
+    expect(document.querySelector('.prior-record')?.textContent).toContain(text);
+    await click('Fechar contexto');
     filter('kind', 'original');
     expect(document.querySelector('article.item:not([hidden])')?.textContent).toContain(text);
     expect(posts).toEqual([path + '/restricted-notes', path + '/restricted-notes']);
