@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { UploadService } from '../services/upload-service.js';
 import { securedResponses } from './schemas.js';
 
-const uploadInputSchema = z.object({
+export const uploadInputSchema = z.object({
   fileName: z.string().min(1).max(180),
   mimeType: z.string().min(3).max(120),
   sizeBytes: z

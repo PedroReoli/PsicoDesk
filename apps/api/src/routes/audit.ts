@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { errors } from '../domain/errors.js';
 import type { AuditRepository } from '../repositories/postgres/audit-repository.js';
 
-const paging = z.strictObject({
+export const paging = z.strictObject({
   before: z
     .string()
     .regex(/^[1-9]\d{0,18}$/)

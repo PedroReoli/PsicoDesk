@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import rateLimit from '@fastify/rate-limit';
+import { documentApi } from './openapi/document.js';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import helmet from '@fastify/helmet';
@@ -101,10 +102,30 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
   });
   if (!dependencies.production) {
     await app.register(swagger, {
+      transformObject: documentApi,
       openapi: {
-        info: { title: 'Healthly API', version: '0.1.0' },
+        info: {
+          title: 'Healthly API',
+          version: '0.1.0',
+          description:
+            'Use apenas dados fictícios nesta interface. O portal usa cookie HttpOnly da mesma origem. Dispositivos usam JWT. O código Bearer da importação é independente. Nunca envie dados clínicos ou credenciais em parâmetros de busca. As alterações executadas nesta interface afetam o banco conectado.',
+        },
         components: {
-          securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
+          securitySchemes: {
+            clinicSession: {
+              type: 'apiKey',
+              in: 'cookie',
+              name: 'healthly_clinic',
+              description:
+                'Entre com POST /clinic/api/login na mesma origem. O navegador controla o cookie.',
+            },
+            importCode: {
+              type: 'http',
+              scheme: 'bearer',
+              description: 'Código temporário obtido em POST /clinic/api/import/code.',
+            },
+            bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+          },
         },
       },
     });

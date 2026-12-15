@@ -23,7 +23,7 @@ const original = z.strictObject({
     .max(30_000),
   links: z.array(z.strictObject({ patientId: id, professional: username })).max(30_000),
 });
-const transfer = z
+export const transfer = z
   .discriminatedUnion('version', [
     original,
     original.extend({ version: z.literal(2), ...clinicalHistory.shape }),

@@ -1,0 +1,463 @@
+import { z } from 'zod';
+import * as s from '../clinic/schema.js';
+import { transfer } from '../clinic/import.js';
+import { researchInput, researchQuery } from '../clinic/research.js';
+
+const { id } = s;
+const str = z.string(),
+  num = z.number().int(),
+  bool = z.boolean(),
+  time = z.iso.datetime({ offset: true });
+const obj = z.looseObject({});
+const named = z.looseObject({ id, name: str });
+const saved = z.object({ id }),
+  versioned = saved.extend({ version: num });
+const page = (row: z.ZodType, cursor: z.ZodType = id) =>
+  z.object({ items: z.array(row), next: cursor.nullable().optional() });
+const item = z.looseObject({ id, createdAt: time });
+const record = item.extend({ data: obj });
+const before = s.listInput.pick({ before: true });
+const changed = z.object({ ok: z.literal(true) });
+const code = z.object({ code: str });
+const profile = named.extend({ discipline: str.nullable(), registration: str.nullable() });
+const data = z.union(Object.values(s.schemas));
+const owner = 'Exclusivo do titular.';
+const linked =
+  'Exige vínculo clínico, leitura de pacientes e permissão correspondente em prontuários.';
+const session = 'Conta autenticada.';
+const write =
+  'Use requestId novo por evento. Para repetir após perda da resposta, mantenha o identificador e o corpo.';
+const entry =
+  'A permissão depende do módulo. Recebimentos usam financeiro. O prontuário exige vínculo.';
+const reports =
+  'Exige vínculo e permissões de pacientes, prontuários e relatórios clínicos. Acesso restrito ao autor.';
+const research = 'Permissão de pesquisa em toda a clínica, independente do acesso a pacientes.';
+const groups = 'Exige vínculo com todos os participantes e permissão de prontuário.';
+export type Doc = {
+  tag: string;
+  summary: string;
+  description: string;
+  response: z.ZodType | null;
+  body?: z.ZodType;
+  query?: z.ZodType;
+};
+const docs: Record<string, Doc> = {};
+function group(tag: string) {
+  return (
+    operation: string,
+    summary: string,
+    description: string,
+    response: z.ZodType | null,
+    input?: z.ZodType,
+  ) => {
+    docs[operation] = {
+      tag,
+      summary,
+      description,
+      response,
+      ...(input ? (operation.startsWith('GET ') ? { query: input } : { body: input }) : {}),
+    };
+  };
+}
+const auth = group('Acesso à clínica');
+auth(
+  'POST /activate',
+  'Definir senha no primeiro acesso',
+  'Use o código do convite ou da redefinição. Depois faça login.',
+  null,
+  s.activateInput,
+);
+auth(
+  'POST /login',
+  'Iniciar sessão no portal',
+  'Retorna o cookie HttpOnly healthly_clinic. Quando habilitado, envie o segundo fator ou um código de recuperação. Inatividade de 15 minutos e duração máxima de oito horas.',
+  null,
+  s.loginInput,
+);
+auth(
+  'GET /me',
+  'Consultar identidade e prazos',
+  'Use idleMs e absoluteMs em milissegundos. Envie sessionBinding nas próximas chamadas para detectar troca de sessão.',
+  profile.extend({
+    clinicId: id,
+    clinicName: str,
+    owner: bool,
+    permissions: s.permissionsSchema,
+    mfaEnabled: bool,
+    idleMs: num,
+    absoluteMs: num,
+    sessionBinding: str,
+  }),
+);
+auth(
+  'POST /session/activity',
+  'Registrar interação humana',
+  'Renova somente a inatividade. Não dispare por atualização automática. Sessão vencida retorna 401.',
+  null,
+);
+auth(
+  'POST /logout',
+  'Encerrar sessão',
+  'Descarta o cookie e encerra a sessão atual. Repetir a saída é permitido.',
+  null,
+);
+auth(
+  'POST /mfa/start',
+  'Iniciar configuração TOTP',
+  'Confirme a senha e o fator atual se existente. Proteja o segredo e confirme em dez minutos na mesma sessão.',
+  z.object({ secret: str }),
+  s.mfaStart,
+);
+auth(
+  'POST /mfa/confirm',
+  'Confirmar autenticador',
+  'Use o código da chave pendente. Guarde os oito códigos exibidos uma única vez. Encerra as sessões.',
+  z.object({ recoveryCodes: z.array(str).length(8) }),
+  s.mfaConfirm,
+);
+auth(
+  'POST /mfa/disable',
+  'Desativar segundo fator',
+  'Confirme senha e fator. Invalida os códigos e as sessões da conta.',
+  z.object({ disabled: bool }),
+  s.mfaStart,
+);
+const team = group('Equipe e permissões');
+team(
+  'GET /team',
+  'Listar equipe e cargos',
+  'Exige leitura de equipe. Use a versão do cargo ao editar.',
+  z.object({
+    roles: z.array(named.extend({ permissions: obj, version: num, linkedPatientsOnly: bool })),
+    staff: z.array(
+      profile.extend({ username: str, active: bool, pending: bool, roleId: id.nullable() }),
+    ),
+  }),
+);
+team(
+  'POST /roles',
+  'Criar cargo',
+  owner + ' Defina os níveis por módulo e o escopo de pacientes.',
+  saved,
+  s.roleSchema,
+);
+team(
+  'PUT /roles/{id}',
+  'Substituir permissões do cargo',
+  owner + ' Versão desatualizada gera 409. A alteração afeta todas as contas do cargo.',
+  saved,
+  s.roleSchema.extend({ version: num.positive() }),
+);
+team(
+  'POST /team',
+  'Convidar profissional',
+  owner + ' Entregue o código por canal privado. Válido por 24 horas.',
+  code.extend({ id }),
+  s.personSchema,
+);
+team(
+  'PUT /team/{id}',
+  'Alterar cargo e situação',
+  owner + ' Desativar encerra as sessões do funcionário.',
+  changed,
+  s.roleAssignment,
+);
+team(
+  'PUT /team/{id}/profile',
+  'Atualizar identificação profissional',
+  owner + ' A área filtra modelos. O cadastro não valida habilitação.',
+  changed,
+  s.profileSchema,
+);
+team(
+  'POST /team/{id}/reset',
+  'Redefinir acesso',
+  owner + ' Revoga as credenciais anteriores. Proteja o código retornado.',
+  code,
+);
+team(
+  'POST /team/{id}/revoke',
+  'Revogar todas as sessões da conta',
+  owner + ' Inclui a própria conta. Retorna quantas sessões foram removidas.',
+  z.object({ revoked: num }),
+);
+team(
+  'GET /professionals',
+  'Consultar diretório de profissionais',
+  'Leitura de agenda ou pacientes. Lista profissionais ativos com acesso a prontuários.',
+  z.array(profile),
+);
+team(
+  'GET /patients/{id}/links',
+  'Consultar vínculos clínicos',
+  owner + ' Retorna os identificadores dos profissionais.',
+  z.array(id),
+);
+team(
+  'PUT /patients/{id}/links',
+  'Substituir vínculos clínicos',
+  owner + ' Envie a lista completa. A remoção altera a visibilidade de prontuários.',
+  z.array(id),
+  z.array(id).max(100),
+);
+const admin = group('Gestão e auditoria');
+admin(
+  'GET /audit',
+  'Investigar acessos da clínica',
+  owner +
+    ' Filtre por paciente, profissional, recurso ou resultado. Até 50 eventos. A consulta também é auditada.',
+  page(
+    z.looseObject({
+      id: str,
+      createdAt: time,
+      action: str,
+      result: str,
+      resource: str.nullable(),
+      staffId: id.nullable(),
+    }),
+    str,
+  ),
+  s.auditQuery,
+);
+admin(
+  'POST /import/code',
+  'Autorizar migração do desktop',
+  owner + ' Exige base de atendimentos vazia. O código de 30 minutos substitui o anterior.',
+  code,
+);
+admin(
+  'POST /import',
+  'Importar base local',
+  'Bearer de importação. Versões 1 a 3, até 24 MiB e 30 mil registros. Uma falha reverte toda a operação. Retorna contagens por módulo.',
+  obj,
+  transfer,
+);
+admin(
+  'GET /reports',
+  'Contar cadastros por módulo',
+  'Leitura de relatórios e de cada módulo. Aplica escopo de pacientes e agenda.',
+  z.array(z.object({ module: str, count: num })),
+);
+admin(
+  'GET /reports/attendance',
+  'Consolidar frequência de atendimentos',
+  'Leitura de agenda e relatórios. Intervalo com fuso, início inclusivo e fim exclusivo, até 366 dias.',
+  z.object({
+    items: z.array(
+      z.object({ professionalId: id, professional: str, kind: str, status: str, count: num }),
+    ),
+  }),
+  s.attendanceQuery,
+);
+admin(
+  'GET /entries/{module}',
+  'Consultar registros do módulo',
+  entry + ' Até 100 registros por página.',
+  page(record),
+  s.listInput,
+);
+admin(
+  'POST /entries/{module}',
+  'Criar registro do módulo',
+  entry + ' Escolha em data o formato do módulo indicado no caminho.',
+  versioned,
+  s.createRecordInput.extend({ data }),
+);
+admin(
+  'PUT /entries/{module}/{id}',
+  'Atualizar registro com controle de versão',
+  entry + ' Prontuários e recebimentos não aceitam substituição. Releia após conflito.',
+  versioned,
+  s.recordInput.extend({
+    data: z.union([s.schemas.patients, s.schemas.schedule, s.schemas.billing, s.schemas.documents]),
+    version: num.positive(),
+  }),
+);
+const care = group('Atendimento e prontuário');
+care(
+  'GET /care/templates',
+  'Listar modelos por área',
+  'Leitura de prontuários. Use título e campos exatamente como devolvidos.',
+  z.array(z.looseObject({ title: str, fields: z.array(str) })),
+);
+care(
+  'GET /care/patients',
+  'Selecionar pacientes vinculados',
+  linked + ' Até 100 por página.',
+  page(named),
+  before,
+);
+care(
+  'GET /patients/{id}/encounters',
+  'Ler histórico assistencial',
+  'Leitura de prontuários. Sem vínculo o conjunto é vazio. Até 100 por página.',
+  page(record),
+  before,
+);
+care(
+  'POST /patients/{id}/encounters',
+  'Registrar atendimento estruturado',
+  'Escrita de prontuários e vínculo. Confira o modelo da área antes do envio. ' + write,
+  versioned,
+  s.encounterInput,
+);
+care(
+  'GET /patients/{id}/restricted-notes',
+  'Listar anotações restritas',
+  'Leitura de prontuários e vínculo. Apenas anotações da própria conta. Até 50 por página.',
+  page(record),
+  before,
+);
+care(
+  'POST /patients/{id}/restricted-notes',
+  'Registrar anotação privada ou adendo',
+  'Escrita de prontuários e vínculo. Use amendmentOf para adendo próprio. ' + write,
+  saved,
+  s.restrictedInput,
+);
+care(
+  'GET /patients/{id}/care-summary',
+  'Consultar alergias ou medicamentos',
+  linked + ' Use id para buscar uma versão anterior.',
+  z.object({ entry: item.nullable() }),
+  s.summaryQuery,
+);
+care(
+  'POST /patients/{id}/care-summary',
+  'Revisar alergias ou medicamentos',
+  linked + ' Envie previousId nulo na primeira revisão. ' + write,
+  saved,
+  s.summaryInput,
+);
+care(
+  'GET /patients/{id}/consents',
+  'Ler decisões de consentimento',
+  linked + ' Até 50 decisões por página.',
+  page(item),
+  before,
+);
+care(
+  'POST /patients/{id}/consents',
+  'Registrar concessão, recusa ou revogação',
+  linked + ' A decisão tem finalidade específica. ' + write,
+  saved,
+  s.consentInput,
+);
+care(
+  'GET /patients/{id}/observations',
+  'Listar medidas e invalidações',
+  linked + ' Até 50 por página. Preserve método e unidade ao comparar.',
+  page(item),
+  before,
+);
+care(
+  'POST /patients/{id}/observations',
+  'Registrar medida ou invalidar com motivo',
+  linked + ' Informe valor decimal como texto. ' + write,
+  saved,
+  s.observationInput,
+);
+care(
+  'GET /patients/{id}/care-reports',
+  'Consultar documentos clínicos',
+  reports + ' Até 25 por página.',
+  page(item.extend({ superseded: bool })),
+  before,
+);
+care(
+  'POST /patients/{id}/care-reports',
+  'Preparar, revisar ou registrar entrega',
+  reports + ' Escrita em ambos os módulos clínicos. Não assina digitalmente. ' + write,
+  saved,
+  s.reportInput,
+);
+care(
+  'POST /patients/{id}/care-reports/{reportId}/print',
+  'Preparar impressão auditada',
+  reports + ' A resposta é JSON. Confirme a autorização vigente quando houver diagnóstico.',
+  item,
+);
+const follow = group('Continuidade e grupos');
+follow(
+  'GET /care/follow-ups',
+  'Consultar fila e histórico',
+  linked +
+    ' Até 50 por página. Para histórico use taskId com patientId. Use after para o cursor seguinte.',
+  page(
+    item.extend({ taskId: id, patientId: id, assigneeId: id, state: str, dueDate: z.iso.date() }),
+  ),
+  s.followUpQuery,
+);
+follow(
+  'GET /patients/{id}/follow-up-team',
+  'Listar responsáveis elegíveis',
+  linked + ' Exige escrita. Retorna profissionais ativos e vinculados.',
+  z.array(named),
+);
+follow(
+  'POST /patients/{id}/follow-ups',
+  'Registrar pendência ou etapa de acompanhamento',
+  linked +
+    ' Exames, metas, encaminhamentos e retornos. Após criar informe previousId. Tentativas de contato não encerram o exame. ' +
+    write,
+  saved,
+  s.followUpInput,
+);
+follow(
+  'GET /care/groups',
+  'Listar grupos do autor',
+  groups + ' Até 20 por página.',
+  page(item.extend({ revision: num, members: z.array(obj) })),
+  before,
+);
+follow(
+  'POST /care/groups',
+  'Registrar atendimento coletivo',
+  groups +
+    ' De 2 a 30 participantes, até 1 MiB. Grava uma entrada individual por pessoa na mesma transação. ' +
+    write,
+  saved.extend({ count: num }),
+  s.groupSessionInput,
+);
+follow(
+  'GET /care/groups/{id}/amendments',
+  'Consultar adendos do grupo',
+  groups + ' Apenas autor. Até 20 por página, cursor numérico.',
+  page(item.extend({ version: num }), num),
+  z.object({ before: num.positive().max(2147483647).optional() }),
+);
+follow(
+  'POST /care/groups/{id}/amendments',
+  'Acrescentar adendo coletivo',
+  groups + ' Apenas autor. Informe expectedVersion, inicialmente zero. ' + write,
+  versioned,
+  s.groupAmendInput,
+);
+const studies = group('Pesquisa clínica');
+studies(
+  'GET /research',
+  'Listar protocolos e decisões',
+  research +
+    ' Até 50 versões. Sem protocolId retorna a última de cada projeto. Com protocolId retorna o histórico decrescente.',
+  page(
+    item.extend({
+      protocolId: id,
+      plan: obj,
+      status: z.enum(['pending', 'approved', 'rejected', 'suspended', 'closed']),
+      version: num,
+      event: researchInput,
+      author: str,
+    }),
+  ),
+  researchQuery,
+);
+studies(
+  'POST /research',
+  'Registrar protocolo, parecer ou acompanhamento',
+  research +
+    ' Escrita obrigatória. Não inclua participantes. Após register, envie previousId. Uma emenda volta a aguardar parecer. Encerramento definitivo. ' +
+    write,
+  saved.extend({ protocolId: id }),
+  researchInput,
+);
+export const clinicalDocs = docs;
