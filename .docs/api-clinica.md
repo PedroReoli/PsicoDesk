@@ -118,6 +118,8 @@ Em Medicina e Psiquiatria, use `Consulta médica` e `Retorno médico`. Selecione
 
 Para Psicologia, os modelos guiados são `Planejamento da avaliação psicológica`, `Avaliação psicológica` e `Devolutiva psicológica`. O campo `Etapa da avaliação` controla a síntese, as pendências, o motivo da interrupção e a devolutiva. O conteúdo de `encounters` é compartilhado com a equipe vinculada autorizada. Use o fluxo privado de relatórios para registrar a entrega ao destinatário.
 
+Para Fisioterapia e Terapia ocupacional, consulte o catálogo ao trocar de perfil. As etapas de avaliação e plano, sessão, reavaliação e encerramento exigem a indicação de estágio. Uma sessão impedida exclui procedimentos e resposta. Não envie campos ocultos de uma escolha anterior. No Swagger de `POST /patients/{id}/encounters`, selecione o exemplo de sessão parcial ou de transferência conforme a área da conta. Use `/patients/:id/care-reports` para as minutas privadas com título da área e permissão de relatórios clínicos.
+
 Exemplo de sessão impedida em `POST /patients/:id/encounters`
 
 ```json
