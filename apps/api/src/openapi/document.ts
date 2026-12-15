@@ -328,6 +328,43 @@ function requestContent(key: string, input: z.ZodType) {
             },
           },
         },
+        enfermagem: {
+          summary: 'Enfermeiro com implementação programada',
+          value: {
+            ...base,
+            requestId: '60000000-0000-4000-8000-000000000001',
+            template: 'Consulta de enfermagem',
+            fields: {
+              'Demanda e informações subjetivas': 'Relato fictício',
+              'Exame, observações e medidas com unidades': 'Achados de teste',
+              'Diagnósticos de enfermagem e prioridades': 'Avaliação profissional fictícia',
+              'Resultados esperados e critérios de avaliação': 'Metas de teste',
+              'Prescrição de enfermagem e responsáveis':
+                'Prescrição fictícia documentada pela equipe de teste',
+              'Implementação nesta consulta': 'Programada',
+              'Pendências, responsáveis e prazo': 'Revisão combinada no retorno',
+              'Evolução, avaliação dos resultados e revisão do plano': 'Acompanhamento programado',
+              'Orientações ao paciente, responsável ou cuidador': 'Orientações fictícias',
+            },
+          },
+        },
+        checagem: {
+          summary: 'Técnico ou auxiliar com cuidado recusado e comunicação à supervisão',
+          value: {
+            ...base,
+            requestId: '60000000-0000-4000-8000-000000000002',
+            template: 'Checagem de cuidados sob supervisão',
+            fields: {
+              'Enfermeiro supervisor e referência da orientação':
+                'Equipe fictícia e plano de teste',
+              'Referência da prescrição e cuidado previsto': 'Referência sintética',
+              'Execução do cuidado': 'Recusado',
+              'Motivo, comunicação e providências': 'Recusa informada ao supervisor de teste',
+              Intercorrências: 'Não observadas',
+              'Pendências e continuidade do cuidado': 'Reavaliação agendada',
+            },
+          },
+        },
         odontologia: {
           summary: 'Odontologia com registro de faces e dentição mista',
           value: {

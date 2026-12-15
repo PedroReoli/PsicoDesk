@@ -181,7 +181,8 @@ team(
 team(
   'PUT /team/{id}/profile',
   'Atualizar identificação profissional',
-  owner + ' A área filtra modelos. O cadastro não valida habilitação.',
+  owner +
+    ' A área filtra modelos. Use a categoria específica de Enfermagem em discipline. Enfermagem sem categoria é um perfil legado sem acesso aos modelos de diagnóstico e prescrição. O cadastro não valida habilitação.',
   changed,
   s.profileSchema,
 );
@@ -334,7 +335,7 @@ care(
 care(
   'POST /patients/{id}/encounters',
   'Registrar atendimento estruturado',
-  'Escrita de prontuários e vínculo. Consulte GET /clinic/api/care/templates com a mesma sessão antes do envio. Em reabilitação, informe supervisão quando houver estágio e omita intervenções de sessões impedidas. ' +
+  'Escrita de prontuários e vínculo. Consulte GET /clinic/api/care/templates com a mesma sessão antes do envio. Em Enfermagem, consulte a categoria ativa e inclua a supervisão para técnico ou auxiliar. Em reabilitação, informe supervisão quando houver estágio e omita intervenções de sessões impedidas. ' +
     write,
   versioned,
   s.encounterInput,

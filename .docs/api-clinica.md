@@ -120,6 +120,10 @@ Para Psicologia, os modelos guiados são `Planejamento da avaliação psicológi
 
 Para Fisioterapia e Terapia ocupacional, consulte o catálogo ao trocar de perfil. As etapas de avaliação e plano, sessão, reavaliação e encerramento exigem a indicação de estágio. Uma sessão impedida exclui procedimentos e resposta. Não envie campos ocultos de uma escolha anterior. No Swagger de `POST /patients/{id}/encounters`, selecione o exemplo de sessão parcial ou de transferência conforme a área da conta. Use `/patients/:id/care-reports` para as minutas privadas com título da área e permissão de relatórios clínicos.
 
+Para Enfermagem, o titular define `discipline` em `PUT /team/:id/profile`. Os valores são `Enfermagem (enfermeiro)`, `Enfermagem (técnico)` e `Enfermagem (auxiliar)`. O valor anterior `Enfermagem` é aceito para compatibilidade e não habilita o modelo Processo de enfermagem. Consulte novamente `GET /care/templates` após mudança da categoria. A área vem da conta autenticada, separada das permissões do cargo e dos vínculos. Cada gravação estruturada precisa corresponder ao catálogo dessa conta. O histórico preserva a identificação registrada no momento do atendimento.
+
+No Swagger, veja os exemplos `enfermagem` e `checagem` em `POST /patients/{id}/encounters`. O segundo é compartilhado entre técnico e auxiliar. Para `Parcial`, envie o cuidado realizado e as providências. Para `Recusado` ou `Não realizado`, omita o campo de execução e descreva a ocorrência no campo de motivo. Os campos livres não conferem a categoria ou a identidade do supervisor. Não há nova rota para emissão de prescrição.
+
 Nos modelos guiados de Odontologia, `GET /care/templates` identifica o campo especial por `widget: "odontogram"`. Quando aplicável, envie `fields.Odontograma` como texto, com uma linha por número FDI e separadores literais. O Swagger oferece o exemplo completo de dentição mista em `POST /patients/{id}/encounters`.
 
 ```text
