@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { validateProvisioning } from './provisioningValidation.ts';
+import { validateProvisioning, validateClinic, validateDesktop } from './provisioningValidation.ts';
 const valid = {
   serverUrl: 'http://127.0.0.1:3000',
   clinicId: '11111111-1111-4111-8111-111111111111',
@@ -24,4 +24,13 @@ describe('validateProvisioning', () => {
   it('exige HTTPS em produção', () => {
     assert.throws(() => validateProvisioning(valid, false), /HTTPS/);
   });
+});
+
+it('permite avançar sem pedir credenciais das etapas seguintes', () => {
+  const partial = { ...valid, syncKeyHex: '', peerDeviceId: '' };
+  assert.doesNotThrow(() => validateClinic(partial, true));
+  assert.throws(() => validateDesktop(partial));
+  assert.doesNotThrow(() => validateDesktop({ ...valid, syncKeyHex: '' }));
+  assert.throws(() => validateProvisioning({ ...valid, syncKeyHex: '' }, true));
+  assert.throws(() => validateClinic({ ...valid, enrollmentToken: '' }, true));
 });

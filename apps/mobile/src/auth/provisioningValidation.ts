@@ -16,7 +16,7 @@ export interface ProvisioningInput {
 }
 const roles = new Set<MobileRole>(['owner', 'admin', 'psychologist', 'receptionist', 'finance']);
 const development = typeof __DEV__ !== 'undefined' && __DEV__;
-export function validateProvisioning(input: ProvisioningInput, allowHttp = development) {
+export function validateClinic(input: ProvisioningInput, allowHttp = development) {
   const serverUrl = normalizeApiUrl(input.serverUrl, allowHttp);
   if (!serverUrl) throw new Error('Informe uma URL HTTPS válida do servidor.');
   if (!uuid.test(input.clinicId)) throw new Error('O identificador da clínica é inválido.');
@@ -26,17 +26,24 @@ export function validateProvisioning(input: ProvisioningInput, allowHttp = devel
   if (deviceName.length < 2 || deviceName.length > 100)
     throw new Error('Informe um nome de dispositivo válido.');
   if (!roles.has(input.role)) throw new Error('O papel do dispositivo é inválido.');
+  return { serverUrl, deviceName };
+}
+export function validateDesktop(input: ProvisioningInput) {
+  if (!uuid.test(input.peerDeviceId))
+    throw new Error('O identificador do dispositivo pareado é inválido.');
+  if (!/^[A-Za-z0-9+/]{43}=$/.test(input.trustedPeerPublicKey))
+    throw new Error('A chave pública do computador é inválida.');
+  if (!/^[0-9a-f]{64}$/i.test(input.trustedPeerFingerprint))
+    throw new Error('A impressão digital do computador é inválida.');
+}
+export function validateProvisioning(input: ProvisioningInput, allowHttp = development) {
+  const { serverUrl, deviceName } = validateClinic(input, allowHttp);
+  validateDesktop(input);
   if (!/^[0-9a-f]{64}$/i.test(input.syncKeyHex))
     throw new Error('A chave de sincronização deve ter 64 caracteres hexadecimais.');
   const syncKeyId = input.syncKeyId.trim();
   if (!/^[A-Za-z0-9._:-]{1,128}$/.test(syncKeyId))
     throw new Error('O identificador da chave é inválido.');
-  if (!uuid.test(input.peerDeviceId))
-    throw new Error('O identificador do dispositivo pareado é inválido.');
-  if (!/^[A-Za-z0-9+/]{43}=$/.test(input.trustedPeerPublicKey))
-    throw new Error('A chave pública do peer é inválida.');
-  if (!/^[0-9a-f]{64}$/i.test(input.trustedPeerFingerprint))
-    throw new Error('O fingerprint do peer é inválido.');
   return { ...input, serverUrl, deviceName, syncKeyHex: input.syncKeyHex.toLowerCase(), syncKeyId };
 }
 export function parseCredentials(value: unknown): DeviceCredentials {
