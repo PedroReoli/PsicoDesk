@@ -102,6 +102,21 @@ Os modelos tomam como referência a [Resolução CFM 2.057/2013, páginas 27 e 2
 4. A aplicação verifica o campo de diagnóstico ao gravar, revisar e solicitar a impressão. Para o mesmo paciente, destinatário e finalidade, considera a decisão específica mais recente pela data da decisão e depois pela ordem de registro. Recusa posterior, revogação da concessão selecionada ou expiração impedem seu uso. A validade desse controle inclui o último dia no fuso UTC−03. A lista geral de consentimentos usa o dia local do dispositivo. Se a autorização mudou, confira o histórico e crie uma nova versão. O diagnóstico não é preenchido automaticamente.
 5. Revise todos os textos. O sistema não detecta diagnóstico inserido manualmente na narrativa nem impede cópias externas. Confira novamente a autorização antes da entrega. A assinatura é externa. O registro de uma entrega já realizada preserva a versão correspondente e não concede nova autorização de impressão.
 
+## Da entrevista ao encerramento em psicoterapia
+
+Na área de Psicoterapia, Psicologia, Medicina ou Psiquiatria, abra o prontuário do paciente e escolha o modelo adequado. A oferta do modelo não atesta qualificação nem libera documentos de outra profissão. As referências do [CFP sobre a prática da psicoterapia](https://site.cfp.org.br/wp-content/uploads/2025/08/Psicoterapia_WEB.pdf) e sobre [registro documental](https://satepsi.cfp.org.br/docs/ResolucaoCFP0012009.pdf) orientam a aplicação em Psicologia. As outras profissões devem conferir suas próprias normas.
+
+1. Em **Entrevista inicial de psicoterapia**, resuma a demanda, os objetivos, os recursos de apoio e os limites de sigilo discutidos. Registre a participação de responsável quando aplicável. Uma referência à autorização ou o planejamento do atendimento não concedem autorização. Confira a documentação e use **Consentimentos** para decisões que a aplicação contempla.
+2. Em **Evolução em psicoterapia**, descreva somente a síntese pertinente à continuidade do cuidado. Uma sessão interrompida pede o registro das circunstâncias e providências. Se houver comunicação com a rede, diferencie o que foi feito do que ficou combinado. Cadastre as pendências separadamente em Acompanhamento. O modelo livre **Sessão de psicoterapia** continua disponível.
+3. Em **Revisão do plano de psicoterapia**, confronte os objetivos com a evolução observada e a percepção da pessoa. Registre os ajustes ou a preparação para o encerramento. Esses três modelos, quando remotos, pedem plataforma, privacidade e alternativa em caso de interrupção. Não registre credenciais, links ou transcrições.
+4. Em **Encerramento de psicoterapia**, diferencie conclusão acordada, interrupção, perda de contato e transferência. Documente as providências pertinentes. O registro não encerra automaticamente o cadastro, as metas nem os horários da agenda.
+
+### Prévia da evolução compartilhada
+
+Antes de salvar uma nova evolução de qualquer área, abra **Conferir texto compartilhado**. O texto é composto no dispositivo e inclui o complemento livre, inclusive após mudar o modelo. Confira esse complemento e os dados de terceiros. A edição fecha a prévia e apaga o texto exibido. Reabra para conferir a versão atual. O horário do portal aparece em UTC com sufixo `Z`, enquanto o desktop exibe o fuso local.
+
+O botão de salvar continua separado. A prévia não inclui anotações restritas, não grava rascunhos e não faz triagem automática de conteúdo sensível. Se precisar registrar informação exclusiva do autor, use **Minhas anotações restritas** e confira a política da clínica. As correções posteriores são feitas por adendo.
+
 ## Avaliação psicológica e devolutiva
 
 Selecione o perfil **Psicologia**. Os três modelos abaixo ficam no prontuário compartilhado. Registre apenas o que a equipe vinculada precisa saber. Evite itens de testes, respostas, protocolos e conteúdo privativo. O Healthly não avalia a adequação dos instrumentos e não consulta o SATEPSI automaticamente.
