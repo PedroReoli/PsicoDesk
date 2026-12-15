@@ -43,6 +43,7 @@ try {
     }
     if (root.endsWith('dist')) {
       await checkDesktopRole(page);
+      await checkDesktopFinance(page);
       await checkDesktopHistory(page);
     }
     if (root.endsWith('clinic-web')) {
@@ -529,6 +530,22 @@ async function checkDesktopRole(page) {
           contentHash: 'abc123',
           body: 'Entrevista inicial',
         };
+        if (command === 'login' && args.input.username === 'billing')
+          return {
+            token: 'test',
+            expiresAt: new Date(Date.now() + 600000).toISOString(),
+            user: { id: 'billing', role: 'finance', displayName: 'Financeiro de teste' },
+            localRole: {
+              name: 'Cobrança',
+              policy: {
+                patients: 'none',
+                records: 'none',
+                finance: 'write',
+                schedule: 'none',
+                documents: 'none',
+              },
+            },
+          };
         if (command === 'login' && args.input.username === 'clinical')
           return {
             token: 'test',
@@ -568,6 +585,21 @@ async function checkDesktopRole(page) {
             return null;
           case 'get_dashboard_report':
             return { appointmentsToday: [], sessionsThisMonth: 2, occupancyPercent: 25 };
+          case 'list_charges':
+            return [
+              {
+                id: 'c1',
+                patientName: 'Paciente de teste',
+                description: 'Atendimento',
+                amountMinor: 12000,
+                paidMinor: 3000 + (window.payment ?? 0),
+                dueDate: '2020-01-01',
+                status: 'overdue',
+              },
+            ].filter((item) => !args.status || item.status === args.status);
+          case 'register_payment':
+            window.payment = args.input.amountMinor;
+            return null;
           case 'list_patient_options':
             return [{ id: 'p1', displayName: 'Paciente de teste' }];
           case 'care_summary':
@@ -645,6 +677,29 @@ async function checkDesktopRole(page) {
   await page.getByText('Agenda livre hoje').waitFor();
   assert.deepEqual(await page.evaluate(() => window.unexpectedCommands), []);
   console.log('Desktop com leitura da agenda e acesso direto bloqueado');
+}
+
+async function checkDesktopFinance(page) {
+  await page.reload();
+  await page.locator('input').first().fill('billing');
+  await page.locator('input[type=password]').fill('senha-ficticia');
+  await page.locator('button[type=submit]').click();
+  await page.getByRole('link', { name: 'Financeiro', exact: true }).click();
+  await page.getByText(/Saldo R.\s90,00/).waitFor();
+  for (const width of [768, 1024, 1440]) {
+    await resize(page, width);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  }
+  await page.getByRole('button', { name: 'Registrar recebimento' }).click();
+  await page.getByLabel('Valor recebido').fill('10.50');
+  await page.getByText(/restarão R.\s79,50/).waitFor();
+  await page.getByRole('button', { name: 'Confirmar recebimento' }).click();
+  await page.getByText(/Saldo R.\s79,50/).waitFor();
+  assert.equal(await page.evaluate(() => window.payment), 1050);
+  await page.getByRole('button', { name: 'Cancelado', exact: true }).click();
+  await page.getByText('Nenhum lançamento', { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.unexpectedCommands), []);
+  console.log('Desktop com pagamento parcial e filtro de cancelamentos');
 }
 
 async function checkDesktopHistory(page) {

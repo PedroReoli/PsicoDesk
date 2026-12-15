@@ -3,7 +3,7 @@ import { Button } from '../../../design-system/primitives/Button';
 import { Input } from '../../../design-system/primitives/Input';
 import { OptionPicker } from '../../../shared/components/OptionPicker';
 import { useDirectoryOptions } from '../../../shared/hooks/useDirectoryOptions';
-import { parseCurrencyToMinor, type ChargeInput } from '../types/finance.types';
+import { formatCurrency, parseCurrencyToMinor, type ChargeInput } from '../types/finance.types';
 import styles from '../styles/finance.module.css';
 export function ChargeForm({ onSubmit }: { onSubmit: (input: ChargeInput) => Promise<void> }) {
   const patients = useDirectoryOptions('patients');
@@ -17,7 +17,7 @@ export function ChargeForm({ onSubmit }: { onSubmit: (input: ChargeInput) => Pro
     event.preventDefault();
     const amountMinor = parseCurrencyToMinor(amount);
     if (amountMinor <= 0) {
-      setError('Informe um valor maior que zero.');
+      setError('Use um valor positivo, como 120,50.');
       return;
     }
     setSaving(true);
@@ -61,6 +61,13 @@ export function ChargeForm({ onSubmit }: { onSubmit: (input: ChargeInput) => Pro
         inputMode="decimal"
         required
       />
+      {amount && (
+        <output aria-live="polite">
+          {parseCurrencyToMinor(amount) > 0
+            ? `Total da cobrança · ${formatCurrency(parseCurrencyToMinor(amount))}`
+            : 'Use um valor positivo, como 120,50.'}
+        </output>
+      )}
       <Input
         label="Vencimento"
         type="date"

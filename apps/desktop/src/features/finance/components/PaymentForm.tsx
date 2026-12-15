@@ -31,9 +31,10 @@ export function PaymentForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const amountMinor = parseCurrencyToMinor(amount);
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    const amountMinor = parseCurrencyToMinor(amount);
+
     if (amountMinor <= 0 || amountMinor > balanceMinor) {
       setError(`Informe um valor entre R$ 0,01 e ${formatCurrency(balanceMinor)}.`);
       return;
@@ -60,6 +61,15 @@ export function PaymentForm({
         inputMode="decimal"
         required
       />
+      <output aria-live="polite">
+        {amountMinor <= 0
+          ? 'Informe o valor da parcela, por exemplo 120,50.'
+          : amountMinor > balanceMinor
+            ? 'O valor supera o saldo da cobrança.'
+            : amountMinor === balanceMinor
+              ? 'Este pagamento quita a cobrança.'
+              : `Após esta parcela, restarão ${formatCurrency(balanceMinor - amountMinor)}.`}
+      </output>
       <Input
         label="Data e hora"
         type="datetime-local"

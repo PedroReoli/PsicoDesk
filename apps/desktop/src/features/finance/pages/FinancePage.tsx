@@ -8,7 +8,12 @@ import { Badge } from '../../../design-system/primitives/Badge';
 import { ChargeForm } from '../components/ChargeForm';
 import { PaymentForm } from '../components/PaymentForm';
 import { useCharges } from '../hooks/useCharges';
-import { formatCurrency, type Charge, type ChargeStatus } from '../types/finance.types';
+import {
+  formatCurrency,
+  summarizeCharges,
+  type Charge,
+  type ChargeStatus,
+} from '../types/finance.types';
 import styles from '../styles/finance.module.css';
 const labels = {
   pending: 'Pendente',
@@ -24,16 +29,17 @@ export default function FinancePage() {
   const [panel, setPanel] = useState(false);
   const [paymentCharge, setPaymentCharge] = useState<Charge | null>(null);
   const { charges, loading, error, reload, create, registerPayment } = useCharges(filter);
-  const summary = useMemo(
-    () => charges.reduce((total, item) => total + item.amountMinor, 0),
-    [charges],
-  );
+  const summary = useMemo(() => summarizeCharges(charges), [charges]);
   return (
     <section className={styles.page}>
       <PageHeader
         eyebrow="Gestão"
         title="Financeiro"
-        description="Cobranças e recebimentos sem acesso ao conteúdo clínico."
+        description={
+          canWrite
+            ? 'Crie uma cobrança e registre cada parcela quando o pagamento chegar.'
+            : 'Consulte os saldos por situação. Seu cargo permite apenas leitura.'
+        }
         actions={
           <Button
             disabled={!canWrite}
@@ -45,20 +51,11 @@ export default function FinancePage() {
           </Button>
         }
       />
-      <div className={styles.summary}>
-        <div>
-          <span>Total exibido</span>
-          <strong>{formatCurrency(summary)}</strong>
-        </div>
-        <div>
-          <span>Lançamentos</span>
-          <strong>{charges.length}</strong>
-        </div>
-      </div>
       <div className={styles.filters}>
-        {([undefined, 'pending', 'overdue', 'paid'] as const).map((value) => (
+        {([undefined, 'pending', 'overdue', 'paid', 'cancelled'] as const).map((value) => (
           <Button
             key={value ?? 'all'}
+            aria-pressed={filter === value}
             variant={filter === value ? 'primary' : 'ghost'}
             onClick={() => {
               setFilter(value);
@@ -92,6 +89,26 @@ export default function FinancePage() {
         />
       ) : (
         <div className={styles.list}>
+          <div className={styles.summary} aria-live="polite">
+            <div>
+              <span>A receber</span>
+              <strong>{formatCurrency(summary.remaining)}</strong>
+            </div>
+            <div>
+              <span>Do saldo, em atraso</span>
+              <strong>{formatCurrency(summary.overdue)}</strong>
+            </div>
+            <div>
+              <span>Já recebido</span>
+              <strong>{formatCurrency(summary.received)}</strong>
+            </div>
+          </div>
+          <p className={styles.note}>
+            {charges.length} {charges.length === 1 ? 'lançamento exibido' : 'lançamentos exibidos'}{' '}
+            · Totais da seleção, sem cancelados.
+            {charges.length === 500 &&
+              ' Limite de 500 por filtro, em ordem de vencimento decrescente.'}
+          </p>
           {charges.map((charge) => (
             <article key={charge.id} className={styles.charge}>
               <div>
@@ -101,7 +118,18 @@ export default function FinancePage() {
                   {new Date(`${charge.dueDate}T12:00:00`).toLocaleDateString('pt-BR')}
                 </p>
               </div>
-              <strong>{formatCurrency(charge.amountMinor)}</strong>
+              <div>
+                <strong>{formatCurrency(charge.amountMinor)}</strong>
+                {charge.paidMinor > 0 &&
+                  charge.status !== 'paid' &&
+                  charge.status !== 'cancelled' && (
+                    <p>
+                      Recebido {formatCurrency(charge.paidMinor)}
+                      <br />
+                      Saldo {formatCurrency(charge.amountMinor - charge.paidMinor)}
+                    </p>
+                  )}
+              </div>
               <Badge
                 tone={
                   charge.status === 'paid'
@@ -131,7 +159,7 @@ export default function FinancePage() {
       <RightPanel
         open={panel}
         title="Nova cobrança"
-        description="Valores são armazenados em centavos para preservar precisão."
+        description="Escolha o paciente, informe o valor total e defina o vencimento. Evite detalhes clínicos na descrição."
         onClose={() => {
           setPanel(false);
         }}
@@ -139,6 +167,7 @@ export default function FinancePage() {
         <ChargeForm
           onSubmit={async (input) => {
             await create(input);
+            setFilter(undefined);
             setPanel(false);
           }}
         />
