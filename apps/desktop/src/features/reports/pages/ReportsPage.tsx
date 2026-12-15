@@ -60,14 +60,16 @@ export default function ReportsPage() {
                     formatted: String(data.sessionsThisMonth),
                   }}
                 />
-                <MetricBar
-                  metric={{
-                    label: 'Pacientes ativos',
-                    value: data.activePatients,
-                    maximum: Math.max(data.activePatients, 80),
-                    formatted: String(data.activePatients),
-                  }}
-                />
+                {session?.localRole?.policy.patients !== 'none' && (
+                  <MetricBar
+                    metric={{
+                      label: 'Pacientes ativos',
+                      value: data.activePatients,
+                      maximum: Math.max(data.activePatients, 80),
+                      formatted: String(data.activePatients),
+                    }}
+                  />
+                )}
                 <MetricBar
                   metric={{
                     label: 'Conclusão da agenda',
