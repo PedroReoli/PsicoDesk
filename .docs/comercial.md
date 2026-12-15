@@ -15,6 +15,8 @@ O primeiro comando cria o banco e um par Ed25519. A inicialização recusa subst
 
 ## Rotina mensal
 
+Execute `npm run comercial -- gerenciar` para abrir o painel interativo no terminal. O menu pede o preço em reais e confirma recebimentos e encerramentos com `SIM`. O modo de comandos abaixo usa centavos.
+
 Exemplo fictício para uma assinatura de R$ 120,00 iniciada hoje. Os planos aceitos são `local`, `clinica` e `premium`.
 
 ```sh

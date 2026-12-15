@@ -32,7 +32,8 @@ Consulte [prontidão de produção](production-readiness.md) e [limites dos docu
 - [x] Orientações por cargo na visão geral do desktop e nos módulos do portal, com teste de teclado.
 - [x] Guia de manutenção, build e deploy para agentes em [AI.md](../AI.md).
 - [x] Gestão comercial independente do banco clínico, mensalidades com baixa manual, painel exportável e licença de serviço assinada para ativação offline.
-- [ ] Painel administrativo interativo, cobrança por provedor, conciliação de eventos e gestão dos benefícios contratados.
+- [x] Painel comercial interativo no terminal com confirmação de ações.
+- [ ] Cobrança por provedor, conciliação de eventos e gestão dos benefícios contratados.
 - [ ] Portal do paciente, reserva de horário online, preferências de comunicação, lembretes WhatsApp e teleconsulta.
 - [ ] Atualizador assinado, distribuição nativa e conferência de recuperação em estações de teste.
 - [ ] Assinatura de documentos clínicos, integração TISS e RNDS, ampliação dos protocolos de pesquisa e exemplos de integração da API.

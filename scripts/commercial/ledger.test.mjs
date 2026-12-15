@@ -95,3 +95,28 @@ test('relatório separa vencidas, liquidadas e futuras', async () => {
     db.close();
   }
 });
+test('menu converte reais em centavos e respeita cancelamentos', async () => {
+  const { manage } = await import('./menu.mjs');
+  const inputs = [
+    '1',
+    'teste',
+    'premium',
+    '89,5',
+    '',
+    'SIM',
+    '3',
+    'fatura',
+    'não',
+    '7',
+    'teste',
+    '',
+    '0',
+  ];
+  const calls = [];
+  await manage({
+    ask: async () => inputs.shift(),
+    display: () => {},
+    execute: (...args) => calls.push(args),
+  });
+  assert.deepEqual(calls, [['cadastrar', ['teste', 'premium', '8950']]]);
+});

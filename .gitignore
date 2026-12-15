@@ -9,3 +9,8 @@ node_modules/
 /packages/*/dist/
 /apps/desktop/dist/
 /apps/desktop/coverage/
+
+# Material do emissor comercial
+issuer.pem
+commercial.sqlite*
+.healthly-commercial/

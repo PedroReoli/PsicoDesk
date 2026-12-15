@@ -1,3 +1,4 @@
+import { interactive } from './menu.mjs';
 import { panel } from './panel.mjs';
 import { generateKeyPairSync, createPublicKey } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, lstatSync, existsSync } from 'node:fs';
@@ -11,6 +12,7 @@ const store = join(dir, 'commercial.sqlite');
 const save = (path, content) => writeFileSync(path, content, { mode: 0o600, flag: 'wx' });
 const help = `Healthly • Gestão comercial
   iniciar
+  gerenciar
   chave-publica
   relatorio ARQUIVO_HTML
   cadastrar CLIENTE local|clinica|premium CENTAVOS [AAAA-MM-DD]
@@ -21,7 +23,7 @@ const help = `Healthly • Gestão comercial
   emitir CLIENTE INSTALACAO ARQUIVO
   validar INSTALACAO ARQUIVO CHAVE_PUBLICA
   historico`;
-function run() {
+function run(command, args) {
   if (!command || command === 'ajuda') return console.log(help);
   if (command === 'validar' && args.length === 3) {
     const publicKey = createPublicKey(readFileSync(args[2]));
@@ -112,7 +114,8 @@ function run() {
   }
 }
 try {
-  run();
+  if (command === 'gerenciar' && !args.length) await interactive(run);
+  else run(command, args);
 } catch (error) {
   console.error(
     error.code === 'ENOENT'
