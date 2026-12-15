@@ -1,4 +1,4 @@
-# Documentação PsicoDesk
+# Documentação Healthly
 
 Guia de navegação para desenvolvedores, operadores e futuras IAs.
 
@@ -38,7 +38,7 @@ Guia de navegação para desenvolvedores, operadores e futuras IAs.
 ### Outros
 
 - [relatorio-melhorias.md](relatorio-melhorias.md) — relatório anterior de riscos e propostas
-- [reference/psicodesk-sdd.png](reference/psicodesk-sdd.png) — diagrama visual do SDD
+- [reference/healthly-sdd.png](reference/healthly-sdd.png) — diagrama visual do SDD
 
 ## Convenções
 

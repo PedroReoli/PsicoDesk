@@ -1,6 +1,8 @@
-# PsicoDesk — Documentação do Sistema
+# Healthly — Documentação do Sistema
 
-Documentação completa para desenvolvedores, operadores e IAs que trabalham com o PsicoDesk.
+[Atendimento multiprofissional](cuidado-multiprofissional.md) · [API clínica e auditoria](api-clinica.md)
+
+Documentação completa para desenvolvedores, operadores e IAs que trabalham com o Healthly.
 
 ## Índice
 
@@ -19,7 +21,7 @@ Documentação completa para desenvolvedores, operadores e IAs que trabalham com
 
 ## Visão Geral
 
-PsicoDesk é um sistema de gestão para clínicas de psicologia com sincronização E2E criptografada.
+Healthly é um sistema de gestão para clínicas multiprofissionais de saúde com sincronização E2E criptografada.
 
 ### Pilares
 

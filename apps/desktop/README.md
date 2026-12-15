@@ -1,13 +1,13 @@
-# PsicoDesk Desktop
+# Healthly Desktop
 
-Aplicativo desktop para clínicas de psicologia, desenvolvido com Tauri + React + TypeScript.
+Aplicativo desktop para clínicas multiprofissionais de saúde, desenvolvido com Tauri + React + TypeScript.
 
 ## Stack
 
 - **Runtime**: Tauri 2.x (Rust backend + WebView frontend)
 - **Frontend**: React 19, TypeScript, Vite
 - **UI**: CSS custom properties (design system próprio)
-- **Sync**: Protocolo E2E criptografado com Ed25519 + AES-256-GCM via `@psicodesk/sync-protocol`
+- **Sync**: Protocolo E2E criptografado com Ed25519 + AES-256-GCM via `@healthly/sync-protocol`
 
 ## Estrutura
 
@@ -54,6 +54,6 @@ A cópia interna contém o banco local. Exporte um backup portátil cifrado para
 ## Build
 
 ```sh
-npm run build --workspace @psicodesk/desktop
-npm run tauri build --workspace @psicodesk/desktop
+npm run build --workspace @healthly/desktop
+npm run tauri build --workspace @healthly/desktop
 ```

@@ -1,4 +1,4 @@
-# Operação do PsicoDesk
+# Operação do Healthly
 
 ## Publicar a API na VPS
 
@@ -6,9 +6,9 @@ Use o [guia rápido de publicação](deploy-rapido.md) para preparar um host nov
 
 1. Execute o workflow **Publicar imagem da API** em `main`. Ele constrói e verifica a imagem com PostgreSQL, um bucket de teste e um fluxo cifrado. Use a referência `ghcr.io/...@sha256:...` exibida no resumo.
 2. Na VPS Linux, instale Bash, Docker Compose, curl, flock, um cliente PostgreSQL da mesma versão principal do banco, age e rclone. Dê ao usuário de operação acesso ao Docker e mantenha PostgreSQL e o bucket privados. Use credenciais distintas para a API, para migrations e para leitura de backup.
-3. Execute `bash apps/api/ops/scripts/bootstrap-vps.sh install` na raiz do checkout autorizado para preparar `/srv/psicodesk-api/ops`. Preencha `compose.vps.yaml`, `Caddyfile`, `.env.production` e `.release.env`. O instalador preserva os arquivos de configuração existentes. Configure o domínio, a rede do proxy, o HTTPS do S3 e o acesso do host ao GHCR.
+3. Execute `bash apps/api/ops/scripts/bootstrap-vps.sh install` na raiz do checkout autorizado para preparar `/srv/healthly-api/ops`. Preencha `compose.vps.yaml`, `Caddyfile`, `.env.production` e `.release.env`. O instalador preserva os arquivos de configuração existentes. Configure o domínio, a rede do proxy, o HTTPS do S3 e o acesso do host ao GHCR.
 4. Configure um serviço libpq no `pg_service.conf` e sua credencial no `pgpass`. O serviço `PGSERVICE` deve apontar para o mesmo banco usado em `DATABASE_URL` e, se separada, `MIGRATION_DATABASE_URL`. Use TLS com verificação de certificado nessa conexão. Configure os remotes rclone e o destinatário age. Guarde a chave privada age no cofre de recuperação.
-5. Valide primeiro com `deploy-from-ci.sh --dry-run "$IMAGE"`. Para um banco novo, execute `FIRST_DEPLOY_EMPTY_DATABASE=1 deploy-from-ci.sh "$IMAGE"`; a migration confirma que esse banco está vazio. Para uma atualização, execute `deploy-from-ci.sh "$IMAGE"`. Use os caminhos dos scripts em `/srv/psicodesk-api/ops/scripts`.
+5. Valide primeiro com `deploy-from-ci.sh --dry-run "$IMAGE"`. Para um banco novo, execute `FIRST_DEPLOY_EMPTY_DATABASE=1 deploy-from-ci.sh "$IMAGE"`; a migration confirma que esse banco está vazio. Para uma atualização, execute `deploy-from-ci.sh "$IMAGE"`. Use os caminhos dos scripts em `/srv/healthly-api/ops/scripts`.
 
 Em atualizações, o deploy abre uma sessão PostgreSQL com `PGSERVICE` e exporta um snapshot. Um lock aleatório dessa sessão só é visível em conexões ao mesmo banco no mesmo servidor. O candidato confere esse lock com as conexões da API e de migration antes da cópia. O `pg_dump` importa o snapshot. Depois da restauração de ensaio e da confirmação no cofre, o migrador reconfirma o lock na mesma conexão que aplica o schema. Divergência ou perda da sessão interrompe a operação. O deploy exige uma imagem com `dist/deploy-migrate.js`, o entrypoint que comprova suporte ao guard. Use `rollback.sh` para retornar a uma imagem anterior compatível. A origem precisa ser o PostgreSQL primário com conexão de sessão, inclusive quando as credenciais de leitura e DDL são distintas.
 
@@ -16,7 +16,7 @@ O deploy registra o digest anterior, publica a API e testa `/ready` por HTTPS. C
 
 Para acionar pela interface do GitHub, configure os ambientes `staging` e `production` com hosts e credenciais separados. Cada ambiente requer as variáveis `DEPLOY_HOST` e `DEPLOY_USER` e os segredos `DEPLOY_SSH_KEY` e `DEPLOY_KNOWN_HOSTS`. Use uma chave de operação dedicada e a chave pública do host confirmada por canal independente. O workflow **Deploy da API na VPS** recebe o ambiente e o digest e chama o script instalado no host escolhido. O padrão é `staging`. A opção `preflight_only` valida ferramentas, permissões e Compose sem trocar a imagem. O workflow de publicação também pode implantar em staging o digest que acabou de testar.
 
-Restrinja a chave de operação com `restrict,command="/srv/psicodesk-api/ops/scripts/deploy-from-ci.sh"` em `authorized_keys`. Configure `DEPLOY_IMAGE_REPOSITORY` na VPS. O script aceita somente a chamada esperada para esse repositório e valida o digest antes de acionar o Compose. Mantenha os scripts e a configuração sob controle administrativo.
+Restrinja a chave de operação com `restrict,command="/srv/healthly-api/ops/scripts/deploy-from-ci.sh"` em `authorized_keys`. Configure `DEPLOY_IMAGE_REPOSITORY` na VPS. O script aceita somente a chamada esperada para esse repositório e valida o digest antes de acionar o Compose. Mantenha os scripts e a configuração sob controle administrativo.
 
 ### Rollback
 
@@ -38,7 +38,7 @@ Exporte as variáveis de `.release.env` pelo mesmo mecanismo usado no deploy e e
 | Segredos e configuração       | Cofre independente para credenciais, chaves, parâmetros de TLS e acesso aos backups                | Confira se a infraestrutura nova consegue ler um dump e os objetos sem depender da VPS original                  |
 | Banco e documentos da clínica | Exportação portátil cifrada no desktop, em **Configurações → Recuperação e Backup**                | Importe em outro Windows com dados sintéticos e confira paciente, prontuário e abertura de documento             |
 
-Os timers `psicodesk-backup@offsite.timer` e `psicodesk-backup@bucket.timer` agendam PostgreSQL e S3 diariamente. Instale os modelos em `ops/systemd` e ajuste usuário, diretórios e remotes. Execute os dois serviços manualmente antes de ativar os timers. Monitore falhas no journal e avise quando o cofre deixar de receber cópias no intervalo esperado. Dimensione a frequência pela perda de dados que a clínica pode tolerar e registre o tempo de recuperação observado.
+Os timers `healthly-backup@offsite.timer` e `healthly-backup@bucket.timer` agendam PostgreSQL e S3 diariamente. Instale os modelos em `ops/systemd` e ajuste usuário, diretórios e remotes. Execute os dois serviços manualmente antes de ativar os timers. Monitore falhas no journal e avise quando o cofre deixar de receber cópias no intervalo esperado. Dimensione a frequência pela perda de dados que a clínica pode tolerar e registre o tempo de recuperação observado.
 
 Configure retenção e proteção contra exclusão no destino externo. Restrinja a credencial do job ao acesso necessário para enviar e conferir cópias. Defina também retenção para os dumps locais em `BACKUP_DIR`. A cópia S3 acompanha as alterações durante a execução. Se precisar recuperar banco e objetos no mesmo ponto lógico, suspenda escritas na janela da cópia ou documente como restaurar as versões dos objetos correspondentes ao dump.
 
@@ -70,9 +70,9 @@ O backup PostgreSQL externo publica um arquivo `.sha256` ao lado do artefato cif
 Crie um papel de execução da API, um papel de arquivo e um proprietário de DDL distintos. A configuração abaixo opera sobre `audit_events`; mantenha os demais privilégios da aplicação conforme o [schema](database.md). Execute como o proprietário da tabela e use um serviço libpq sem senha na linha de comando.
 
 ```sh
-psql -X -v ON_ERROR_STOP=1 -d "service=psicodesk-ddl" \
-  -v runtime_role=psicodesk_runtime -v archive_role=psicodesk_audit_archive \
-  -f /srv/psicodesk-api/ops/audit-roles.sql
+psql -X -v ON_ERROR_STOP=1 -d "service=healthly-ddl" \
+  -v runtime_role=healthly_runtime -v archive_role=healthly_audit_archive \
+  -f /srv/healthly-api/ops/audit-roles.sql
 ```
 
 A API recebe leitura e inserção na trilha. O arquivador recebe leitura e exclusão e precisa de permissão para tabela temporária. Mantenha a credencial de arquivo fora do contêiner da API. Guarde o material de decriptação no cofre de recuperação. Configure `AUDIT_PGSERVICE`, `AUDIT_ARCHIVE_REMOTE` e a janela `AUDIT_RETENTION_DAYS` em `.release.env`. Preserve sete dias no banco para o resumo da API.
@@ -83,6 +83,6 @@ No cofre de auditoria, configure versionamento e retenção protegida contra alt
 
 ### Verificação e alerta
 
-Instale os timers de auditoria do diretório `ops/systemd`. Rode primeiro os serviços manualmente. `psicodesk-audit-archive.timer` arquiva os lotes, `psicodesk-audit-verify.timer` confere o último par de artefato e checksum publicado e `psicodesk-audit-monitor.timer` verifica os logs recentes da API. O verificador aceita também o nome de outro arquivo confirmado. Para a primeira execução do verificador, aguarde a existência de um arquivo elegível já publicado.
+Instale os timers de auditoria do diretório `ops/systemd`. Rode primeiro os serviços manualmente. `healthly-audit-archive.timer` arquiva os lotes, `healthly-audit-verify.timer` confere o último par de artefato e checksum publicado e `healthly-audit-monitor.timer` verifica os logs recentes da API. O verificador aceita também o nome de outro arquivo confirmado. Para a primeira execução do verificador, aguarde a existência de um arquivo elegível já publicado.
 
 Configure o monitoramento da infraestrutura para alertar em falhas das três unidades e em falhas dos backups. O monitor local de auditoria publica no journal apenas a contagem de registros `audit record failed` e retorna código de falha quando encontra ocorrências. A janela padrão é de 15 minutos. O encaminhamento do alerta depende da infraestrutura da VPS.

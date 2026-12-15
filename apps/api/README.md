@@ -1,6 +1,6 @@
-# PsicoDesk Sync API
+# Healthly Sync API
 
-Serviço de sincronização para intercâmbio de cargas **já cifradas pelo cliente**. A API não recebe prontuários em texto claro e isola todos os dados por clínica e dispositivo.
+Serviço de sincronização para intercâmbio de cargas **já cifradas pelo cliente**. Esse fluxo isola os dados por clínica e dispositivo. O [portal multiprofissional](../../.docs/api-clinica.md) processa prontuários no servidor e cifra o conteúdo antes da gravação.
 
 ## Execução local
 
@@ -8,7 +8,7 @@ Requer Node.js 24+, PostgreSQL 16+ e um bucket S3 privado. Copie `apps/api/.env.
 
 ```powershell
 npm ci --include=dev
-npm run migrate --workspace @psicodesk/api
+npm run migrate --workspace @healthly/api
 npm run dev:api
 ```
 
@@ -30,7 +30,7 @@ npm run ops -- local-logs
 ```sh
 npm run ops -- migrate
 npm run ops -- backup
-npm run ops -- restore-verify /caminho/para/psicodesk.dump
+npm run ops -- restore-verify /caminho/para/healthly.dump
 npm run ops -- local-down
 ```
 
@@ -57,7 +57,7 @@ O adaptador S3 gera URLs de cinco minutos, exige criptografia SSE-S3 e nunca tor
 
 ### Bootstrap e pairing
 
-Após as migrations, injete as variáveis abaixo por um gerenciador de segredos e execute `npm run bootstrap:clinic --workspace @psicodesk/api`. O comando é idempotente apenas quando as credenciais existentes coincidem; ele recusa sobrescrever identidade divergente e nunca imprime secrets ou enrollment token.
+Após as migrations, injete as variáveis abaixo por um gerenciador de segredos e execute `npm run bootstrap:clinic --workspace @healthly/api`. O comando é idempotente apenas quando as credenciais existentes coincidem; ele recusa sobrescrever identidade divergente e nunca imprime secrets ou enrollment token.
 
 ```text
 BOOTSTRAP_CLINIC_ID=<uuid>
@@ -74,7 +74,7 @@ O bundle entregue por canal separado contém `clinicId`, enrollment token, `sync
 
 ### Assinatura canônica do batch
 
-`batchSigningPayload()` do pacote `@psicodesk/sync-protocol` gera UTF-8 com estes campos separados por `\n`, sem newline final:
+`batchSigningPayload()` do pacote `@healthly/sync-protocol` gera UTF-8 com estes campos separados por `\n`, sem newline final:
 
 ```text
 psicodesk-batch-v1
@@ -93,7 +93,7 @@ payloadBase64
 
 O remetente assina esses bytes com Ed25519. O receptor valida `signerPublicKey` pelo fingerprint previamente pareado, verifica assinatura e hash, e somente então decifra AES-256-GCM. A API valida a associação entre token, clínica, origem, chave pública registrada e destino, mas não decifra nem assina o payload.
 
-Para E2E sem PostgreSQL/S3, `buildDeterministicTestApp()` e `startDeterministicTestServer()` estão exportados por `src/testing/test-app.ts`; `npm run test:server --workspace @psicodesk/api` inicia a fixture em porta efêmera.
+Para E2E sem PostgreSQL/S3, `buildDeterministicTestApp()` e `startDeterministicTestServer()` estão exportados por `src/testing/test-app.ts`; `npm run test:server --workspace @healthly/api` inicia a fixture em porta efêmera.
 
 ## Operação da VPS
 

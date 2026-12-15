@@ -2,11 +2,11 @@
 
 - Status: aceito
 - Data: 02/11/2026
-- Responsável: mantenedores do PsicoDesk
+- Responsável: mantenedores do Healthly
 
 ## Contexto
 
-O PsicoDesk manipula dados clínicos sensíveis e precisa operar sem internet. O usuário confirmou que a versão final será utilizada em apenas um PC, embora possa possuir múltiplos perfis locais.
+O Healthly manipula dados clínicos sensíveis e precisa operar sem internet. O usuário confirmou que a versão final será utilizada em apenas um PC, embora possa possuir múltiplos perfis locais.
 
 ## Decisão
 

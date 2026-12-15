@@ -1,4 +1,4 @@
-# Publicar o PsicoDesk na VPS
+# Publicar o Healthly na VPS
 
 A API e o mobile são opcionais. O desktop usa o banco local e funciona sem VPS. Este guia publica a API com Docker Compose, Caddy, PostgreSQL externo e armazenamento S3 privado. Comece em staging com dados sintéticos.
 
@@ -9,7 +9,7 @@ Para publicar o portal Multi-PC e criar a primeira clínica, use o [roteiro com 
 Na VPS Linux, instale Docker Compose, Bash, curl, flock, os clientes PostgreSQL da mesma versão principal do servidor, age e rclone. Use um usuário operacional com acesso ao Docker. Após obter o checkout autorizado no host, execute na raiz do repositório.
 
 ```sh
-bash apps/api/ops/scripts/bootstrap-vps.sh install /srv/psicodesk-api/ops
+bash apps/api/ops/scripts/bootstrap-vps.sh install /srv/healthly-api/ops
 ```
 
 O comando prepara os scripts e cria os modelos que faltam. Pode ser repetido para instalar uma revisão nova dos scripts e preserva as configurações preenchidas. Mantenha as cópias de staging e produção em VPS separadas.
@@ -29,11 +29,11 @@ Se o GHCR exigir autenticação de leitura, autentique o Docker na VPS com uma c
 ## 2. Configurar GitHub e publicar
 
 1. Crie os ambientes GitHub `staging` e `production`. Defina `DEPLOY_HOST` e `DEPLOY_USER` como variáveis e `DEPLOY_SSH_KEY` e `DEPLOY_KNOWN_HOSTS` como segredos de cada ambiente. Confirme a chave do host por canal independente. Use uma chave de operação dedicada com o comando restrito descrito no guia de operações.
-2. Execute o workflow **Publicar imagem da API** em `main`. Ele ensaia a imagem e grava no resumo a referência imutável `ghcr.io/proprietario/psicodesk-api@sha256:…`. Guarde o digest.
+2. Execute o workflow **Publicar imagem da API** em `main`. Ele ensaia a imagem e grava no resumo a referência imutável `ghcr.io/proprietario/healthly-api@sha256:…`. Guarde o digest.
 3. No primeiro uso de um banco comprovadamente vazio, valide a configuração e inicie o deploy no host autorizado. Use a referência completa do resumo no lugar de `<digest>`.
 
 ```sh
-cd /srv/psicodesk-api/ops
+cd /srv/healthly-api/ops
 ./scripts/deploy-from-ci.sh --dry-run '<digest>'
 FIRST_DEPLOY_EMPTY_DATABASE=1 ./scripts/deploy-from-ci.sh '<digest>'
 ```
@@ -44,12 +44,12 @@ Para as **próximas versões**, marque `deploy_staging` no workflow de publicaç
 
 Confirme o HTTP 200 de `https://seu-dominio/ready` e compare `.release-state/current-image` com o digest publicado. Nas atualizações, o deploy valida a origem do backup e a restauração antes da migration. Se falhar após trocar a imagem, consulte o log do retorno. Um rollback de imagem usa o schema atual.
 
-Para habilitar a agenda de cópias e a auditoria, um administrador instala os units de `/srv/psicodesk-api/ops/systemd` em `/etc/systemd/system`, roda `systemctl daemon-reload` e ativa os timers conforme a política do ambiente. Os units de exemplo usam o usuário `psicodesk`. Se o usuário de execução for outro, ajuste os units antes de ativá-los. [Rotinas e retenção](operations.md#backup-e-recuperação)
+Para habilitar a agenda de cópias e a auditoria, um administrador instala os units de `/srv/healthly-api/ops/systemd` em `/etc/systemd/system`, roda `systemctl daemon-reload` e ativa os timers conforme a política do ambiente. Os units de exemplo usam o usuário `healthly`. Se o usuário de execução for outro, ajuste os units antes de ativá-los. [Rotinas e retenção](operations.md#backup-e-recuperação)
 
 Em staging, recupere do cofre um dump `.dump.age` com o arquivo `.sha256` ao lado. Configure a identidade age apenas no ambiente isolado de recuperação. Use um snapshot de objetos acompanhado do marcador `.verified` e com pelo menos um objeto sintético.
 
 ```sh
-cd /srv/psicodesk-api/ops
+cd /srv/healthly-api/ops
 set -a
 . ./.release.env
 set +a

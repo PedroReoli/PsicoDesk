@@ -2,7 +2,7 @@
 
 - Status: aceito
 - Data: 02/11/2026
-- Responsável: mantenedores do PsicoDesk
+- Responsável: mantenedores do Healthly
 - Qualifica: ADR-001
 
 ## Contexto

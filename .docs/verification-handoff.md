@@ -1,4 +1,4 @@
-# Roteiro de verificação do PsicoDesk
+# Roteiro de verificação do Healthly
 
 Use este roteiro ao revisar a próxima versão do aplicativo. Registre o commit em análise, as alterações locais, o sistema operacional e as versões das ferramentas. Para cada cenário, guarde o comando, o resultado observado e a referência ao código. Use clínicas, pacientes, contas, chaves e documentos sintéticos.
 
@@ -13,7 +13,7 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
-npm exec --workspace @psicodesk/mobile -- expo export --platform android --platform ios --output-dir /tmp/psicodesk-mobile-export
+npm exec --workspace @healthly/mobile -- expo export --platform android --platform ios --output-dir /tmp/healthly-mobile-export
 npm audit --include=dev --audit-level=high
 git diff --check
 ```
@@ -86,7 +86,7 @@ Em Configurações, vincule o celular a um usuário local ativo. O desktop aplic
 | Recepção       | Identificação mínima, agenda e metadados básicos de documentos.                                                                                                                 |
 | Financeiro     | Cobranças e recebimentos com identificadores técnicos e valores.                                                                                                                |
 
-A mudança do papel, do estado ativo ou dos vínculos clínicos bloqueia novos lotes. Para reenviar após mudança de recorte, revogue o dispositivo anterior na API, limpe o aparelho e pareie nova identidade e chave. A revogação offline preserva o conteúdo já baixado até que o aparelho receba a revogação ou seja limpo. Os testes usam um vínculo permitido e outro ausente e conferem a omissão de contato e descrição financeira. [Projeção SQL](../apps/desktop/src-tauri/migrations/0005_sync_recipient.sql) · [Política do destinatário](../apps/desktop/src-tauri/src/sync/projection.rs)
+A mudança do papel, do estado ativo ou dos vínculos clínicos bloqueia novos lotes. A [migração de revogação local](../apps/desktop/src-tauri/migrations/0011_sync_revocation.sql) desativa o pareamento do destinatário quando perde um vínculo clínico, fica inativo ou muda de papel. A mesma operação descarta o lote local pendente, devolve os itens em envio à fila e registra `sync.pairing.retired`. Reativar o usuário ou devolver o vínculo não reabilita o pareamento. Uma tentativa de utilizar o destino, a identidade pública ou o identificador de chave já retirados é rejeitada. O histórico dessas revogações acompanha o banco local. Uma restauração anterior à revogação pode reverter essa proteção local. Para reenviar após mudança de recorte, revogue o dispositivo anterior na API, limpe o aparelho e pareie nova identidade e chave. A revogação offline preserva o conteúdo já baixado até que o aparelho receba a revogação ou seja limpo. Os testes usam um vínculo permitido e outro ausente e conferem a omissão de contato e descrição financeira. [Projeção SQL](../apps/desktop/src-tauri/migrations/0005_sync_recipient.sql) · [Política do destinatário](../apps/desktop/src-tauri/src/sync/projection.rs)
 
 ## Critérios que ainda precisam de evidência no destino
 

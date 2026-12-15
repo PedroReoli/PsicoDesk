@@ -22,7 +22,7 @@ As mudanças relevantes deste projeto são registradas aqui. A versão 1.0.0 do 
 
 ### Evidência do build local
 
-- MSI: `PsicoDesk_1.0.0_x64_en-US.msi` — SHA-256 `5BC1B70EF497B70C4EB5DCE207FF1A0B4847969B3A7F4F5EBAC333A08D2D3F0C`.
-- NSIS: `PsicoDesk_1.0.0_x64-setup.exe` — SHA-256 `BD58697CE2C7439919BBB802E67AE2B949055DBF69499DE2024B4BF3CB87691A`.
+- MSI: `Healthly_1.0.0_x64_en-US.msi` — SHA-256 `5BC1B70EF497B70C4EB5DCE207FF1A0B4847969B3A7F4F5EBAC333A08D2D3F0C`.
+- NSIS: `Healthly_1.0.0_x64-setup.exe` — SHA-256 `BD58697CE2C7439919BBB802E67AE2B949055DBF69499DE2024B4BF3CB87691A`.
 - Os artefatos estão sem Authenticode e podem acionar o SmartScreen.
 - PostgreSQL/S3 reais, aparelho físico/iOS, publicação e homologações clínica/jurídica permanecem fora desta validação local.

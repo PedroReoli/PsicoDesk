@@ -4,7 +4,7 @@ Este documento reúne decisões que precisam de validação antes de transformar
 
 ## Decisões confirmadas em 02/11/2026
 
-- Nome canônico: `PsicoDesk`.
+- Nome canônico: `Healthly`.
 - A referência visual será seguida em aproximadamente 80%, com melhorias justificadas de UX, acessibilidade e segurança.
 - O objetivo é um produto final, não apenas um protótipo.
 - O produto será open source.

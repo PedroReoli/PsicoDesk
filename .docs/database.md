@@ -1,4 +1,4 @@
-# Banco de Dados PsicoDesk
+# Banco de Dados Healthly
 
 ## Schema
 
@@ -103,7 +103,7 @@ created_at timestamptz NOT NULL DEFAULT now()
 ## Execução de Migrations
 
 ```sh
-npm run migrate --workspace @psicodesk/api
+npm run migrate --workspace @healthly/api
 ```
 
 Migrations usam advisory lock, checksum e transação. Não altere migrations já aplicadas.

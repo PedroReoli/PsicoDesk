@@ -1,4 +1,4 @@
-# Relatório de melhorias do PsicoDesk
+# Relatório de melhorias do Healthly
 
 Revisão de 11 de dezembro de 2026. Escopo do checkout atual, incluindo desktop Windows, API, mobile, sincronização, distribuição e backups. A revisão considera as automações de operação já presentes no workspace.
 

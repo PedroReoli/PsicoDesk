@@ -1,8 +1,8 @@
-# Arquitetura PsicoDesk
+# Arquitetura Healthly
 
 ## Visão Geral
 
-PsicoDesk é um sistema de gestão para clínicas de psicologia com sincronização E2E criptografada entre dispositivos. A arquitetura segue princípios **local-first** e **zero-knowledge**: a API transporta envelopes opacos e nunca acessa conteúdo clínico em texto claro.
+O Healthly oferece um desktop local, sincronização opcional de envelopes cifrados entre dispositivos e um [portal multiprofissional](api-clinica.md). Só a sincronização usa criptografia de ponta a ponta. O portal processa o conteúdo no servidor e depende da proteção da chave CLINIC_DATA_KEY.
 
 ## Componentes
 

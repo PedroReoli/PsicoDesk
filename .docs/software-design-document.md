@@ -1,10 +1,10 @@
 SICODESK  /  ENGINEERING SPECIFICATION
 
-PsicoDesk
+Healthly
 
 SOFTWARE DESIGN DOCUMENT  •  v1.0  •  02/11/2026
 
-Sistema desktop offline-first para gestão de clínicas de psicologia
+Sistema desktop offline-first para gestão de clínicas multiprofissionais de saúde
 
 Status: especificação proposta — sujeita a validação clínica, jurídica e de produto.
 
@@ -56,7 +56,7 @@ Componentes hierárquicos: primitives → composites → feature components → 
 
 4. Estrutura de repositório
 
-psicodesk/
+healthly/
 
   apps/desktop/
 
@@ -312,4 +312,4 @@ ADR-005: retenção documental e controles exigidos para diferentes categorias d
 
 Regra final: qualquer nova feature deve respeitar separação de camadas, design tokens, RightPanel, contratos retrocompatíveis, controle de acesso no backend local e testes automatizados. Exceções exigem ADR explícita.
 
-PsicoDesk • Documento técnico de arquitetura • Uso interno
+Healthly • Documento técnico de arquitetura • Uso interno

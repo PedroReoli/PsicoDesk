@@ -2,11 +2,11 @@
 
 - Status: aceito
 - Data: 02/11/2026
-- Responsável: mantenedores do PsicoDesk
+- Responsável: mantenedores do Healthly
 
 ## Contexto
 
-O usuário definiu o PsicoDesk como software open source e delegou a escolha da licença. O projeto pode ganhar componentes de rede no futuro, mesmo que a arquitetura atual seja exclusivamente local.
+O usuário definiu o Healthly como software open source e delegou a escolha da licença. O projeto pode ganhar componentes de rede no futuro, mesmo que a arquitetura atual seja exclusivamente local.
 
 ## Decisão
 

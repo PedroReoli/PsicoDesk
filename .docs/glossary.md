@@ -1,6 +1,6 @@
-# Glossário do PsicoDesk
+# Glossário do Healthly
 
-| Termo                            | Significado no PsicoDesk                                                                                                                                                                                                               |
+| Termo                            | Significado no Healthly                                                                                                                                                                                                               |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Adendo**                       | Registro clínico relacionado ao original, com autoria e data próprias. Mantém o histórico da correção.                                                                                                                                 |
 | **Local-first**                  | O desktop mantém a base operacional no computador e executa seus fluxos essenciais offline. A sincronização pode ser habilitada à parte.                                                                                               |
