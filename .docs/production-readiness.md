@@ -9,6 +9,8 @@ Este documento separa o que é comprovado localmente do que depende de ambiente,
 - A API de sincronização em `/v1` autentica clínica e dispositivo, transporta envelopes opacos e fornece tickets WebSocket efêmeros. Ela não recebe chaves privadas, a chave simétrica de sincronização nem conteúdo clínico legível.
 - O portal em `/clinic/` usa sessões de equipe e processa o conteúdo clínico no servidor. Proteja o acesso ao servidor, ao PostgreSQL, aos backups e à chave de dados da clínica. Confira a [separação dos fluxos](architecture.md) antes de ativá-lo.
 - O mobile mantém chaves no SecureStore, projeções cifradas no SQLite e aplica inbox/projeção antes de emitir o ACK estável.
+- Na inicialização de uma instalação existente, preserve a pasta de dados inteira. Se faltar `database-key.dpapi` com o banco ou uma restauração pendente, o aplicativo interrompe a abertura. Não apague nem substitua os arquivos originais. Recupere a chave correspondente no perfil Windows original ou valide uma cópia portátil em uma instalação separada.
+- O teste Windows `dpapi_reopens_sqlcipher_and_rejects_invalid_key_material` usa uma pasta temporária para criar e reabrir a base e rejeitar uma chave de comprimento incorreto ou um arquivo inválido. A validação em outra máquina com a cópia portátil continua necessária.
 - O desktop mantém banco SQLCipher e segredos protegidos por DPAPI, permite recuperação do Owner por código descartável e exporta backup portátil cifrado por senha independente da máquina.
 
 ## Evidência e limitações
