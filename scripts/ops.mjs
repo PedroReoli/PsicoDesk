@@ -8,6 +8,11 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const windows = process.platform === 'win32';
 const npm = windows ? 'npm.cmd' : 'npm';
 const commands = {
+  'vps-security': 'Verificar configuração da clínica sem imprimir credenciais',
+  'vps-status': 'Conferir API e portal por HTTPS',
+  'vps-versions': 'Mostrar imagens atual e anterior da VPS',
+  'vps-check': 'Validar implantação da clínica sem publicar',
+  'vps-deploy': 'Publicar atualização da clínica por digest',
   openapi: 'Gerar Swagger completo sem conectar ao banco',
   doctor: 'Conferir ferramentas e configuração local',
   desktop: 'Executar o desktop Tauri no Windows',
@@ -112,8 +117,12 @@ if (!action && process.stdin.isTTY) {
   );
   const prompt = createInterface({ input: process.stdin, output: process.stdout });
   action = menu[Number(await prompt.question('Operação (vazio para sair) ')) - 1]?.[0];
-  if (action === 'deploy' || action === 'restore-verify') {
-    args = [await prompt.question(action === 'deploy' ? 'Imagem por digest ' : 'Caminho do dump ')];
+  if (['deploy', 'vps-check', 'vps-deploy', 'restore-verify'].includes(action)) {
+    args = [
+      await prompt.question(
+        action === 'restore-verify' ? 'Caminho do dump ' : 'Imagem por digest ',
+      ),
+    ];
   }
   prompt.close();
   if (!action) process.exit(0);
@@ -145,7 +154,32 @@ const scripts = {
   'audit-monitor': 'monitor-audit',
 };
 
-if (action === 'doctor') doctor();
+const vps = {
+  'vps-security': 'seguranca',
+  'vps-status': 'status',
+  'vps-versions': 'versoes',
+  'vps-check': 'conferir',
+  'vps-deploy': 'publicar',
+};
+if (Object.hasOwn(vps, action)) {
+  if (windows) {
+    console.error('Use WSL ou um host Linux.');
+    process.exitCode = 1;
+  } else {
+    const base = process.env.HEALTHLY_OPS_DIR || '/srv/healthly-api/ops';
+    if (
+      !base.startsWith('/') ||
+      args.length !== (['vps-check', 'vps-deploy'].includes(action) ? 1 : 0)
+    ) {
+      console.error('Confira o diretório absoluto e os argumentos da operação.');
+      process.exitCode = 2;
+    } else {
+      const result = run(base + '/scripts/deploy-clinica.sh', [vps[action], ...args]);
+      if (result.error) console.error('Confira a instalação e as permissões de HEALTHLY_OPS_DIR.');
+      process.exitCode = result.status ?? 1;
+    }
+  }
+} else if (action === 'doctor') doctor();
 else if (action === 'openapi') process.exitCode = run(npm, ['run', 'openapi']).status ?? 1;
 else if (action === 'local-init') initializeLocal();
 else if (action === 'desktop' || action === 'mobile') {

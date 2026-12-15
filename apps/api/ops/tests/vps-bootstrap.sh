@@ -90,3 +90,49 @@ touch "$fixture/backup.dump.age" "$fixture/backup.dump.age.sha256"
 "$destination/scripts/verify-recovery.sh" "$fixture/backup.dump.age" 20261212T120000Z-fixture
 if TEST_MARKER=invalid "$destination/scripts/verify-recovery.sh" "$fixture/backup.dump.age" 20261212T120000Z-fixture; then exit 1; fi
 echo 'Bootstrap repetível, permissões, SSH restrito, ensaio de recuperação e alerta validados.'
+
+# Exercise the same installed dispatcher as npm run ops, without a network or real secrets.
+root=$(cd "$ops/../../.." && pwd)
+export HEALTHLY_OPS_DIR="$destination"
+mkdir -p "$destination/.release-state"
+printf '%s\n' "$digest" > "$destination/.release-state/current-image"
+node "$root/scripts/ops.mjs" vps-versions > "$fixture/versions"
+grep -q 'current-image' "$fixture/versions"
+grep -q 'previous-image' "$fixture/versions"
+node "$root/scripts/ops.mjs" vps-check "$digest"
+test "$(cat "$TEST_CALL")" = "$(printf '%s\n' --dry-run "$digest")"
+node "$root/scripts/ops.mjs" vps-deploy "$digest"
+test "$(cat "$TEST_CALL.flags")" = "$(printf '%s\n' 0 1)"
+if node "$root/scripts/ops.mjs" vps-deploy --primeiro-deploy "$digest"; then exit 1; fi
+cat >> "$destination/.env.production" <<'ENV'
+ACME_EMAIL=ops@fixture.test
+DATABASE_URL=postgresql://user:hidden@fixture.test/db
+JWT_SECRET=fixture-only-private-value-00000000001
+DEVICE_SECRET_PEPPER=fixture-only-private-value-00000000002
+S3_REGION=test
+S3_BUCKET=test
+S3_ACCESS_KEY_ID=fixture-only-access
+S3_SECRET_ACCESS_KEY=fixture-only-storage
+ENV
+cat >> "$destination/.release.env" <<'ENV'
+SMOKE_BASE_URL=https://sync.fixture.test
+PGSERVICE=test
+PGSERVICEFILE=/tmp/service
+PGPASSFILE=/tmp/pass
+BACKUP_DIR=/tmp/backups
+BACKUP_AGE_RECIPIENT=age1test
+BACKUP_REMOTE=test:backup
+RCLONE_CONFIG=/tmp/rclone
+ENV
+node "$root/scripts/ops.mjs" vps-security > "$fixture/result" 2>&1
+chmod 644 "$destination/.env.production"
+if node "$root/scripts/ops.mjs" vps-security >> "$fixture/result" 2>&1; then exit 1; fi
+chmod 600 "$destination/.env.production"
+printf 'JWT_SECRET=fixture-only-private-value-00000000002\n' >> "$destination/.env.production"
+printf 'UNUSED=$(touch %s)\n' "$fixture/unsafe" >> "$destination/.release.env"
+if node "$root/scripts/ops.mjs" vps-security >> "$fixture/result" 2>&1; then exit 1; fi
+test ! -e "$fixture/unsafe"
+grep -q 'reutilização' "$fixture/result"
+grep -q 'duplicada' "$fixture/result"
+! grep -q 'fixture-only' "$fixture/result" || exit 1
+echo 'Menu de VPS e verificação local validados.'

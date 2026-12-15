@@ -1,5 +1,22 @@
 # Operação do Healthly
 
+## Menu de gestão
+
+Execute `npm run ops` na raiz para abrir o menu. Os comandos `vps-*` atuam no host Linux atual e usam os scripts instalados em `/srv/healthly-api/ops`. Para outro diretório, defina `HEALTHLY_OPS_DIR` com caminho absoluto. Atualize os scripts com o instalador antes de usar os novos comandos. Não é necessário abrir uma conexão SSH pelo menu.
+
+| Comando | Efeito |
+| --- | --- |
+| `npm run ops -- openapi` | Exporta o contrato HTTP sem consultar o banco |
+| `npm run ops -- vps-security` | Confere arquivos locais de configuração da clínica, sem publicar ou imprimir valores |
+| `npm run ops -- vps-versions` | Exibe as referências de imagem atual e anterior registradas no disco |
+| `npm run ops -- vps-status` | Testa a prontidão da API e a página da clínica por HTTPS |
+| `npm run ops -- vps-check -- "$IMAGE"` | Executa o ensaio de implantação da imagem por digest |
+| `npm run ops -- vps-deploy -- "$IMAGE"` | Publica uma atualização e executa verificações do portal |
+
+Use Node 24 para a conferência estática. Ela lê valores literais em `.env.production` e `.release.env` sem executar esses arquivos. Verifica permissões, chaves ausentes ou duplicadas, alguns casos de reutilização de segredo, formato da chave clínica e configuração de HTTPS. Expressões shell e segredos injetados dinamicamente podem exigir conferência manual. Um resultado positivo não valida conectividade, entropia das chaves, certificados, acesso ao cofre ou restauração. Nunca troque a chave de uma base existente para resolver um alerta sem planejar a migração dos dados.
+
+Para instalação inicial use o [guia da clínica](vps-clinica.md). O atalho de atualização não recebe a opção de primeiro deploy. Os scripts de versão, status e implantação usam o arquivo shell de operação administrado pelo responsável da VPS. Proteja o diretório e confira a procedência dos scripts.
+
 ## Publicar a API na VPS
 
 Use o [guia rápido de publicação](deploy-rapido.md) para preparar um host novo e repetir a atualização.
