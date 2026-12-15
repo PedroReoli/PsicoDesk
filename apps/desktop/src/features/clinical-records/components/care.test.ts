@@ -141,3 +141,58 @@ describe('Modelos clínicos compartilhados', () => {
     expect(catalog('Psicoterapia').some((m) => m.title === 'Avaliação psicológica')).toBe(false);
   });
 });
+
+it.each(['Fisioterapia', 'Terapia ocupacional'])(
+  'alterna as etapas de reabilitação e não transmite campos ocultos em %s',
+  (area) => {
+    const root = document.createElement('div');
+    const save = careEditor(root, area, 'CREFITO fictício');
+    const choose = (label: string, value: string) => {
+      const field = [...root.querySelectorAll('label')].find(
+        (item) => item.firstChild?.textContent?.replace(/ [*]$/, '') === label,
+      )?.lastChild;
+      if (!(field instanceof HTMLSelectElement)) throw new Error(label);
+      field.value = value;
+      expect(field.value).toBe(value);
+      field.dispatchEvent(new Event('change'));
+    };
+    const complete = () => {
+      for (const field of root.querySelectorAll('textarea'))
+        if (field.required && !field.disabled) field.value = 'Anotação de teste';
+    };
+    choose('Modelo clínico', 'Avaliação e plano de ' + area);
+    choose('Participação de estagiário', 'Sim');
+    complete();
+    expect(save('')).toContain('Estagiário, supervisor');
+    choose('Participação de estagiário', 'Não');
+    expect(save('')).not.toContain('Estagiário, supervisor');
+    choose('Modelo clínico', 'Sessão de ' + area);
+    choose('Participação de estagiário', 'Não');
+    choose('Execução da sessão', 'Integral');
+    choose('Intercorrências', 'Registradas');
+    complete();
+    expect(save('')).toContain('Descrição, conduta');
+    choose('Intercorrências', 'Não observadas');
+    choose('Execução da sessão', 'Impedida');
+    expect(() => save('')).toThrow('Impedimentos');
+    complete();
+    expect(save('')).not.toMatch(/Descrição, conduta|Técnicas, recursos|Atividades realizadas/);
+    choose('Modelo clínico', 'Reavaliação em ' + area);
+    choose('Participação de estagiário', 'Não');
+    choose('Decisão sobre o plano', 'Reformular');
+    complete();
+    expect(save('')).toContain('Novas metas');
+    choose('Decisão sobre o plano', 'Encerrar');
+    complete();
+    expect(JSON.stringify(save('', true).fields)).not.toMatch(/Novas metas|atendimentos restantes/);
+    choose('Modelo clínico', 'Encerramento em ' + area);
+    choose('Participação de estagiário', 'Não');
+    choose('Desfecho', 'Transferência');
+    complete();
+    expect(save('')).toContain('Destino, informações');
+    choose('Desfecho', 'Abandono');
+    expect(() => save('')).toThrow('Tentativas de contato');
+    complete();
+    expect(save('')).not.toContain('Destino, informações');
+  },
+);

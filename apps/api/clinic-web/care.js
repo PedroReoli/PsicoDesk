@@ -265,10 +265,122 @@ const psychiatryVisits = [
   ]),
 ];
 export const medicalReportTitle = 'Relatório médico circunstanciado';
-const rulesByTitle = new Map(
-  [...speechVisits, ...psychologyVisits, ...medicalVisits, ...psychiatryVisits].map(
-    ({ title, rules }) => [title, rules],
+// Keep the original assessment templates readable and available for existing integrations.
+function rehabilitation(area, focus, intervention, result) {
+  const supervision = [
+    choice('Participação de estagiário', ['Não', 'Sim']),
+    conditional(
+      'Estagiário, supervisor, CREFITO e referência das assinaturas',
+      'Participação de estagiário',
+      'Sim',
+    ),
+  ];
+  const setting = [platform, home];
+  const schedule = [
+    required('Objetivos acordados e critérios de progresso'),
+    required('Procedimentos, métodos, técnicas e recursos previstos'),
+    required('Frequência, estimativa de atendimentos e prazo de revisão'),
+  ];
+  const visits = [
+    guided('Avaliação e plano de ' + area, [
+      ...setting,
+      required('Demanda, história, hábitos e antecedentes relevantes'),
+      required(focus),
+      required('Exames complementares e resultados disponíveis ou pendências'),
+      required('Diagnóstico profissional e prognóstico funcional'),
+      ...schedule,
+      instructions,
+      ...supervision,
+    ]),
+    guided('Sessão de ' + area, [
+      ...setting,
+      required('Estado inicial e objetivo da sessão'),
+      choice('Execução da sessão', ['Integral', 'Parcial', 'Impedida']),
+      conditional(intervention, 'Execução da sessão', 'Integral', 'Parcial'),
+      conditional(result, 'Execução da sessão', 'Integral', 'Parcial'),
+      conditional('Impedimentos e providências', 'Execução da sessão', 'Parcial', 'Impedida'),
+      choice('Intercorrências', ['Não observadas', 'Registradas']),
+      conditional('Descrição, conduta e comunicação à equipe', 'Intercorrências', 'Registradas'),
+      required('Orientações e próximos passos'),
+      ...supervision,
+    ]),
+    guided('Reavaliação em ' + area, [
+      ...setting,
+      required(focus),
+      required('Medidas, instrumentos e comparação com a avaliação anterior'),
+      required('Progresso, barreiras e prioridades da pessoa'),
+      choice('Decisão sobre o plano', ['Manter', 'Reformular', 'Encerrar']),
+      conditional(
+        'Novas metas, procedimentos, recursos e frequência',
+        'Decisão sobre o plano',
+        'Reformular',
+      ),
+      conditional(
+        'Estimativa de atendimentos restantes e próxima revisão',
+        'Decisão sobre o plano',
+        'Manter',
+        'Reformular',
+      ),
+      conditional(
+        'Motivo e plano de continuidade após encerramento',
+        'Decisão sobre o plano',
+        'Encerrar',
+      ),
+      instructions,
+      ...supervision,
+    ]),
+    guided('Encerramento em ' + area, [
+      ...setting,
+      choice('Desfecho', ['Alta', 'Transferência', 'Interrupção', 'Abandono']),
+      required('Período, atendimentos realizados e motivo do encerramento'),
+      required('Resultados frente às metas, limitações e situação final conhecida'),
+      conditional('Destino, informações compartilhadas e pendências', 'Desfecho', 'Transferência'),
+      conditional('Tentativas de contato e providências', 'Desfecho', 'Abandono'),
+      required('Orientações, comunicação e continuidade possível'),
+      ...supervision,
+    ]),
+  ];
+  return {
+    area,
+    visits,
+    report: [
+      'Relatório de ' + area,
+      [area],
+      [
+        ...destination,
+        'Período e frequência dos atendimentos',
+        focus,
+        'Objetivos e procedimentos realizados',
+        result,
+        'Comparação com as metas e limitações da avaliação',
+        'Conclusão, orientações e continuidade',
+      ],
+    ],
+  };
+}
+const rehabilitationAreas = [
+  rehabilitation(
+    'Fisioterapia',
+    'Exame físico-funcional, limitações e atividades afetadas',
+    'Técnicas, recursos, duração e parâmetros utilizados',
+    'Resposta, tolerância e evolução físico-funcional',
   ),
+  rehabilitation(
+    'Terapia ocupacional',
+    'Perfil ocupacional, rotina, contexto social ou educacional e qualidade de vida',
+    'Atividades realizadas, apoios, adaptações e recursos utilizados',
+    'Desempenho, autonomia, qualidade de vida e participação social',
+  ),
+];
+const rehabilitationVisits = rehabilitationAreas.flatMap(({ visits }) => visits);
+const rulesByTitle = new Map(
+  [
+    ...speechVisits,
+    ...psychologyVisits,
+    ...medicalVisits,
+    ...psychiatryVisits,
+    ...rehabilitationVisits,
+  ].map(({ title, rules }) => [title, rules]),
 );
 function applies(rule, modality, fields) {
   const condition = rule?.when;
@@ -447,6 +559,10 @@ const templates = [
       ...plan,
     ],
   ],
+  ...rehabilitationAreas.flatMap(({ area, visits, report }) => [
+    ...visits.map(({ title, fields }) => [title, [area], fields]),
+    report,
+  ]),
   [
     'Atendimento odontológico',
     ['Odontologia'],
@@ -747,6 +863,9 @@ export function careEditor(container, discipline, author) {
     if (rules)
       help.textContent +=
         ' Preencha os campos com *. As opções selecionadas podem revelar outros campos obrigatórios.';
+    if (rehabilitationVisits.some((item) => item.title === title))
+      help.textContent +=
+        ' Confira o CREFITO do responsável. Em estágio, registre a supervisão e providencie as assinaturas externas. Use Medidas para comparar resultados e Metas para acompanhar o plano.';
     if (psychologyVisits.some((item) => item.title === title))
       help.textContent +=
         ' Não transcreva itens, respostas, protocolos de testes ou dados privativos. O registro de entrega da via assinada fica em Meus relatórios clínicos.';
