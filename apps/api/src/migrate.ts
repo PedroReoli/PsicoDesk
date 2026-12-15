@@ -89,6 +89,9 @@ async function grantClinicRuntime(role: string) {
   const identifier = rows[0]?.identifier;
   if (!identifier) throw new Error('O papel CLINIC_RUNTIME_ROLE não existe.');
   await client.query(`
+    GRANT SELECT,INSERT,UPDATE,DELETE ON clinic_patient_access TO ${identifier};
+    GRANT SELECT,INSERT ON clinic_patient_messages,clinic_signed_reports TO ${identifier};
+    GRANT UPDATE(withdrawn_at) ON clinic_signed_reports TO ${identifier};
     GRANT SELECT, INSERT ON clinic_research, clinic_restricted_notes, clinic_care_reports, clinic_follow_ups, clinic_observations, clinic_care_summary, clinic_consents, clinic_group_sessions, clinic_group_amendments TO ${identifier};
     GRANT SELECT ON clinics TO ${identifier};
     GRANT SELECT, INSERT, UPDATE ON clinic_roles, clinic_staff, clinic_entries TO ${identifier};
