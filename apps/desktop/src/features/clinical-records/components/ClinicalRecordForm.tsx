@@ -1,3 +1,4 @@
+import '../../../../../api/clinic-web/odontogram.css';
 import { careEditor } from '../../../../../api/clinic-web/care.js';
 import { useAuthSession } from '../../auth/hooks/useAuthSession';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';

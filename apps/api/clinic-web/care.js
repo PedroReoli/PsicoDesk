@@ -1,3 +1,4 @@
+import { chartIssue, odontogram } from './odontogram.js';
 // Both clients persist the same readable representation in the encrypted record body.
 export const disciplines = [
   'Psicologia',
@@ -373,6 +374,68 @@ const rehabilitationAreas = [
   ),
 ];
 const rehabilitationVisits = rehabilitationAreas.flatMap(({ visits }) => visits);
+const dentalLocation = [
+  choice('Local do registro', ['Dentes', 'Região bucal', 'Dentes e região bucal']),
+  {
+    ...conditional('Odontograma', 'Local do registro', 'Dentes', 'Dentes e região bucal'),
+    widget: 'odontogram',
+  },
+  conditional(
+    'Região bucal e achados',
+    'Local do registro',
+    'Região bucal',
+    'Dentes e região bucal',
+  ),
+];
+const dentalVisits = [
+  guided('Exame odontológico', [
+    platform,
+    home,
+    required('Queixa, história, condições de saúde e medicamentos'),
+    required('Alergias, reações e precauções informadas'),
+    required('Exame extra e intraoral'),
+    ...dentalLocation,
+    'Exames complementares e referências das imagens',
+    required('Avaliação profissional, limitações e próximos passos'),
+  ]),
+  guided('Plano de tratamento odontológico', [
+    platform,
+    home,
+    ...dentalLocation,
+    required('Alternativas discutidas, benefícios, riscos e limitações'),
+    required('Procedimentos propostos, etapas, técnicas e materiais'),
+    choice('Decisão informada', ['Aceite', 'Aceite parcial', 'Recusa', 'Pendente']),
+    conditional(
+      'Escolha, responsável e referência ao termo',
+      'Decisão informada',
+      'Aceite',
+      'Aceite parcial',
+    ),
+    conditional(
+      'Itens não aceitos, dúvidas e providências',
+      'Decisão informada',
+      'Aceite parcial',
+      'Recusa',
+      'Pendente',
+    ),
+    required('Continuidade e revisão do plano'),
+  ]),
+  guided('Evolução odontológica', [
+    platform,
+    home,
+    ...dentalLocation,
+    required('Etapa do plano e confirmação da decisão'),
+    required('Procedimentos realizados, técnicas e materiais utilizados'),
+    choice('Intercorrências', ['Não observadas', 'Registradas']),
+    conditional('Intercorrência, conduta e comunicação', 'Intercorrências', 'Registradas'),
+    required('Resposta, orientações e acompanhamento'),
+  ]),
+  guided('Ausência em Odontologia', [
+    choice('Situação da falta', ['Com justificativa', 'Sem justificativa informada']),
+    conditional('Justificativa apresentada', 'Situação da falta', 'Com justificativa'),
+    required('Contato, providências e continuidade'),
+  ]),
+];
 const rulesByTitle = new Map(
   [
     ...speechVisits,
@@ -380,6 +443,7 @@ const rulesByTitle = new Map(
     ...medicalVisits,
     ...psychiatryVisits,
     ...rehabilitationVisits,
+    ...dentalVisits,
   ].map(({ title, rules }) => [title, rules]),
 );
 function applies(rule, modality, fields) {
@@ -399,6 +463,10 @@ export function encounterIssue(title, modality, fields) {
       continue;
     }
     if (rule.required && !value) return 'Preencha o campo · ' + key;
+    if (rule.widget === 'odontogram') {
+      const issue = chartIssue(value);
+      if (issue) return issue;
+    }
     if (rule.options && !rule.options.includes(value)) return 'Escolha uma opção válida · ' + key;
   }
 }
@@ -563,6 +631,7 @@ const templates = [
     ...visits.map(({ title, fields }) => [title, [area], fields]),
     report,
   ]),
+  ...dentalVisits.map(({ title, fields }) => [title, ['Odontologia'], fields]),
   [
     'Atendimento odontológico',
     ['Odontologia'],
@@ -874,6 +943,10 @@ export function careEditor(container, discipline, author) {
       const controls = new Map();
       for (const name of labels) {
         const rule = rules?.[name];
+        if (rule?.widget === 'odontogram') {
+          controls.set(name, odontogram(fields, name));
+          continue;
+        }
         const input = document.createElement(rule?.options ? 'select' : 'textarea');
         if (rule?.options) {
           input.add(new Option('Selecione', ''));

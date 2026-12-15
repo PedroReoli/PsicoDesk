@@ -1,0 +1,108 @@
+fieldset.hl-teeth {
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0.75rem;
+  border: 1px solid #c3d2ff;
+  border-radius: 1rem;
+  background: #f5f7fc;
+  color: #18233d;
+  container-type: inline-size;
+}
+.hl-teeth[hidden] {
+  display: none;
+}
+.hl-teeth legend,
+.hl-teeth strong {
+  font-weight: 700;
+}
+.hl-teeth small {
+  display: block;
+  color: #51617e;
+  line-height: 1.45;
+}
+.hl-teeth .hl-arch {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  margin: 0.3rem 0 0.8rem;
+}
+.hl-teeth .hl-arch span,
+.hl-teeth .hl-faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.hl-teeth .hl-arch span:first-child {
+  justify-content: flex-end;
+}
+.hl-teeth button {
+  border: 1px solid #a9b7d0;
+  color: #293eaa;
+  background: white;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+  border-radius: 0.55rem;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.5rem;
+  transition: background-color 80ms;
+}
+.hl-teeth .hl-arch button {
+  width: 2.1rem;
+  padding: 0.2rem;
+  font-variant-numeric: tabular-nums;
+}
+.hl-teeth button.hl-marked {
+  box-shadow: inset 0 -4px #08654c;
+  background: #ddf8ed;
+  color: #08654c;
+}
+.hl-teeth button[aria-pressed='true'] {
+  color: white;
+  background: #354fce;
+  border-color: #354fce;
+}
+.hl-teeth button:focus-visible {
+  outline: 3px solid #3654d6;
+  outline-offset: 2px;
+}
+.hl-teeth button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.hl-teeth section:not(.hl-arch):not(:empty) {
+  display: grid;
+  gap: 0.55rem;
+  margin-block: 0.6rem;
+}
+.hl-teeth section.hl-faces:not(:empty) {
+  display: flex;
+}
+.hl-teeth p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+.hl-teeth label input {
+  min-width: 0;
+  width: 100%;
+}
+@container (max-width:38rem) {
+  .hl-teeth .hl-arch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hl-teeth .hl-arch span {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .hl-teeth .hl-arch button {
+    width: 100%;
+  }
+}
+@container (max-width:17rem) {
+  .hl-teeth .hl-arch span {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

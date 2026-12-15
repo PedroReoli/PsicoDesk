@@ -19,6 +19,7 @@ export function careEditor(
 
 type EncounterRule = {
   required: boolean;
+  widget?: 'odontogram';
   options?: string[];
   when?: { field: string; values: string[] };
 };
