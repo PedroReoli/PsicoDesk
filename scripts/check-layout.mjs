@@ -26,13 +26,7 @@ try {
       if (mode)
         await page.getByRole('button', { name: mode, exact: true }).click({ timeout: 5000 });
       for (const width of [320, 390, 768, 1024, 1440]) {
-        await page.setViewportSize({ width, height: 720 });
-        await page.evaluate(
-          () =>
-            new Promise((resolve) =>
-              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-            ),
-        );
+        await resize(page, width);
         const overflow = await page.evaluate(() =>
           [...document.querySelectorAll('main,form,button,input,h1,h2')]
             .filter(
@@ -100,6 +94,15 @@ for (const [fg, bg] of [
   const ratio = (light + 0.05) / (dark + 0.05);
   console.log(fg, bg, ratio.toFixed(2));
   assert.ok(ratio >= 4.5);
+}
+
+async function resize(page, width) {
+  await page.setViewportSize({ width, height: 720 });
+  // A barra lateral se adapta à largura no próximo quadro.
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
 }
 
 async function checkVisit(page, discipline) {
@@ -195,7 +198,7 @@ async function checkVisit(page, discipline) {
     );
     await page.getByText(/01\/01\/2025 · 60 kg → 03\/01\/2025 · 59,5 kg/).waitFor();
     for (const width of [320, 390, 768, 1024, 1440]) {
-      await page.setViewportSize({ width, height: 720 });
+      await resize(page, width);
       assert.ok(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
         'Medidas · ' + width,
@@ -280,13 +283,7 @@ async function checkVisit(page, discipline) {
   assert.equal(await preview.locator('img').count(), 0);
   assert.ok(!sent);
   for (const width of [320, 390, 768, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 720 });
-    await page.evaluate(
-      () =>
-        new Promise((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        ),
-    );
+    await resize(page, width);
     const excess = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     console.log(discipline, width, excess);
     if (dental)
@@ -338,7 +335,7 @@ async function checkVisit(page, discipline) {
     await panel.getByText('Exemplo decíduo', { exact: true }).waitFor();
     await panel.getByText('Correção de teste', { exact: true }).waitFor();
     assert.equal(await panel.getByText('Exemplo permanente', { exact: true }).count(), 0);
-    await page.setViewportSize({ width: 320, height: 720 });
+    await resize(page, 320);
     assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
     await click('Minhas anotações restritas');
     await panel.waitFor({ state: 'detached' });
@@ -394,7 +391,7 @@ async function checkResearch(page) {
     '51',
   );
   for (const width of [320, 390, 768, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 720 });
+    await resize(page, width);
     const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     console.log('Agenda de pesquisa', width, extra);
     assert.ok(extra <= 1);
@@ -475,7 +472,7 @@ async function checkRoles(page) {
   await page.getByText(/Pesquisa abrange protocolos/).waitFor();
   await page.getByText('Ver contas deste cargo').click();
   for (const width of [320, 390, 768, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 720 });
+    await resize(page, width);
     const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     console.log('Impacto do cargo', width, extra);
     assert.ok(extra <= 1);
@@ -483,7 +480,7 @@ async function checkRoles(page) {
   await click('Fechar');
   await click('Histórico de permissões');
   await page.getByText(/Versão 1 ·/).waitFor();
-  await page.setViewportSize({ width: 320, height: 720 });
+  await resize(page, 320);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 }
 
@@ -608,7 +605,7 @@ async function checkDesktopHistory(page) {
   await jump.click();
   assert.ok(await search.evaluate((field) => field === document.activeElement));
   for (const width of [768, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 720 });
+    await resize(page, width);
     for (const name of ['Equipe', 'Paciente selecionado']) {
       const group = page.getByRole('group', { name, exact: true });
       assert.ok(
