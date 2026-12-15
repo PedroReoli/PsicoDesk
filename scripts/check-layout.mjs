@@ -59,6 +59,7 @@ try {
         await checkVisit(page, area);
       await checkResearch(page);
       await checkRoles(page);
+      await checkInvitation(page);
     }
     assert.deepEqual(errors, []);
     await page.close();
@@ -98,6 +99,16 @@ for (const [fg, bg] of [
 
 async function resize(page, width) {
   await page.setViewportSize({ width, height: 720 });
+  await page.waitForFunction((expected) => innerWidth === expected, width);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+        .map((animation) => animation.finished),
+    );
+  });
   // A barra lateral se adapta à largura no próximo quadro.
   await page.evaluate(
     () =>
@@ -684,4 +695,42 @@ async function checkDesktopHistory(page) {
   assert.ok(await page.locator('select[name=mine]').isDisabled());
   assert.deepEqual(await page.evaluate(() => window.unexpectedCommands), []);
   console.log('Desktop com fila de reatribuição filtrada por prazo');
+}
+
+async function checkInvitation(page) {
+  await page.goto('about:blank');
+  await page.unroute('https://healthly.test/api/**');
+  const invitation = 'a'.repeat(180);
+  const calls = [];
+  await page.route('https://healthly.test/api/reservation', (route) => {
+    const req = route.request();
+    assert.equal(req.method(), 'POST');
+    assert.equal(req.headers()['x-healthly-clinic'], '1');
+    const body = req.postDataJSON();
+    assert.equal(body.invitation, invitation);
+    calls.push(body.action);
+    return route.fulfill({
+      json: {
+        startsAt: '2035-05-04T12:00:00Z',
+        endsAt: '2035-05-04T13:00:00Z',
+        confirmed: body.action === 'confirm',
+      },
+    });
+  });
+  await page.goto('https://healthly.test/reservation.html#' + invitation);
+  const confirm = page.getByRole('button', { name: 'Confirmar presença' });
+  await confirm.waitFor();
+  assert.deepEqual(calls, ['view']);
+  assert.equal(new URL(page.url()).hash, '');
+  for (const width of [320, 390, 768, 1440]) {
+    await resize(page, width);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  }
+  await confirm.click();
+  await page.getByText(/Presença confirmada/).waitFor();
+  assert.equal(await confirm.count(), 0);
+  assert.deepEqual(calls, ['view', 'confirm']);
+  await page.reload();
+  await page.getByText(/Convite indisponível/).waitFor();
+  assert.deepEqual(calls, ['view', 'confirm']);
 }

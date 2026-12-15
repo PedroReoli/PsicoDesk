@@ -1104,6 +1104,56 @@ async function recordsPage(area, key, patientId, restricted = false) {
       const actions = el('div', undefined, 'actions');
       if (has(key, 'write') && !appendOnlyModules.has(key))
         actions.append(button('Editar', () => openEditor(record)));
+      if (
+        key === 'schedule' &&
+        has(key, 'write') &&
+        data.status === 'scheduled' &&
+        Date.parse(data.startsAt) > Date.now()
+      ) {
+        const output = el('div', undefined, 'stack');
+        let busy = false;
+        async function invitation(action) {
+          if (busy) return;
+          busy = true;
+          output.replaceChildren();
+          try {
+            const result = await request('schedule/' + record.id + '/invitation', 'POST', {
+              version: record.version,
+              action,
+            });
+            if (activeView !== revision) return;
+            record.version = result.version;
+            if (!result.invitation) {
+              output.append(el('p', 'Convite revogado.'));
+              return;
+            }
+            const label = el(
+              'label',
+              'Link privado de uso único. Compartilhe somente com o destinatário verificado.',
+            );
+            const input = el('input');
+            input.readOnly = true;
+            input.value = new URL('reserva#' + result.invitation, location.href).href;
+            input.addEventListener('focus', () => input.select());
+            label.append(input);
+            output.append(
+              label,
+              el('p', 'Expira em ' + new Date(result.expiresAt).toLocaleString('pt-BR')),
+              button('Ocultar link', () => output.replaceChildren()),
+            );
+            input.focus();
+          } catch (error) {
+            report(feedback, error.message, true);
+          } finally {
+            busy = false;
+          }
+        }
+        actions.append(
+          button('Gerar link de confirmação', () => invitation('issue')),
+          button('Revogar link', () => invitation('revoke')),
+          output,
+        );
+      }
       if (key === 'records' && has(key, 'write'))
         actions.append(
           button('Adicionar adendo', () =>
