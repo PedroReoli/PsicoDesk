@@ -22,7 +22,7 @@ impl SyncClient {
         let http = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(5))
             .timeout(Duration::from_secs(10))
-            .user_agent("PsicoDesk/0.1 sync")
+            .user_agent("Healthly/0.1 sync")
             .build()?;
         Ok(Self { http })
     }

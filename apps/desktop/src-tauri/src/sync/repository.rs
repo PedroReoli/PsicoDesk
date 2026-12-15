@@ -48,6 +48,14 @@ pub fn initialize_schema(state: &AppState) -> Result<(), SyncError> {
 }
 
 pub fn initialize_connection(connection: &Connection) -> Result<(), SyncError> {
+    connection.execute_batch(include_str!("../../migrations/0006_restricted_notes.sql"))?;
+    connection.execute_batch(include_str!("../../migrations/0007_care_reports.sql"))?;
+    connection.execute_batch(include_str!("../../migrations/0008_follow_ups.sql"))?;
+    connection.execute_batch(include_str!("../../migrations/0009_observations.sql"))?;
+    connection.execute_batch(include_str!("../../migrations/0010_care_summary.sql"))?;
+    connection.execute_batch(include_str!("../../migrations/0012_consents.sql"))?;
+    connection.execute_batch(include_str!("../../migrations/0013_group_sessions.sql"))?;
+    connection.execute_batch(include_str!("../../migrations/0014_group_amendments.sql"))?;
     connection.execute_batch(include_str!("../../migrations/0002_sync.sql"))?;
     ensure_config_column(connection, "target_device_id", "TEXT NOT NULL DEFAULT ''")?;
     ensure_config_column(connection, "key_id", "TEXT NOT NULL DEFAULT ''")?;
@@ -81,6 +89,7 @@ pub fn initialize_connection(connection: &Connection) -> Result<(), SyncError> {
             transaction.execute_batch(migration)?;
         }
     }
+    transaction.execute_batch(include_str!("../../migrations/0011_sync_revocation.sql"))?;
     transaction.commit()?;
     Ok(())
 }
@@ -127,6 +136,12 @@ pub fn get_config(connection: &Connection) -> Result<Option<SyncConfig>, SyncErr
 
 pub fn save_config(connection: &Connection, config: &SyncConfig) -> Result<(), SyncError> {
     let transaction = connection.unchecked_transaction()?;
+    if config.recipient_user_id.is_some() {
+        let retired:bool=transaction.query_row("SELECT EXISTS(SELECT 1 FROM retired_sync_pairs WHERE target=?1 OR fingerprint=?2 OR key_id=?3)",params![config.target_device_id,config.peer_signing_key_fingerprint,config.key_id],|r|r.get(0))?;
+        if retired {
+            return Err(SyncError::InvalidConfig("Pareamento revogado. Use um novo dispositivo, uma nova identidade pública e uma nova chave.".into()));
+        }
+    }
     let previous = get_config(&transaction)?;
     let saved_scope: Option<String> = transaction
         .query_row(
@@ -946,6 +961,9 @@ mod tests {
         assert!(finance[0].payload.get("description").is_none());
         projection::bind_key(&connection, &config, &[7; 32]).unwrap();
         connection
+            .execute_batch("INSERT INTO sync_outbox VALUES(1,'old','{}','[]','2026-01-01');")
+            .unwrap();
+        connection
             .execute(
                 "DELETE FROM patient_professionals WHERE professional_id='psi'",
                 [],
@@ -954,6 +972,12 @@ mod tests {
         assert!(projection::require_recipient(&connection, &config).is_err());
         assert!(save_config(&connection, &config).is_err());
 
+        assert!(load_outbox(&connection).unwrap().is_none());
+        assert!(!get_config(&connection).unwrap().unwrap().enabled);
+        connection.execute_batch("INSERT INTO patient_professionals(patient_id,professional_id,created_at) VALUES ('p1','psi','2026-01-01')").unwrap();
+        assert!(projection::require_recipient(&connection, &config).is_err());
+        assert!(save_config(&connection, &config).is_err());
+        let retired = config.clone();
         let renewed = SyncConfig {
             target_device_id: "another-phone".into(),
             key_id: "key-v2".into(),
@@ -963,5 +987,17 @@ mod tests {
         save_config(&connection, &renewed).unwrap();
         assert!(projection::bind_key(&connection, &renewed, &[7; 32]).is_err());
         projection::bind_key(&connection, &renewed, &[8; 32]).unwrap();
+        assert!(save_config(&connection, &retired).is_err());
+        connection.execute_batch("UPDATE users SET status='inactive' WHERE id='psi';UPDATE users SET status='active' WHERE id='psi'").unwrap();
+        assert!(projection::require_recipient(&connection, &renewed).is_err());
+        assert!(save_config(&connection, &renewed).is_err());
+        let events: i64 = connection
+            .query_row(
+                "SELECT count(*) FROM audit_events WHERE action='sync.pairing.retired'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(events, 2);
     }
 }

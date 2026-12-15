@@ -18,7 +18,7 @@ export class PostgresDatabase implements DatabaseClient {
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,
       statement_timeout: 10_000,
-      application_name: 'psicodesk-api',
+      application_name: 'healthly-api',
     });
   }
 

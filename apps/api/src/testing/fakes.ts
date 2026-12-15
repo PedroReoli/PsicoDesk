@@ -5,7 +5,7 @@ import type {
   DevicePeer,
   SyncChange,
   SyncPush,
-} from '@psicodesk/sync-protocol';
+} from '@healthly/sync-protocol';
 import type { StorageAdapter } from '../adapters/storage/contract.js';
 import { errors } from '../domain/errors.js';
 import type {

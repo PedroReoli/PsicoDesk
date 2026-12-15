@@ -1,4 +1,4 @@
-import type { DevicePeer } from '@psicodesk/sync-protocol';
+import type { DevicePeer } from '@healthly/sync-protocol';
 import type { DeviceDirectoryRepository } from '../contracts.js';
 import type { DatabaseClient } from './database.js';
 

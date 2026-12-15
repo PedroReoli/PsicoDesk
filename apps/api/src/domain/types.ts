@@ -6,7 +6,7 @@ import type {
   SyncChange,
   SyncConflict,
   SyncPush,
-} from '@psicodesk/sync-protocol';
+} from '@healthly/sync-protocol';
 
 export type Scope =
   | 'batches:read'

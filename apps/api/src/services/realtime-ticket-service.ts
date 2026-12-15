@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import type { RealtimeTicketResult } from '@psicodesk/sync-protocol';
+import type { RealtimeTicketResult } from '@healthly/sync-protocol';
 import { errors } from '../domain/errors.js';
 import type { Principal } from '../domain/types.js';
 import { requireScope } from './batch-service.js';

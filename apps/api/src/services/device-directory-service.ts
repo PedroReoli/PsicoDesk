@@ -1,4 +1,4 @@
-import type { DevicePeerList } from '@psicodesk/sync-protocol';
+import type { DevicePeerList } from '@healthly/sync-protocol';
 import type { Principal } from '../domain/types.js';
 import type { DeviceDirectoryRepository } from '../repositories/contracts.js';
 import { requireScope } from './batch-service.js';

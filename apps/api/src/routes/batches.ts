@@ -3,7 +3,7 @@ import {
   acknowledgeBatchSchema,
   batchListQuerySchema,
   createBatchSchema,
-} from '@psicodesk/sync-protocol';
+} from '@healthly/sync-protocol';
 import { z } from 'zod';
 import { errors } from '../domain/errors.js';
 import type { BatchService } from '../services/batch-service.js';

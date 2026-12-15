@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { cursorSchema, syncPushSchema } from '@psicodesk/sync-protocol';
+import { cursorSchema, syncPushSchema } from '@healthly/sync-protocol';
 import { z } from 'zod';
 import type { RealtimeHub } from '../services/realtime-hub.js';
 import type { SyncService } from '../services/sync-service.js';

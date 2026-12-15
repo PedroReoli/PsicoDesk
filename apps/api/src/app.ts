@@ -56,14 +56,19 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
       level: 'info',
       serializers: {
         req(request) {
-          return { method: request.method, url: request.url.split('?', 1)[0] ?? '' };
+          return {
+            method: request.method,
+            url: request.url.startsWith('/clinic/')
+              ? '/clinic/'
+              : (request.url.split('?', 1)[0] ?? ''),
+          };
         },
       },
       redact: {
         paths: [
           'req.headers.authorization',
           'req.headers.cookie',
-          'req.body.deviceSecret',
+          'req.body',
           'req.body.payloadBase64',
           'req.body.payloadCiphertext',
           "res.headers['set-cookie']",
@@ -97,7 +102,7 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
   if (!dependencies.production) {
     await app.register(swagger, {
       openapi: {
-        info: { title: 'PsicoDesk Sync API', version: '0.1.0' },
+        info: { title: 'Healthly API', version: '0.1.0' },
         components: {
           securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
         },

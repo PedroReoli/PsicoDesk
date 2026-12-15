@@ -1,4 +1,4 @@
-import type { AcknowledgeBatch, BatchListQuery, CreateBatch } from '@psicodesk/sync-protocol';
+import type { AcknowledgeBatch, BatchListQuery, CreateBatch } from '@healthly/sync-protocol';
 import { errors } from '../../domain/errors.js';
 import type { StoredBatch } from '../../domain/types.js';
 import type { BatchRepository } from '../contracts.js';

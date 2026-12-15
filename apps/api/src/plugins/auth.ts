@@ -18,8 +18,8 @@ interface JwtClaims {
 const authPluginImplementation: FastifyPluginAsync<AuthPluginOptions> = async (app, options) => {
   await app.register(fastifyJwt, {
     secret: options.jwtSecret,
-    sign: { iss: 'psicodesk-api', aud: 'psicodesk-device' },
-    verify: { allowedIss: 'psicodesk-api', allowedAud: 'psicodesk-device' },
+    sign: { iss: 'healthly-api', aud: 'healthly-device' },
+    verify: { allowedIss: 'healthly-api', allowedAud: 'healthly-device' },
   });
 
   app.decorateRequest('principal', null as unknown as import('../domain/types.js').Principal);
@@ -42,4 +42,4 @@ const authPluginImplementation: FastifyPluginAsync<AuthPluginOptions> = async (a
 };
 
 /** Valida JWT e consulta o dispositivo antes de atribuir a identidade usada pelos serviços. */
-export const authPlugin = fp(authPluginImplementation, { name: 'psicodesk-auth' });
+export const authPlugin = fp(authPluginImplementation, { name: 'healthly-auth' });

@@ -1,4 +1,4 @@
-import type { SyncChange, SyncConflict, SyncPush } from '@psicodesk/sync-protocol';
+import type { SyncChange, SyncConflict, SyncPush } from '@healthly/sync-protocol';
 import type { PullOutcome, PushOutcome } from '../../domain/types.js';
 import type { SyncRepository } from '../contracts.js';
 import { recordAudit } from './audit-repository.js';

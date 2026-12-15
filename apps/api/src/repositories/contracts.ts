@@ -1,11 +1,11 @@
-import type { RegisterDeviceInput } from '@psicodesk/sync-protocol';
+import type { RegisterDeviceInput } from '@healthly/sync-protocol';
 import type {
   AcknowledgeBatch,
   BatchListQuery,
   CreateBatch,
   DevicePeer,
   SyncPush,
-} from '@psicodesk/sync-protocol';
+} from '@healthly/sync-protocol';
 import type {
   BatchListOutcome,
   DeviceIdentity,

@@ -38,4 +38,4 @@ const auditPluginImplementation: FastifyPluginAsync<AuditPluginOptions> = async 
 };
 
 /** Registra operações declaradas nas rotas e exige trilha persistente para consultas de auditoria. */
-export const auditPlugin = fp(auditPluginImplementation, { name: 'psicodesk-audit' });
+export const auditPlugin = fp(auditPluginImplementation, { name: 'healthly-audit' });

@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
-import type { RegisterDeviceInput, RegisteredDevice } from '@psicodesk/sync-protocol';
+import type { RegisterDeviceInput, RegisteredDevice } from '@healthly/sync-protocol';
 import type { Scope } from '../domain/types.js';
 import { errors } from '../domain/errors.js';
 import type { DeviceRegistrationRepository } from '../repositories/contracts.js';

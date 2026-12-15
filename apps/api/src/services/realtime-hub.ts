@@ -1,5 +1,5 @@
 import WebSocket from 'ws';
-import { realtimeEventSchema, type RealtimeEvent } from '@psicodesk/sync-protocol';
+import { realtimeEventSchema, type RealtimeEvent } from '@healthly/sync-protocol';
 
 interface ClientConnection {
   deviceId: string;

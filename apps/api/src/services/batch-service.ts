@@ -5,7 +5,7 @@ import type {
   BatchListResult,
   BatchMetadata,
   CreateBatch,
-} from '@psicodesk/sync-protocol';
+} from '@healthly/sync-protocol';
 import { errors } from '../domain/errors.js';
 import type { Principal, StoredBatch } from '../domain/types.js';
 import type { BatchRepository } from '../repositories/contracts.js';

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { SyncPush } from '@psicodesk/sync-protocol';
+import type { SyncPush } from '@healthly/sync-protocol';
 import { errors } from '../domain/errors.js';
 import type { Principal, PullOutcome, PushOutcome } from '../domain/types.js';
 import type { SyncRepository } from '../repositories/contracts.js';

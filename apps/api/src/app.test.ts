@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { CreateBatch } from '@psicodesk/sync-protocol';
+import type { CreateBatch } from '@healthly/sync-protocol';
 import WebSocket from 'ws';
 import { buildDeterministicTestApp, deterministicFixture } from './testing/test-app.js';
 
-describe('PsicoDesk API canônica', () => {
+describe('Healthly API canônica', () => {
   let built: Awaited<ReturnType<typeof buildDeterministicTestApp>>;
   let senderToken: string;
   let receiverToken: string;

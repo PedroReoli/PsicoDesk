@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { deviceTokenInputSchema, registerDeviceInputSchema } from '@psicodesk/sync-protocol';
+import { deviceTokenInputSchema, registerDeviceInputSchema } from '@healthly/sync-protocol';
 import type { AuthService } from '../services/auth-service.js';
 import type { DeviceRegistrationService } from '../services/device-registration-service.js';
 import type { DeviceDirectoryService } from '../services/device-directory-service.js';
