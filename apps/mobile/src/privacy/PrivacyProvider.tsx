@@ -16,7 +16,7 @@ import { AppButton } from '../components/AppButton';
 import { Screen } from '../components/Screen';
 
 const LOCK_KEY = 'psicodesk.mobile.privacy-lock.v1';
-const CAPTURE_KEY = 'psicodesk.clinical-screen';
+const CAPTURE_KEY = 'healthly.clinical-screen';
 interface PrivacyActions {
   enabled: boolean;
   setProtection: (enabled: boolean) => Promise<void>;
@@ -30,7 +30,7 @@ async function confirmDeviceUnlock() {
   )
     throw new Error('Configure um bloqueio de tela no aparelho para usar esta proteção.');
   const result = await LocalAuthentication.authenticateAsync({
-    promptMessage: 'Desbloquear PsicoDesk',
+    promptMessage: 'Desbloquear Healthly',
     cancelLabel: 'Cancelar',
     fallbackLabel: 'Usar código do aparelho',
     biometricsSecurityLevel: 'strong',
@@ -127,7 +127,7 @@ export function PrivacyProvider({ children }: PropsWithChildren) {
         {children}
       </View>
       {blocked && (
-        <Screen title={enabled === null ? 'Verificando proteção' : 'PsicoDesk protegido'}>
+        <Screen title={enabled === null ? 'Verificando proteção' : 'Healthly protegido'}>
           {error && <Text accessibilityRole="alert">{error}</Text>}
           {foreground && enabled === null && error && (
             <AppButton label="Tentar novamente" onPress={() => void load()} />

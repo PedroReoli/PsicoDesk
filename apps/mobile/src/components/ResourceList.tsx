@@ -38,7 +38,7 @@ export function ResourceList<T>({
       <StateView
         state="empty"
         title={emptyTitle}
-        description="Puxe para atualizar quando este computador estiver conectado ao PsicoDesk."
+        description="Puxe para atualizar quando este computador estiver conectado ao Healthly."
       />
     );
     return (

@@ -57,7 +57,7 @@ export default function ProvisioningScreen() {
         <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
           <View style={styles.brand}>
             <Text accessibilityRole="header" style={styles.name}>
-              Provisionar PsicoDesk
+              Provisionar Healthly
             </Text>
             <Text style={styles.tagline}>
               Importe os dados do bundle entregue por canal separado. A chave clínica nunca é

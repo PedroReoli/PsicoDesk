@@ -42,7 +42,7 @@ function safeError(status: number) {
   if (status === 429)
     return new ApiError('Muitas tentativas. Aguarde e tente novamente.', status, 'RATE_LIMITED');
   if (status >= 500)
-    return new ApiError('O PsicoDesk está temporariamente indisponível.', status, 'SERVER_ERROR');
+    return new ApiError('O Healthly está temporariamente indisponível.', status, 'SERVER_ERROR');
   if (status === 409) return new ApiError('A operação entrou em conflito.', status, 'CONFLICT');
   return new ApiError('A solicitação não pôde ser concluída.', status, 'REQUEST_REJECTED');
 }
@@ -107,7 +107,7 @@ export async function apiRequest<T>(
         throw new ApiError(
           error instanceof Error && error.name === 'AbortError'
             ? 'A conexão excedeu o tempo limite.'
-            : 'Sem conexão com o PsicoDesk.',
+            : 'Sem conexão com o Healthly.',
           0,
           'NETWORK_ERROR',
         );

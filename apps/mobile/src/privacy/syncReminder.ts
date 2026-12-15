@@ -68,10 +68,10 @@ export async function scheduleSyncReminder(time: { hour: number; minute: number 
   const current = await getPermissionsAsync();
   const permission = current.granted ? current : await requestPermissionsAsync();
   if (!permission.granted)
-    throw new Error('Permita notificações do PsicoDesk nos ajustes do aparelho.');
+    throw new Error('Permita notificações do Healthly nos ajustes do aparelho.');
   await scheduleNotificationAsync({
     identifier: REMINDER,
-    content: { title: 'PsicoDesk', body: 'Confira a sincronização no aplicativo.', sound: false },
+    content: { title: 'Healthly', body: 'Confira a sincronização no aplicativo.', sound: false },
     trigger: { type: SchedulableTriggerInputTypes.DAILY, channelId: REMINDER, ...time },
   });
 }

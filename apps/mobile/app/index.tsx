@@ -3,6 +3,6 @@ import { StateView } from '../src/components/StateView';
 import { useAuth } from '../src/auth/AuthProvider';
 export default function Index() {
   const { session, loading } = useAuth();
-  if (loading) return <StateView state="loading" title="Abrindo PsicoDesk…" />;
+  if (loading) return <StateView state="loading" title="Abrindo Healthly…" />;
   return <Redirect href={session ? '/(tabs)/dashboard' : '/login'} />;
 }

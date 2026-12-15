@@ -55,7 +55,7 @@ export function PrivacySettings() {
           Bloqueio do aplicativo
         </Text>
         <Text style={styles.detail}>
-          Use a biometria ou o código do aparelho ao abrir ou voltar ao PsicoDesk.
+          Use a biometria ou o código do aparelho ao abrir ou voltar ao Healthly.
         </Text>
         <AppButton
           tone="secondary"

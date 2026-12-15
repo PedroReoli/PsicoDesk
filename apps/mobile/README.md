@@ -1,6 +1,6 @@
-# PsicoDesk Mobile
+# Healthly Mobile
 
-Companion mobile offline-first do PsicoDesk, construído com Expo 58, Expo Router e React Native.
+Companion mobile offline-first do Healthly, construído com Expo 58, Expo Router e React Native.
 
 ## Execução
 
@@ -8,7 +8,7 @@ Companion mobile offline-first do PsicoDesk, construído com Expo 58, Expo Route
 2. Execute `npm ci --include=dev` na raiz do monorepo.
 3. Use `npm run dev:mobile` e valide em dispositivo físico com Expo Development Build.
 
-Para gerar a build de desenvolvimento na sua máquina, use `npm run android --workspace @psicodesk/mobile` com Android SDK e JDK, ou `npm run ios --workspace @psicodesk/mobile` no macOS com Xcode e CocoaPods. O workflow manual empacota o APK debug e o aplicativo iOS para simulador. Com a build instalada, inicie o Metro pela raiz com `npm run dev:mobile`. [Workflow de homologação](../../.github/workflows/mobile-homologation.yml)
+Para gerar a build de desenvolvimento na sua máquina, use `npm run android --workspace @healthly/mobile` com Android SDK e JDK, ou `npm run ios --workspace @healthly/mobile` no macOS com Xcode e CocoaPods. O workflow manual empacota o APK debug e o aplicativo iOS para simulador. Com a build instalada, inicie o Metro pela raiz com `npm run dev:mobile`. [Workflow de homologação](../../.github/workflows/mobile-homologation.yml)
 
 ## Segurança e dados
 
