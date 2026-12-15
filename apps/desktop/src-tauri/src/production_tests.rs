@@ -1939,8 +1939,19 @@ fn custom_local_roles_limit_shared_access_and_retire_mobile_pairing() {
     let old = db.list_local_roles(&owner).unwrap().remove(0);
     let mut updated = old.clone();
     updated.policy.schedule = Level::Write;
-    updated.members.pop();
+    let removed = updated.members.pop().unwrap();
+    db.connection.execute_batch("CREATE TEMP TRIGGER reject_role_audit BEFORE INSERT ON audit_events WHEN NEW.action='local_role.saved' BEGIN SELECT RAISE(ABORT,'test'); END;").unwrap();
+    assert!(db.save_local_role(&owner, updated.clone()).is_err());
+    assert!(db.local_access(&removed).unwrap().is_some());
+    assert!(matches!(
+        db.check_local_access(&updated.members[0], "schedule", true),
+        Err(AppError::Forbidden)
+    ));
+    db.connection
+        .execute_batch("DROP TRIGGER reject_role_audit")
+        .unwrap();
     db.save_local_role(&owner, updated.clone()).unwrap();
+    assert!(db.local_access(&removed).unwrap().is_none());
     assert!(matches!(
         db.save_local_role(&owner, old),
         Err(AppError::Conflict(_))

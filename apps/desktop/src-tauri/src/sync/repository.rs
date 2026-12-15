@@ -1000,5 +1000,20 @@ mod tests {
             )
             .unwrap();
         assert_eq!(events, 2);
+        // A fresh phone and key must also be refused for a custom role.
+        let fresh = SyncConfig {
+            target_device_id: "third-phone".into(),
+            key_id: "key-v3".into(),
+            peer_signing_key_fingerprint: "third-fingerprint".into(),
+            ..renewed
+        };
+        assert!(projection::recipient_scope(&connection, "psi").is_ok());
+        connection.execute_batch(
+            "INSERT INTO local_roles(id,name,base,version,policy_json) VALUES('restricted','Restrito','psychologist',1,'{}');
+             INSERT INTO local_role_members(user_id,role_id) VALUES('psi','restricted');"
+        ).unwrap();
+        assert!(projection::recipient_scope(&connection, "psi").is_err());
+        assert!(save_config(&connection, &fresh).is_err());
+        assert!(projection::recipient_scope(&connection, "adm").is_ok());
     }
 }
