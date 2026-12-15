@@ -51,7 +51,7 @@ pub async fn send_clinic_import(
         return Err(AppError::Validation("Código de migração inválido.".into()).into());
     }
 
-    let payload = build_transfer(&state, &session_token)?;
+    let (payload, expected) = build_transfer(&state, &session_token)?;
     let response = reqwest::Client::builder()
         .https_only(true)
         .redirect(reqwest::redirect::Policy::none())
@@ -59,7 +59,7 @@ pub async fn send_clinic_import(
         .build()
         .map_err(|_| AppError::Internal("Não foi possível preparar a conexão.".into()))?
         .post(endpoint)
-        .header("X-PsicoDesk-Clinic", "1")
+        .header("X-Healthly-Clinic", "1")
         .header("Content-Type", "application/json")
         .bearer_auth(code)
         .body(payload)
@@ -73,7 +73,7 @@ pub async fn send_clinic_import(
         })?;
     let status = response.status();
     let data: Value = response.json().await.map_err(|_| {
-        AppError::Conflict("O servidor não respondeu como uma clínica PsicoDesk.".into())
+        AppError::Conflict("O servidor não respondeu como uma clínica Healthly.".into())
     })?;
     if !status.is_success() {
         let message = data["message"]
@@ -81,10 +81,17 @@ pub async fn send_clinic_import(
             .unwrap_or("A importação foi recusada pela clínica.");
         return Err(AppError::Conflict(message.to_owned()).into());
     }
+    if data != expected {
+        return Err(AppError::Conflict(
+            "Os totais devolvidos não conferem com a cópia. Confira o portal antes de continuar."
+                .into(),
+        )
+        .into());
+    }
     Ok(data)
 }
 
-fn build_transfer(state: &AppState, session_token: &str) -> Result<Vec<u8>, CommandError> {
+fn build_transfer(state: &AppState, session_token: &str) -> Result<(Vec<u8>, Value), CommandError> {
     let principal = authenticate(state, session_token)?;
     if principal.role != Role::Owner {
         return Err(AppError::Forbidden.into());
@@ -94,7 +101,7 @@ fn build_transfer(state: &AppState, session_token: &str) -> Result<Vec<u8>, Comm
         .lock()
         .map_err(|_| AppError::Internal("Banco local indisponível.".into()))?;
     let transaction = db.connection.transaction().map_err(AppError::from)?;
-    let data = clinic_transfer::encode(
+    let data = clinic_transfer::prepare(
         &transaction,
         &state.data_dir.join("documents"),
         state.database_key.as_slice(),

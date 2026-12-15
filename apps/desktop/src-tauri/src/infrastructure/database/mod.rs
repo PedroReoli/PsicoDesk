@@ -1,12 +1,18 @@
 mod audit;
+pub mod care_reports;
 mod clinical;
+pub mod consents;
 mod documents;
 mod finance;
+pub mod follow_ups;
+pub mod groups;
+pub mod observations;
 mod patients;
 mod recovery;
 mod reports;
 mod scheduling;
 mod settings;
+pub mod summary;
 
 use std::path::Path;
 
@@ -51,7 +57,55 @@ impl Database {
         }
 
         connection.execute_batch(include_str!("../../../migrations/0001_initial.sql"))?;
+        connection.execute_batch(include_str!(
+            "../../../migrations/0006_restricted_notes.sql"
+        ))?;
+        connection.execute_batch(include_str!("../../../migrations/0007_care_reports.sql"))?;
+        connection.execute_batch(include_str!("../../../migrations/0008_follow_ups.sql"))?;
+        connection.execute_batch(include_str!("../../../migrations/0009_observations.sql"))?;
+        connection.execute_batch(include_str!("../../../migrations/0010_care_summary.sql"))?;
+        connection.execute_batch(include_str!("../../../migrations/0012_consents.sql"))?;
+        connection.execute_batch(include_str!("../../../migrations/0013_group_sessions.sql"))?;
+        connection.execute_batch(include_str!(
+            "../../../migrations/0014_group_amendments.sql"
+        ))?;
         Ok(Self { connection })
+    }
+
+    // Resolve the current role under the same database lock as the protected operation.
+    fn linked_scope<'a>(
+        &self,
+        user: &'a str,
+        permission: crate::application::authorization::Permission,
+        action: &str,
+        entity: &str,
+    ) -> Result<Option<&'a str>, AppError> {
+        use crate::application::authorization::permits;
+        let role: Option<String> = self
+            .connection
+            .query_row(
+                "SELECT role FROM users WHERE id=?1 AND status='active'",
+                [user],
+                |row| row.get(0),
+            )
+            .optional()?;
+        match role.as_deref().and_then(Role::parse) {
+            Some(role) if permits(&role, permission) => {
+                Ok((role == Role::Psychologist).then_some(user))
+            }
+            _ => self.deny_resource(user, action, entity),
+        }
+    }
+    fn deny_resource<T>(&self, user: &str, action: &str, entity: &str) -> Result<T, AppError> {
+        self.insert_audit_event(
+            Some(user),
+            action,
+            entity,
+            None,
+            "denied",
+            &serde_json::json!({}),
+        )?;
+        Err(AppError::Forbidden)
     }
 
     pub fn has_users(&self) -> Result<bool, AppError> {

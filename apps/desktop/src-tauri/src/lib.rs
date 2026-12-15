@@ -43,6 +43,8 @@ pub fn run() {
             commands::users::create_user,
             commands::users::update_user_status,
             commands::patients::list_patients,
+            commands::patients::patient_care_team,
+            commands::patients::update_patient_care_team,
             commands::patients::list_patient_options,
             commands::patients::create_patient,
             commands::patients::update_patient,
@@ -51,6 +53,24 @@ pub fn run() {
             commands::scheduling::create_appointment,
             commands::scheduling::update_appointment_status,
             commands::clinic::send_clinic_import,
+            commands::clinical::care_summary,
+            commands::clinical::review_summary,
+            commands::clinical::list_groups,
+            commands::clinical::list_group_amendments,
+            commands::clinical::amend_group,
+            commands::clinical::record_group,
+            commands::clinical::list_consents,
+            commands::clinical::list_observations,
+            commands::clinical::record_consent,
+            commands::clinical::record_observation,
+            commands::clinical::list_follow_ups,
+            commands::clinical::follow_up_team,
+            commands::clinical::change_follow_up,
+            commands::clinical::list_care_reports,
+            commands::clinical::change_care_report,
+            commands::clinical::print_care_report,
+            commands::clinical::list_restricted_notes,
+            commands::clinical::add_restricted_note,
             commands::clinical::list_clinical_records,
             commands::clinical::create_clinical_record,
             commands::clinical::create_clinical_amendment,
@@ -61,6 +81,7 @@ pub fn run() {
             commands::documents::generate_document,
             commands::documents::export_document,
             commands::reports::get_dashboard_report,
+            commands::reports::attendance_report,
             commands::audit::list_local_audit_events,
             commands::settings::get_app_settings,
             commands::settings::get_session_policy,
@@ -80,5 +101,5 @@ pub fn run() {
             commands::sync::sync_now,
         ])
         .run(tauri::generate_context!())
-        .expect("falha ao iniciar o PsicoDesk");
+        .expect("falha ao iniciar o Healthly");
 }

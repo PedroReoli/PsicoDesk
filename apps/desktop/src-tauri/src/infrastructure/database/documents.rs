@@ -1,5 +1,7 @@
+use crate::application::authorization::Permission;
 use chrono::Utc;
 use rusqlite::{params, OptionalExtension, Row};
+use serde_json::json;
 use uuid::Uuid;
 
 use super::Database;
@@ -9,7 +11,55 @@ use crate::{
 };
 
 impl Database {
-    pub fn list_documents(&self, patient_id: Option<&str>) -> Result<Vec<Document>, AppError> {
+    pub(crate) fn check_document_patient(
+        &self,
+        user: &str,
+        patient: Option<&str>,
+        action: &str,
+    ) -> Result<(), AppError> {
+        if self
+            .linked_scope(user, Permission::ManageDocuments, action, "document")?
+            .is_some()
+        {
+            if let Some(patient) = patient {
+                if self.professional_can_access_patient(user, patient)? {
+                    return Ok(());
+                }
+            }
+            return self.deny_resource(user, action, "document");
+        }
+        Ok(())
+    }
+    pub fn list_documents(
+        &self,
+        patient_id: Option<&str>,
+        user: &str,
+    ) -> Result<Vec<Document>, AppError> {
+        let items = if self
+            .linked_scope(
+                user,
+                Permission::ManageDocuments,
+                "document.listed",
+                "document",
+            )?
+            .is_some()
+        {
+            self.list_documents_for_professional(user, patient_id)?
+        } else {
+            self.list_documents_unscoped(patient_id)?
+        };
+        self.insert_audit_event(
+            Some(user),
+            "document.listed",
+            "document",
+            None,
+            "success",
+            &json!({"count":items.len()}),
+        )?;
+        Ok(items)
+    }
+
+    fn list_documents_unscoped(&self, patient_id: Option<&str>) -> Result<Vec<Document>, AppError> {
         let mut statement = self.connection.prepare(
             "SELECT d.id, d.patient_id, p.full_name, d.title, d.document_type, d.template_version, d.encrypted_path, d.checksum, d.created_at FROM documents d LEFT JOIN patients p ON p.id=d.patient_id WHERE (?1 IS NULL OR d.patient_id=?1) ORDER BY d.created_at DESC LIMIT 500"
         )?;
@@ -17,7 +67,7 @@ impl Database {
         rows.collect::<Result<Vec<_>, _>>().map_err(AppError::from)
     }
 
-    pub fn list_documents_for_professional(
+    fn list_documents_for_professional(
         &self,
         professional_id: &str,
         patient_id: Option<&str>,
@@ -27,7 +77,21 @@ impl Database {
         rows.collect::<Result<Vec<_>, _>>().map_err(AppError::from)
     }
 
-    pub fn find_document(&self, id: &str) -> Result<Option<Document>, AppError> {
+    pub fn document_for_export(&self, id: &str, user: &str) -> Result<Document, AppError> {
+        let patient: Option<Option<String>> = self
+            .connection
+            .query_row("SELECT patient_id FROM documents WHERE id=?1", [id], |r| {
+                r.get(0)
+            })
+            .optional()?;
+        self.check_document_patient(
+            user,
+            patient.flatten().as_deref(),
+            "document.export_requested",
+        )?;
+        self.find_document(id)?.ok_or(AppError::NotFound)
+    }
+    fn find_document(&self, id: &str) -> Result<Option<Document>, AppError> {
         self.connection.query_row(
             "SELECT d.id,d.patient_id,p.full_name,d.title,d.document_type,d.template_version,d.encrypted_path,d.checksum,d.created_at FROM documents d LEFT JOIN patients p ON p.id=d.patient_id WHERE d.id=?1",
             [id],
@@ -40,6 +104,8 @@ impl Database {
         input: &RegisterDocumentInput,
         actor_id: &str,
     ) -> Result<Document, AppError> {
+        self.check_document_patient(actor_id, input.patient_id.as_deref(), "document.generated")?;
+        let tx = self.connection.unchecked_transaction()?;
         let id = Uuid::new_v4().to_string();
         let now = Utc::now().to_rfc3339();
         self.connection.execute(
@@ -55,6 +121,15 @@ impl Database {
         } else {
             None
         };
+        self.insert_audit_event(
+            Some(actor_id),
+            "document.generated",
+            "document",
+            Some(&id),
+            "success",
+            &json!({"type":input.document_type}),
+        )?;
+        tx.commit()?;
         Ok(Document {
             id,
             patient_id: input.patient_id.clone(),

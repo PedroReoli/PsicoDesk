@@ -158,7 +158,11 @@ pub fn list_portable_backups(
     let principal = authenticate(&state, &session_token).map_err(CommandError::from)?;
     require(&principal, Permission::ManageBackups).map_err(CommandError::from)?;
     let directory = portable_directory(&app).map_err(CommandError::from)?;
-    portable_backup::list(&directory).map_err(Into::into)
+    let mut entries = portable_backup::list(&directory)?;
+    entries.extend(portable_backup::list(&legacy_portable_directory(&app)?)?);
+    entries.sort_by(|a, b| b.id.cmp(&a.id));
+    entries.dedup_by(|a, b| a.id == b.id);
+    Ok(entries)
 }
 
 #[tauri::command(rename_all = "camelCase")]
@@ -177,7 +181,19 @@ pub fn restore_portable_backup(
         )
         .into());
     }
-    let directory = portable_directory(&app).map_err(CommandError::from)?;
+    let mut directory = portable_directory(&app)?;
+    if !portable_backup::list(&directory)?
+        .iter()
+        .any(|item| item.id == input.backup_id)
+    {
+        let previous = legacy_portable_directory(&app)?;
+        if portable_backup::list(&previous)?
+            .iter()
+            .any(|item| item.id == input.backup_id)
+        {
+            directory = previous;
+        }
+    }
     let _sync = runtime.pause_for_local_change().map_err(AppError::from)?;
     let mut db = state
         .database
@@ -222,9 +238,19 @@ pub fn restore_portable_backup(
     Ok(())
 }
 
+// Only read previous exports here. New backups use the Healthly directory.
+fn legacy_portable_directory(app: &tauri::AppHandle) -> Result<std::path::PathBuf, AppError> {
+    app.path()
+        .document_dir()
+        .map(|dir| dir.join("PsicoDesk").join("Backups"))
+        .map_err(|_| {
+            AppError::Validation("A pasta Documentos não está disponível neste computador.".into())
+        })
+}
+
 fn portable_directory(app: &tauri::AppHandle) -> Result<std::path::PathBuf, AppError> {
     let documents = app.path().document_dir().map_err(|_| {
         AppError::Validation("A pasta Documentos não está disponível neste computador.".into())
     })?;
-    Ok(documents.join("PsicoDesk").join("Backups"))
+    Ok(documents.join("Healthly").join("Backups"))
 }

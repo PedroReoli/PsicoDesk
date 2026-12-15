@@ -1,9 +1,7 @@
-use serde_json::json;
 use tauri::State;
 
 use crate::{
     application::{
-        audit,
         authorization::{require, Permission},
         validation,
     },
@@ -61,11 +59,7 @@ pub fn list_appointments(
         .database
         .lock()
         .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?
-        .list_appointments(
-            &from,
-            &to,
-            (principal.role == Role::Psychologist).then_some(principal.user_id.as_str()),
-        )
+        .list_appointments(&from, &to, &principal.user_id)
         .map_err(Into::into)
 }
 
@@ -92,39 +86,14 @@ pub fn create_appointment(
     ) {
         return Err(AppError::Validation("Tipo de atendimento inválido.".into()).into());
     }
-    if principal.role == Role::Psychologist {
-        if input.professional_id != principal.user_id {
-            return Err(AppError::Forbidden.into());
-        }
-        input.professional_id = principal.user_id.clone();
-    }
     input.starts_at = starts_at.to_rfc3339();
     input.ends_at = ends_at.to_rfc3339();
     let mut db = state
         .database
         .lock()
         .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?;
-    if principal.role == Role::Psychologist
-        && !db
-            .professional_can_access_patient(&principal.user_id, &input.patient_id)
-            .map_err(CommandError::from)?
-    {
-        return Err(AppError::Forbidden.into());
-    }
-    let appointment = db
-        .insert_appointment(&input, &principal.user_id)
-        .map_err(CommandError::from)?;
-    audit::record(
-        &db,
-        Some(&principal),
-        "appointment.created",
-        "appointment",
-        Some(&appointment.id),
-        "success",
-        json!({}),
-    )
-    .map_err(CommandError::from)?;
-    Ok(appointment)
+    db.insert_appointment(&input, &principal.user_id)
+        .map_err(Into::into)
 }
 
 #[tauri::command(rename_all = "camelCase")]
@@ -170,25 +139,6 @@ pub fn update_appointment_status(
         .database
         .lock()
         .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?;
-    if principal.role == Role::Psychologist
-        && !db
-            .professional_owns_appointment(&principal.user_id, &appointment_id)
-            .map_err(CommandError::from)?
-    {
-        return Err(AppError::Forbidden.into());
-    }
-    let appointment = db
-        .update_appointment_status(&appointment_id, &input)
-        .map_err(CommandError::from)?;
-    audit::record(
-        &db,
-        Some(&principal),
-        "appointment.status_updated",
-        "appointment",
-        Some(&appointment_id),
-        "success",
-        json!({"status":input.status}),
-    )
-    .map_err(CommandError::from)?;
-    Ok(appointment)
+    db.update_appointment_status(&appointment_id, &input, &principal.user_id)
+        .map_err(Into::into)
 }

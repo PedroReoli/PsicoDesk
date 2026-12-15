@@ -135,3 +135,55 @@ fn patient_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Patient> {
         version: row.get(11)?,
     })
 }
+
+impl Database {
+    pub fn care_team(&self, patient_id: &str) -> Result<Vec<String>, AppError> {
+        let mut query = self.connection.prepare(
+            "SELECT professional_id FROM patient_professionals WHERE patient_id=?1 AND scope='clinical' ORDER BY professional_id"
+        )?;
+        let rows = query.query_map([patient_id], |row| row.get(0))?;
+        Ok(rows.collect::<Result<Vec<String>, _>>()?)
+    }
+
+    pub fn replace_care_team(
+        &self,
+        patient_id: &str,
+        expected: &[String],
+        members: &[String],
+        actor_id: &str,
+    ) -> Result<(), AppError> {
+        let tx = self.connection.unchecked_transaction()?;
+        let current = self.care_team(patient_id)?;
+        if current != expected {
+            return Err(AppError::Conflict(
+                "A equipe mudou. Reabra a ficha antes de salvar.".into(),
+            ));
+        }
+        if self.find_patient(patient_id)?.is_none() {
+            return Err(AppError::NotFound);
+        }
+        for id in current.iter().filter(|id| !members.contains(id)) {
+            tx.execute("DELETE FROM patient_professionals WHERE patient_id=?1 AND professional_id=?2 AND scope='clinical'",params![patient_id,id])?;
+        }
+        for id in members.iter().filter(|id| !current.contains(id)) {
+            let inserted=tx.execute("INSERT INTO patient_professionals(patient_id,professional_id,scope,created_at)
+                SELECT ?1,id,'clinical',?3 FROM users WHERE id=?2 AND status='active' AND role='psychologist'",
+                params![patient_id,id,Utc::now().to_rfc3339()])?;
+            if inserted != 1 {
+                return Err(AppError::Validation(
+                    "Selecione profissionais clínicos ativos.".into(),
+                ));
+            }
+        }
+        self.insert_audit_event(
+            Some(actor_id),
+            "patient.team.updated",
+            "patient",
+            Some(patient_id),
+            "success",
+            &serde_json::json!({"previous":current,"members":members}),
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+}

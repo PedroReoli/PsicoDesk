@@ -288,13 +288,22 @@ pub struct GenerateDocumentInput {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct DashboardAppointment {
+    pub id: String,
+    pub patient_name: String,
+    pub starts_at: String,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DashboardReport {
     pub sessions_this_month: i64,
     pub active_patients: i64,
     pub revenue_this_month_minor: i64,
     pub occupancy_percent: i64,
     pub pending_amount_minor: i64,
-    pub appointments_today: Vec<Appointment>,
+    pub appointments_today: Vec<DashboardAppointment>,
 }
 
 #[derive(Debug, Clone, Serialize)]

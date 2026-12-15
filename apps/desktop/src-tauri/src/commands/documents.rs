@@ -16,7 +16,7 @@ use crate::{
         validation,
     },
     commands::authenticate,
-    domain::models::{Document, GenerateDocumentInput, RegisterDocumentInput, Role},
+    domain::models::{Document, GenerateDocumentInput, RegisterDocumentInput},
     error::{AppError, CommandError, CommandResult},
     security::document_crypto::{self, safe_document_path},
     state::AppState,
@@ -34,12 +34,8 @@ pub fn list_documents(
         .database
         .lock()
         .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?;
-    if principal.role == Role::Psychologist {
-        db.list_documents_for_professional(&principal.user_id, patient_id.as_deref())
-            .map_err(Into::into)
-    } else {
-        db.list_documents(patient_id.as_deref()).map_err(Into::into)
-    }
+    db.list_documents(patient_id.as_deref(), &principal.user_id)
+        .map_err(Into::into)
 }
 
 #[tauri::command(rename_all = "camelCase")]
@@ -63,23 +59,15 @@ pub fn generate_document(
     if input.template_version < 1 {
         return Err(AppError::Validation("Versão do template inválida.".into()).into());
     }
-    if principal.role == Role::Psychologist {
-        let patient_id = input
-            .patient_id
-            .as_deref()
-            .ok_or_else(|| CommandError::from(AppError::Forbidden))?;
-        let db = state
-            .database
-            .lock()
-            .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?;
-        if !db
-            .professional_can_access_patient(&principal.user_id, patient_id)
-            .map_err(CommandError::from)?
-        {
-            return Err(AppError::Forbidden.into());
-        }
-    }
-
+    let db = state
+        .database
+        .lock()
+        .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?;
+    db.check_document_patient(
+        &principal.user_id,
+        input.patient_id.as_deref(),
+        "document.generated",
+    )?;
     let file_name = format!("{}.psd", Uuid::new_v4());
     let document_dir = state.data_dir.join("documents");
     fs::create_dir_all(&document_dir)
@@ -104,10 +92,6 @@ pub fn generate_document(
         encrypted_path: file_name,
         checksum,
     };
-    let db = state
-        .database
-        .lock()
-        .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?;
     let document = match db.insert_document(&metadata, &principal.user_id) {
         Ok(document) => document,
         Err(error) => {
@@ -115,16 +99,6 @@ pub fn generate_document(
             return Err(error.into());
         }
     };
-    audit::record(
-        &db,
-        Some(&principal),
-        "document.generated",
-        "document",
-        Some(&document.id),
-        "success",
-        json!({"type":document.document_type}),
-    )
-    .map_err(CommandError::from)?;
     Ok(document)
 }
 
@@ -141,22 +115,7 @@ pub fn export_document(
         .database
         .lock()
         .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?;
-    let document = db
-        .find_document(&document_id)
-        .map_err(CommandError::from)?
-        .ok_or_else(|| CommandError::from(AppError::NotFound))?;
-    if principal.role == Role::Psychologist {
-        let patient_id = document
-            .patient_id
-            .as_deref()
-            .ok_or_else(|| CommandError::from(AppError::Forbidden))?;
-        if !db
-            .professional_can_access_patient(&principal.user_id, patient_id)
-            .map_err(CommandError::from)?
-        {
-            return Err(AppError::Forbidden.into());
-        }
-    }
+    let document = db.document_for_export(&document_id, &principal.user_id)?;
     let encrypted_path =
         safe_document_path(&state.data_dir.join("documents"), &document.encrypted_path)
             .map_err(CommandError::from)?;
@@ -169,7 +128,7 @@ pub fn export_document(
         .path()
         .document_dir()
         .map_err(|error| CommandError::from(AppError::Internal(error.to_string())))?
-        .join("PsicoDesk")
+        .join("Healthly")
         .join("Documentos");
     fs::create_dir_all(&exports)
         .map_err(AppError::from)
@@ -197,11 +156,6 @@ pub fn export_document(
         Uuid::new_v4()
     );
     let destination = exports.join(file_name);
-    let destination_name = destination
-        .file_name()
-        .and_then(|value| value.to_str())
-        .unwrap_or("documento.txt")
-        .to_string();
     audited_export(
         &destination,
         &plaintext,
@@ -213,7 +167,7 @@ pub fn export_document(
                 "document",
                 Some(&document.id),
                 "success",
-                json!({"phase":"intent","destination":destination_name}),
+                json!({"phase":"intent"}),
             )
         },
         || {
@@ -224,7 +178,7 @@ pub fn export_document(
                 "document",
                 Some(&document.id),
                 "success",
-                json!({"managedDirectory":"Documents/PsicoDesk/Documentos"}),
+                json!({"managedDirectory":"Documents/Healthly/Documentos"}),
             )
         },
         |_| {

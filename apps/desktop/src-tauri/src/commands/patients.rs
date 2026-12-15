@@ -101,16 +101,6 @@ pub fn update_patient(
 ) -> CommandResult<Patient> {
     let principal = authenticate(&state, &session_token).map_err(CommandError::from)?;
     require(&principal, Permission::ManagePatients).map_err(CommandError::from)?;
-    if principal.role == Role::Psychologist
-        && !state
-            .database
-            .lock()
-            .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?
-            .professional_can_access_patient(&principal.user_id, &patient_id)
-            .map_err(CommandError::from)?
-    {
-        return Err(AppError::Forbidden.into());
-    }
     input.full_name =
         validation::required_text(&input.full_name, "Nome", 2, 160).map_err(CommandError::from)?;
     input.birth_date = validation::optional_date(input.birth_date.as_deref(), "Data de nascimento")
@@ -122,6 +112,13 @@ pub fn update_patient(
         .database
         .lock()
         .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?;
+    if principal.role == Role::Psychologist
+        && !db
+            .professional_can_access_patient(&principal.user_id, &patient_id)
+            .map_err(CommandError::from)?
+    {
+        return Err(AppError::Forbidden.into());
+    }
     let patient = db
         .update_patient(&patient_id, &input)
         .map_err(CommandError::from)?;
@@ -136,4 +133,39 @@ pub fn update_patient(
     )
     .map_err(CommandError::from)?;
     Ok(patient)
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn patient_care_team(
+    state: State<'_, AppState>,
+    session_token: String,
+    patient_id: String,
+) -> CommandResult<Vec<String>> {
+    let actor = authenticate(&state, &session_token)?;
+    require(&actor, Permission::ManageUsers)?;
+    let db = state
+        .database
+        .lock()
+        .map_err(|_| AppError::Internal("Banco indisponível".into()))?;
+    Ok(db.care_team(&patient_id)?)
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn update_patient_care_team(
+    state: State<'_, AppState>,
+    session_token: String,
+    patient_id: String,
+    expected: Vec<String>,
+    mut members: Vec<String>,
+) -> CommandResult<()> {
+    let actor = authenticate(&state, &session_token)?;
+    require(&actor, Permission::ManageUsers)?;
+    members.sort();
+    members.dedup();
+    let db = state
+        .database
+        .lock()
+        .map_err(|_| AppError::Internal("Banco indisponível".into()))?;
+    db.replace_care_team(&patient_id, &expected, &members, &actor.user_id)
+        .map_err(Into::into)
 }

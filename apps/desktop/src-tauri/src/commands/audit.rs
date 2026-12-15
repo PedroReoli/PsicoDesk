@@ -18,6 +18,7 @@ pub fn list_local_audit_events(
     session_token: String,
     before: Option<String>,
     result: Option<String>,
+    patient_id: Option<String>,
 ) -> CommandResult<LocalAuditPage> {
     let principal = authenticate(&state, &session_token).map_err(CommandError::from)?;
     require(&principal, Permission::ReadAudit).map_err(CommandError::from)?;
@@ -26,7 +27,7 @@ pub fn list_local_audit_events(
         .lock()
         .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?;
     let page = db
-        .list_local_audit_events(before.as_deref(), result.as_deref())
+        .list_local_audit_events(before.as_deref(), result.as_deref(), patient_id.as_deref())
         .map_err(CommandError::from)?;
     audit::record(
         &db,
@@ -35,7 +36,7 @@ pub fn list_local_audit_events(
         "audit",
         None,
         "success",
-        json!({}),
+        json!({"patientId":patient_id.map(|p|p.to_lowercase())}),
     )
     .map_err(CommandError::from)?;
     Ok(page)

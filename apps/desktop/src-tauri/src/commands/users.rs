@@ -49,12 +49,16 @@ pub fn create_user(
             .professional_registration
             .as_deref()
             .unwrap_or_default()
+            .rsplit(" · ")
+            .next()
+            .unwrap_or_default()
             .trim()
             .is_empty()
     {
-        return Err(
-            AppError::Validation("Informe o registro profissional do psicólogo.".into()).into(),
-        );
+        return Err(AppError::Validation(
+            "Informe a identificação do profissional clínico.".into(),
+        )
+        .into());
     }
     let hash = password::hash_password(&input.password).map_err(CommandError::from)?;
     let db = state
