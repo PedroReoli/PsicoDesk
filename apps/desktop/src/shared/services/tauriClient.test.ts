@@ -25,7 +25,7 @@ describe('invokeCommand', () => {
 
   it('sinaliza expiração para bloquear a interface', async () => {
     const listener = vi.fn();
-    window.addEventListener('psicodesk:session-invalid', listener, { once: true });
+    window.addEventListener('healthly:session-invalid', listener, { once: true });
     vi.mocked(invoke).mockRejectedValue({
       code: 'INVALID_SESSION',
       message: 'Sua sessão expirou. Entre novamente.',

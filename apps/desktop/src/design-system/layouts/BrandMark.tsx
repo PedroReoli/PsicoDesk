@@ -6,14 +6,14 @@ interface BrandMarkProps {
 
 export function BrandMark({ compact }: BrandMarkProps) {
   return (
-    <div className={styles.brand} aria-label="PsicoDesk">
+    <div className={styles.brand} aria-label="Healthly">
       <span className={styles.symbol} aria-hidden="true">
         <span className={styles.hemisphere} />
         <span className={styles.hemisphere} />
       </span>
       {!compact && (
         <span className={styles.wordmark}>
-          <strong>PsicoDesk</strong>
+          <strong>Healthly</strong>
           <small>Clínica em equilíbrio</small>
         </span>
       )}

@@ -7,6 +7,7 @@ import { authService } from '../services/auth.service';
 vi.mock('../services/auth.service', () => ({
   authService: {
     login: vi.fn(),
+    getSession: vi.fn(),
     bootstrapAdmin: vi.fn(),
     logout: vi.fn(),
     getSessionPolicy: vi.fn(),
@@ -42,6 +43,8 @@ function Probe() {
 describe('AuthProvider', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-02T12:00:00Z'));
+    vi.mocked(authService.getSession).mockResolvedValue(session);
     vi.mocked(authService.login).mockResolvedValue(session);
     vi.mocked(authService.getSessionPolicy).mockResolvedValue({
       value: { autoLockMinutes: 1 },
@@ -74,6 +77,46 @@ describe('AuthProvider', () => {
 
     expect(authService.logout).toHaveBeenCalledWith('token-test');
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument();
+  });
+
+  it('bloqueia antes da primeira tecla após suspensão mesmo com logout pendente', async () => {
+    vi.mocked(authService.logout).mockReturnValueOnce(new Promise(() => undefined));
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button'));
+      await Promise.resolve();
+    });
+    vi.setSystemTime(Date.now() + 61000);
+    act(() => {
+      fireEvent.keyDown(window, { key: 'Tab' });
+    });
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument();
+    expect(authService.logout).toHaveBeenCalledTimes(1);
+    expect(authService.getSession).not.toHaveBeenCalled();
+  });
+
+  it('respeita o vencimento absoluto durante a digitação', async () => {
+    vi.setSystemTime(Date.parse(session.expiresAt) - 45000);
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button'));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30000);
+      fireEvent.keyDown(window, { key: 'Tab' });
+      await vi.advanceTimersByTimeAsync(15000);
+    });
+    expect(authService.getSession).toHaveBeenCalledWith(session.token);
+    expect(authService.logout).toHaveBeenCalledTimes(1);
   });
 
   it('reinicia o relógio quando há atividade', async () => {
@@ -111,7 +154,7 @@ describe('AuthProvider', () => {
       await Promise.resolve();
     });
     act(() => {
-      window.dispatchEvent(new Event('psicodesk:session-invalid'));
+      window.dispatchEvent(new Event('healthly:session-invalid'));
     });
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument();
   });

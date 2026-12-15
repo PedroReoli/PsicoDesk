@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 
-export const SESSION_INVALID_EVENT = 'psicodesk:session-invalid';
+export const SESSION_INVALID_EVENT = 'healthly:session-invalid';
 
 export class LocalCommandError extends Error {
   constructor(

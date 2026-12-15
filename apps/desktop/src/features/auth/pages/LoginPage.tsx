@@ -64,11 +64,11 @@ export function LoginPage() {
         <span className={styles.mark} aria-hidden="true">
           Ψ
         </span>
-        <p>PsicoDesk</p>
+        <p>Healthly</p>
         <h1 id="welcome-title">A clínica organizada, com os dados no seu computador.</h1>
         <p>Agenda, pacientes, prontuários e financeiro em uma experiência offline e protegida.</p>
       </section>
-      <section className={styles.card} aria-label="Acesso ao PsicoDesk">
+      <section className={styles.card} aria-label="Acesso ao Healthly">
         {checkingAccess && <p role="status">Verificando configuração local…</p>}
         <div className={styles.mode} role="group" aria-label="Tipo de acesso">
           <Button
@@ -177,7 +177,7 @@ export function LoginPage() {
               ? 'Atualizar senha'
               : firstAccess
                 ? 'Criar acesso seguro'
-                : 'Entrar no PsicoDesk'}
+                : 'Entrar no Healthly'}
           </Button>
         </form>
       </section>

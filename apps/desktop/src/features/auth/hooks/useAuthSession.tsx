@@ -22,7 +22,7 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-export const SESSION_POLICY_UPDATED_EVENT = 'psicodesk:session-policy-updated';
+export const SESSION_POLICY_UPDATED_EVENT = 'healthly:session-policy-updated';
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Não foi possível concluir a autenticação.';
@@ -61,10 +61,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const logout = useCallback(async () => {
     if (!session) return;
     setBusy(true);
+    setSession(null);
     try {
       await authService.logout(session.token);
     } finally {
-      setSession(null);
       setBusy(false);
     }
   }, [session]);
@@ -92,20 +92,45 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (!session) return;
-    let timer = window.setTimeout(() => void logout(), autoLockMinutes * 60 * 1000);
-    const reset = () => {
+    const idle = autoLockMinutes * 60_000;
+    const absolute = Date.parse(session.expiresAt);
+    let deadline = Math.min(absolute, Date.now() + idle);
+    let closed = false;
+    let timer: number;
+    let lastPulse = Date.now();
+    const check = (event?: Event) => {
+      if (closed) return;
+      const now = Date.now();
+      if (!Number.isFinite(deadline) || now >= deadline) {
+        closed = true;
+        event?.stopImmediatePropagation();
+        event?.preventDefault();
+        void logout().catch(() => undefined);
+        return;
+      }
+      if (event && event.type !== 'focus' && event.type !== 'visibilitychange') {
+        deadline = Math.min(absolute, now + idle);
+        if (now - lastPulse >= 20000) {
+          lastPulse = now;
+          void authService.getSession(session.token).catch(() => undefined);
+        }
+      }
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => void logout(), autoLockMinutes * 60 * 1000);
+      timer = window.setTimeout(check, deadline - now);
     };
-    const events = ['pointerdown', 'keydown', 'focus'] as const;
+    const events = ['pointerdown', 'keydown', 'wheel', 'input', 'focus'] as const;
     events.forEach((event) => {
-      window.addEventListener(event, reset, { passive: true });
+      window.addEventListener(event, check, true);
     });
+    document.addEventListener('visibilitychange', check);
+    check();
     return () => {
+      closed = true;
       window.clearTimeout(timer);
       events.forEach((event) => {
-        window.removeEventListener(event, reset);
+        window.removeEventListener(event, check, true);
       });
+      document.removeEventListener('visibilitychange', check);
     };
   }, [session, logout, autoLockMinutes]);
 

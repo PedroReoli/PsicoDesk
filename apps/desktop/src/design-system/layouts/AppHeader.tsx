@@ -18,7 +18,7 @@ export function AppHeader({ userDisplayName, onLogout }: AppHeaderProps) {
   return (
     <header className={styles.header}>
       <div className={styles.location}>
-        <span className={styles.kicker}>PsicoDesk</span>
+        <span className={styles.kicker}>Healthly</span>
         <strong>{current?.label ?? 'Área de trabalho'}</strong>
       </div>
       <div className={styles.actions}>
