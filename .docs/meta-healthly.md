@@ -13,3 +13,16 @@ O objetivo é atender clínicas brasileiras multiprofissionais e profissionais a
 ## Referências de trabalho
 
 Consulte o [manual clínico](cuidado-multiprofissional.md), o [contrato do portal](api-clinica.md), a [operação](operations.md) e o [guia de implantação](vps-clinica.md). Cada frente permanece aberta até ser implementada e verificada.
+
+## Verificação e trabalho pendente
+
+| Área | O que foi exercitado | O que ainda depende de validação ou implementação |
+| --- | --- | --- |
+| Clínica | Prontuário, vínculos, permissões, relatórios e protocolos de pesquisa em PostgreSQL temporário | Homologação dos modelos por cada equipe e especialidade. Pesquisa registra decisões externas, sem inclusão de participantes ou exportação de coortes |
+| Interfaces | Busca por cargo e teclado, componentes do portal, acesso em cinco larguras e sete pares de cores | Inspeção visual dos fluxos autenticados, teclado e leitores de tela nos ambientes de uso |
+| Desktop | Interface compilada e testes dos módulos Rust com SQLCipher em ambiente isolado | Instalar e testar o pacote Windows, DPAPI e restauração em outra máquina |
+| Celular | Exportação dos pacotes JavaScript de Android e iOS, permissões locais e integração com Fastify | Homologar em aparelhos físicos, incluindo bloqueio, perda de rede e troca de responsável. O perfil local não substitui o cargo do portal |
+| API | Contrato OpenAPI 3.0.3 validado, exemplos de entrada conferidos com os schemas | Exemplos reais de integração em ambiente de teste e maior detalhamento das respostas com campos variáveis |
+| Operação | Testes de publicação e reversão simuladas, arquivo de auditoria e recuperação de cópia cifrada | Ensaiar com a infraestrutura da clínica, armazenamento externo e monitoramento antes de inserir dados reais |
+
+Consulte [prontidão de produção](production-readiness.md) e [limites dos documentos clínicos](cuidado-multiprofissional.md). A entrega não inclui emissão de assinatura digital pelo Healthly ou integração de produção com TISS e RNDS.

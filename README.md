@@ -2,6 +2,8 @@
 
 Suíte open source para gestão de clínicas multiprofissionais de saúde. O desktop Windows funciona localmente e sem internet; a API de sincronização e o aplicativo móvel são componentes opcionais e já compartilham um protocolo de batches cifrados de ponta a ponta.
 
+[Escopo e pendências](.docs/meta-healthly.md) · [Swagger e APIs](.docs/api.md) · [Comandos de gestão](.docs/operations.md) · [Instalação na VPS](.docs/vps-clinica.md)
+
 ## Atendimento multiprofissional
 
 O desktop e o portal oferecem 52 modelos de registro em 14 áreas e uma opção geral. Em Nutrição, o profissional também pode preparar um plano alimentar por refeição e registrar a entrega da via assinada externamente. Consulte [os fluxos por profissão, as fontes e os limites de uso](.docs/cuidado-multiprofissional.md) e [as rotas da clínica](.docs/api-clinica.md).

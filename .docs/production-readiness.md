@@ -6,7 +6,8 @@ Este documento separa o que é comprovado localmente do que depende de ambiente,
 
 - O desktop é local-first: com a sincronização desabilitada, pacientes, agenda, prontuário, financeiro, documentos, relatórios, usuários, auditoria e backups não dependem da API ou do mobile.
 - Desktop e mobile produzem e consomem o contrato canônico de `/v1/batches`, com AES-256-GCM para conteúdo, Ed25519 para assinatura, cursor de leitura e ACK idempotente.
-- A API autentica clínica e dispositivo, transporta envelopes opacos e fornece tickets WebSocket efêmeros. Ela não recebe chaves privadas, a chave simétrica de sincronização nem conteúdo clínico legível.
+- A API de sincronização em `/v1` autentica clínica e dispositivo, transporta envelopes opacos e fornece tickets WebSocket efêmeros. Ela não recebe chaves privadas, a chave simétrica de sincronização nem conteúdo clínico legível.
+- O portal em `/clinic/` usa sessões de equipe e processa o conteúdo clínico no servidor. Proteja o acesso ao servidor, ao PostgreSQL, aos backups e à chave de dados da clínica. Confira a [separação dos fluxos](architecture.md) antes de ativá-lo.
 - O mobile mantém chaves no SecureStore, projeções cifradas no SQLite e aplica inbox/projeção antes de emitir o ACK estável.
 - O desktop mantém banco SQLCipher e segredos protegidos por DPAPI, permite recuperação do Owner por código descartável e exporta backup portátil cifrado por senha independente da máquina.
 

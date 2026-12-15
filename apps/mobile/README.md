@@ -10,6 +10,12 @@ Companion mobile offline-first do Healthly, construído com Expo 58, Expo Router
 
 Para gerar a build de desenvolvimento na sua máquina, use `npm run android --workspace @healthly/mobile` com Android SDK e JDK, ou `npm run ios --workspace @healthly/mobile` no macOS com Xcode e CocoaPods. O workflow manual empacota o APK debug e o aplicativo iOS para simulador. Com a build instalada, inicie o Metro pela raiz com `npm run dev:mobile`. [Workflow de homologação](../../.github/workflows/mobile-homologation.yml)
 
+## Perfil do aparelho
+
+No pareamento, selecione o perfil combinado com a clínica. Ele filtra abas, consultas locais e contadores. Essa escolha é feita no próprio aparelho e não autentica um funcionário. Os cargos configurados no portal se aplicam às sessões da clínica no navegador. Não considere o perfil local uma garantia de que o aparelho só recebeu os registros permitidos.
+
+Antes de usar o aparelho, confira o destinatário e o conteúdo autorizado no computador de origem. Na troca de responsável, desprovisione o dispositivo e confira a limpeza do cache. A revogação no servidor não apaga cópias que um aparelho offline já recebeu.
+
 ## Segurança e dados
 
 - Tokens são armazenados no `expo-secure-store` e removidos no logout.

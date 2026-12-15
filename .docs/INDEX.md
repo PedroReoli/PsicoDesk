@@ -6,6 +6,7 @@ Documentação completa para desenvolvedores, operadores e IAs que trabalham com
 
 ## Índice
 
+- [Escopo e pendências do Healthly](meta-healthly.md)
 - [Arquitetura](architecture.md) — visão geral, componentes, fluxos
 - [API](api.md) — endpoints, autenticação, schemas
 - [Sync Protocol](../packages/sync-protocol/README.md) — sincronização E2E criptografada
