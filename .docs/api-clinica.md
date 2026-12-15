@@ -11,6 +11,7 @@ Use HTTPS e JSON. Envie `X-Healthly-Clinic: 1` nas escritas. O login devolve o c
 | POST /session/activity | Sem corpo. Em caso de interação humana, atualiza a atividade da sessão vigente e retorna 204. Uma sessão vencida recebe 401. |
 | POST /activate, /login, /logout | Ativação com código, acesso com clinicId, username, password e factor quando habilitado, encerramento da sessão. |
 | GET /me | Usuário, clínica, área, cargo, escopo e permissões atuais. |
+| GET /research/reviews | Agenda de conferências internas com totais da clínica, exige leitura de Pesquisa. |
 | GET e POST /research | Protocolos e pareceres. Permissão independente research. |
 | GET /team | Cargos e equipe para quem lê o módulo. |
 | POST /roles, PUT /roles/:id | Titular configura permissões e linkedPatientsOnly. Atualização exige version. |
@@ -40,6 +41,9 @@ Use HTTPS e JSON. Envie `X-Healthly-Clinic: 1` nas escritas. O login devolve o c
 Aplique `0021_research.sql` e as permissões do migrador. O titular tem acesso completo. Nos demais cargos, `research` aceita `none` (padrão), `read` e `write`. A leitura abrange todos os protocolos da clínica. Escrita inclui leitura. Não há vínculo com pacientes.
 
 - `GET /research` devolve a versão mais recente de cada protocolo. Use `?protocolId=<uuid>` para o histórico, em ordem de gravação decrescente. A resposta tem `items` e `next`. Use `before=<next>` para continuar após 50 itens, preservando o filtro.
+- `GET /research/reviews?asOf=2026-02-01&through=2026-03-03` consulta as versões vigentes com aprovação registrada. As datas locais são obrigatórias. A segunda pode coincidir com a primeira ou ser até 90 dias posterior. A consulta inclui os atrasos anteriores ao início. O recorte classifica a situação atual, sem reconstruir o histórico em uma data passada.
+- `totals.overdue`, `totals.today` e `totals.upcoming` contam respectivamente conferências anteriores, iguais e posteriores a `asOf`, até `through` inclusive. Os totais abrangem a consulta inteira em cada página. Cada item contém `protocolId`, `id` da versão atual, `title`, `revision`, `investigator`, `reviewOn` e `timing`. O plano de dados, o parecer e a justificativa ficam fora da agenda.
+- A ordem é por data e UUID de protocolo. Quando houver `next`, repita as mesmas datas e envie o valor em `after`. São até 50 itens por página. Cada chamada relê as versões atuais em lotes porque os prazos são cifrados. Reinicie a consulta após alterações concorrentes. O evento de auditoria é `clinic.research.reviews`. Datas ou cursor malformados retornam 400 e a ausência de permissão retorna 403.
 - `POST /research` exige `requestId` UUID novo por ação e `occurredOn` em AAAA-MM-DD. Recebe o evento, responde com `id` e `protocolId`. Depois do cadastro inclua `previousId` igual ao último `id`. Repetir o evento com o mesmo autor e corpo recupera a resposta. Versão superada, transição incompatível ou identificador reutilizado com outro conteúdo gera 409.
 
 | Ação | Dados adicionais |
@@ -52,7 +56,9 @@ Aplique `0021_research.sql` e as permissões do migrador. O titular tem acesso c
 | suspend | reason |
 | close | reason e reference do relatório ou arquivamento |
 
-Cada item contém a versão do plano, o evento, autor, número da versão, data da gravação, situação e, quando disponível, o parecer. As versões são cifradas e preservadas. A auditoria individual usa o UUID do protocolo. Consultas gerais geram um evento por página. Consulte o [fluxo do portal](cuidado-multiprofissional.md#protocolos-de-pesquisa-no-portal).
+No Swagger, os sete exemplos de escrita formam uma sequência fictícia completa. Substitua os UUIDs pelos identificadores reais ao integrar com a clínica.
+
+Em `GET /research`, cada item contém a versão do plano, o evento, autor, número da versão, data da gravação, situação e, quando disponível, o parecer. As versões são cifradas e preservadas. A auditoria individual usa o UUID do protocolo. Consultas gerais geram um evento por página. Consulte o [fluxo do portal](cuidado-multiprofissional.md#protocolos-de-pesquisa-no-portal).
 
 ### Inatividade
 

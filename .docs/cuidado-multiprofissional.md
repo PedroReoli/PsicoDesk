@@ -20,6 +20,12 @@ O registro acompanha a documentação institucional do projeto. Consulte a [Lei 
 4. Use **Registrar emenda** para cadastrar a versão seguinte. O painel mostra a nova versão aguardando parecer. A anterior permanece em **Histórico**. Registre suspensões efetivas separadamente. Para encerrar, informe a justificativa e a referência de arquivamento ou do relatório final. O encerramento é definitivo no painel.
 5. Use os filtros nas páginas carregadas. Clique em **Carregar mais** para incluir outros protocolos. A busca fica no navegador. O titular pode consultar a trilha pelo UUID em **Detalhes e referência de auditoria**.
 
+### Agenda de conferências internas
+
+Abra **Pesquisa → Agenda de conferências**. Selecione **Até hoje** ou os próximos 7, 30 ou 90 dias. A data de referência vem do dispositivo. Os cartões contam atrasos, prazos de hoje e próximos prazos em toda a clínica, mesmo quando a lista de protocolos foi aberta apenas na primeira página. A agenda inclui apenas versões vigentes com aprovação registrada. Após suspensão, emenda ou encerramento, o prazo anterior sai da agenda.
+
+Use **Carregar mais conferências** para consultar as páginas seguintes. Com acesso de leitura, abra **Histórico** para conferir o parecer. Com escrita, **Registrar conferência** confirma a versão atual antes de abrir o formulário. Informe as providências e uma próxima data posterior ao evento. Se outra pessoa mudou a versão, revise a agenda antes de continuar. A agenda serve ao controle interno e não envia lembretes externos.
+
 O módulo não envia projetos ao CEP, verifica a autenticidade do parecer ou inclui participantes. Os registros assistenciais de consentimento são independentes. Não há abertura automática de acesso, geração de coortes ou exportação de prontuários. Este painel usa a base da clínica compartilhada e não integra o desktop offline.
 
 ## Investigar acessos a um paciente
