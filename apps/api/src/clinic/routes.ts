@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { researchInput, researchQuery } from './research.js';
+import { researchInput, researchQuery, reviewQuery } from './research.js';
 import { digest } from './crypto.js';
 import { errors } from '../domain/errors.js';
 import {
@@ -348,6 +348,11 @@ export function clinicRoutes(
         api.get('/research', (request) =>
           authorized(request, false, (db, actor) =>
             service.researchList(db, actor, researchQuery.parse(request.query)),
+          ),
+        );
+        api.get('/research/reviews', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.researchReviews(db, actor, reviewQuery.parse(request.query)),
           ),
         );
         api.post('/research', (request) =>

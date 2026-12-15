@@ -3,6 +3,8 @@ import {
   type ResearchSnapshot,
   type ResearchEvent,
   type researchQuery,
+  type reviewQuery,
+  type reviewItem,
 } from './research.js';
 import { goalState } from './care-goals.js';
 import { examState } from './exam.js';
@@ -791,6 +793,57 @@ export class ClinicService {
       q.protocolId,
     );
     return { items, next: rows.length > 50 ? items.at(-1)?.id : null };
+  }
+
+  async researchReviews(db: PoolClient, actor: Actor, q: z.infer<typeof reviewQuery>) {
+    requireAccess(actor, 'research', 'read');
+    const totals = { overdue: 0, today: 0, upcoming: 0 };
+    const items: z.infer<typeof reviewItem>[] = [];
+    const key = (row: z.infer<typeof reviewItem>) => row.reviewOn + '_' + row.protocolId;
+    // Dates and decisions are encrypted. Scan the current versions in a single
+    // snapshot and retain only the earliest page plus one lookahead row.
+    await db.query(
+      `DECLARE research_agenda NO SCROLL CURSOR FOR
+      SELECT r.id,r.protocol_id,r.ciphertext FROM clinic_research r
+      WHERE r.clinic_id=$1 AND NOT EXISTS
+        (SELECT 1 FROM clinic_research n WHERE n.clinic_id=r.clinic_id AND n.previous_id=r.id)`,
+      [actor.clinicId],
+    );
+    for (;;) {
+      const { rows } = await db.query<{ id: string; protocol_id: string; ciphertext: Buffer }>(
+        'FETCH FORWARD 100 FROM research_agenda',
+      );
+      for (const row of rows) {
+        const snapshot = this.cipher.open(
+          [actor.clinicId, 'research', row.protocol_id, row.id].join('/'),
+          row.ciphertext,
+        ) as ResearchSnapshot;
+        const reviewOn = snapshot.opinion?.reviewOn;
+        if (snapshot.status !== 'approved' || !reviewOn || reviewOn > q.through) continue;
+        const timing = reviewOn < q.asOf ? 'overdue' : reviewOn === q.asOf ? 'today' : 'upcoming';
+        totals[timing]++;
+        const { title, revision, investigator } = snapshot.plan;
+        const item = {
+          id: row.id,
+          protocolId: row.protocol_id,
+          title,
+          revision,
+          investigator,
+          reviewOn,
+          timing,
+        } as const;
+        const sortKey = key(item);
+        if (q.after && sortKey <= q.after) continue;
+        const index = items.findIndex((existing) => key(existing) > sortKey);
+        if (index < 0) items.push(item);
+        else items.splice(index, 0, item);
+        if (items.length > 51) items.pop();
+      }
+      if (rows.length < 100) break;
+    }
+    await db.query('CLOSE research_agenda');
+    await audit(db, actor, 'clinic.research.reviews', 'research');
+    return { totals, items: items.slice(0, 50), next: items.length > 50 ? key(items[49]!) : null };
   }
 
   async researchChange(db: PoolClient, actor: Actor, input: ResearchEvent) {

@@ -8,7 +8,7 @@ const day = z.iso
   .refine(
     (d) => d >= '0001-01-01' && d <= new Date(Date.now() + 14 * 3600000).toISOString().slice(0, 10),
   );
-const plan = z.strictObject({
+export const researchPlan = z.strictObject({
   title: text(200),
   revision: text(80),
   investigator: text(160),
@@ -17,6 +17,7 @@ const plan = z.strictObject({
   dataPlan: text(2000),
   consentPlan: text(1500),
 });
+const plan = researchPlan;
 const base = { requestId: id, occurredOn: day };
 const change = { ...base, previousId: id };
 const opinion = { ...change, committee: text(200), reference: text(200) };
@@ -40,6 +41,41 @@ export const researchInput = z.discriminatedUnion('action', [
   }),
 ]);
 export const researchQuery = z.strictObject({ protocolId: id.optional(), before: id.optional() });
+const calendarDay = z.iso.date().refine((d) => d >= '0001-01-01');
+export const reviewQuery = z
+  .strictObject({
+    asOf: calendarDay.describe('Data local de referência em AAAA-MM-DD.'),
+    through: calendarDay.describe('Dia final inclusivo, de zero a 90 dias após asOf.'),
+    after: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}_[a-f0-9-]{36}$/)
+      .refine(
+        (value) =>
+          calendarDay.safeParse(value.slice(0, 10)).success &&
+          id.safeParse(value.slice(11)).success,
+      )
+      .optional()
+      .describe('Copie next da página anterior sem alterar as datas.'),
+  })
+  .refine(
+    (q) => q.through >= q.asOf && Date.parse(q.through) - Date.parse(q.asOf) <= 90 * 86400000,
+  );
+export const reviewItem = z.object({
+  id,
+  protocolId: id,
+  title: researchPlan.shape.title,
+  revision: researchPlan.shape.revision,
+  investigator: researchPlan.shape.investigator,
+  reviewOn: calendarDay,
+  timing: z.enum(['overdue', 'today', 'upcoming']),
+});
+const count = z.number().int().nonnegative();
+export const reviewPage = z.object({
+  totals: z.object({ overdue: count, today: count, upcoming: count }),
+  items: z.array(reviewItem).max(50),
+  next: z.string().nullable(),
+});
+
 export type ResearchEvent = z.infer<typeof researchInput>;
 export type ResearchSnapshot = {
   plan: z.infer<typeof plan>;

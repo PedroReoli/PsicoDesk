@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import * as s from '../clinic/schema.js';
 import { transfer } from '../clinic/import.js';
-import { researchInput, researchQuery } from '../clinic/research.js';
+import {
+  researchInput,
+  researchQuery,
+  researchPlan,
+  reviewQuery,
+  reviewPage,
+} from '../clinic/research.js';
 
 const { id } = s;
 const str = z.string(),
@@ -525,7 +531,15 @@ studies(
   page(
     item.extend({
       protocolId: id,
-      plan: obj,
+      plan: researchPlan,
+      opinion: z
+        .object({
+          committee: str,
+          reference: str,
+          decidedOn: z.iso.date(),
+          reviewOn: z.iso.date().optional(),
+        })
+        .optional(),
       status: z.enum(['pending', 'approved', 'rejected', 'suspended', 'closed']),
       version: num,
       event: researchInput,
@@ -533,6 +547,14 @@ studies(
     }),
   ),
   researchQuery,
+);
+studies(
+  'GET /research/reviews',
+  'Consultar a agenda de conferências internas da clínica',
+  research +
+    ' Leitura ou escrita. Inclui versões atuais aprovadas com reviewOn até through, inclusive atrasos anteriores a asOf. As datas classificam a situação atual, sem reconstrução histórica. Ordenação por data e UUID do protocolo. Totais de toda a consulta por overdue (antes), today (na data) e upcoming (depois). Até 50 por página. Para continuar, envie next como after. Atualize a partir da primeira página após alterações. Cada consulta é auditada. O prazo interno não define validade ética.',
+  reviewPage,
+  reviewQuery,
 );
 studies(
   'POST /research',
