@@ -7,7 +7,7 @@ import { Consents } from '../components/Consents';
 import { Observations } from '../components/Observations';
 import { FollowUps } from '../components/FollowUps';
 import { historyEntry, historyFilter } from '../../../../../api/clinic-web/history-filter.js';
-import { useCallback, useState, useMemo } from 'react';
+import { useCallback, useState, useMemo, useRef, useEffect } from 'react';
 import { PageHeader } from '../../../design-system/composites/PageHeader';
 import { RightPanel } from '../../../design-system/composites/RightPanel';
 import { EmptyState } from '../../../design-system/composites/EmptyState';
@@ -147,6 +147,28 @@ function History({
     setKind('');
   }
   const [panel, setPanel] = useState<'new' | 'amend' | null>(null);
+  const search = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!patientId || panel) return;
+    function shortcut(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        !event.ctrlKey ||
+        !event.shiftKey ||
+        event.key.toLowerCase() !== 'f' ||
+        document.querySelector('dialog[open], [role="dialog"], [aria-modal="true"]')
+      )
+        return;
+      event.preventDefault();
+      search.current?.focus();
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => {
+      window.removeEventListener('keydown', shortcut);
+    };
+  }, [patientId, panel]);
   const [selected, setSelected] = useState<string | null>(null);
   const { records, loading, error, reload, create, amend } = useClinicalRecords(
     patientId,
@@ -165,7 +187,7 @@ function History({
   return (
     <section className={styles.page}>
       <PageHeader
-        eyebrow="Acesso restrito"
+        eyebrow={canWrite ? 'Acesso restrito' : 'Somente leitura'}
         title={restricted ? 'Minhas anotações restritas' : 'Prontuário'}
         description={
           restricted
@@ -173,14 +195,25 @@ function History({
             : 'A equipe vinculada com permissão de leitura pode consultar estas evoluções.'
         }
         actions={
-          <Button
-            disabled={!patientId || !canWrite}
-            onClick={() => {
-              setPanel('new');
-            }}
-          >
-            {restricted ? 'Nova anotação restrita' : 'Nova evolução'}
-          </Button>
+          <>
+            {patientId && (
+              <Button
+                variant="secondary"
+                aria-keyshortcuts="Control+Shift+F"
+                onClick={() => search.current?.focus()}
+              >
+                Buscar no histórico <kbd>Ctrl Shift F</kbd>
+              </Button>
+            )}
+            <Button
+              disabled={!patientId || !canWrite}
+              onClick={() => {
+                setPanel('new');
+              }}
+            >
+              {restricted ? 'Nova anotação restrita' : 'Nova evolução'}
+            </Button>
+          </>
         }
       />
       <div className={styles.patientSearch}>
@@ -208,73 +241,79 @@ function History({
           }
         />
       )}
-      {!restricted && (
-        <div>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              openFollow('team');
-            }}
-          >
-            Pendências da equipe
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              openFollow('groups');
-            }}
-          >
-            Atendimentos em grupo
-          </Button>
-          {patientId && (
+      <div className={styles.shortcuts}>
+        {!restricted && (
+          <div role="group" aria-label="Equipe">
+            <strong>Equipe</strong>
             <Button
+              size="sm"
               variant="ghost"
               onClick={() => {
-                openFollow('consents');
+                openFollow('team');
               }}
             >
-              Consentimentos
+              Pendências da equipe
             </Button>
-          )}
-          {patientId && (
             <Button
+              size="sm"
               variant="ghost"
               onClick={() => {
-                openFollow('observations');
+                openFollow('groups');
               }}
             >
-              Medidas de acompanhamento
+              Atendimentos em grupo
             </Button>
-          )}
-          {patientId && (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                openFollow('patient');
-              }}
-            >
-              Acompanhamento deste paciente
+          </div>
+        )}
+        {patientId && (
+          <div role="group" aria-label="Paciente selecionado">
+            <strong>Paciente</strong>
+            {!restricted && (
+              <>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    openFollow('patient');
+                  }}
+                >
+                  Acompanhamento deste paciente
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    openFollow('observations');
+                  }}
+                >
+                  Medidas de acompanhamento
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    openFollow('consents');
+                  }}
+                >
+                  Consentimentos
+                </Button>
+                <Button size="sm" variant="ghost" onClick={openReports}>
+                  Meus relatórios clínicos
+                </Button>
+              </>
+            )}
+            <Button size="sm" variant="secondary" onClick={switchView}>
+              {restricted ? 'Voltar ao prontuário compartilhado' : 'Minhas anotações restritas'}
             </Button>
-          )}
-        </div>
-      )}
-      {patientId && (
-        <div>
-          {!restricted && (
-            <Button variant="ghost" onClick={openReports}>
-              Meus relatórios clínicos
-            </Button>
-          )}
-          <Button variant="ghost" onClick={switchView}>
-            {restricted ? 'Voltar ao prontuário compartilhado' : 'Minhas anotações restritas'}
-          </Button>
-        </div>
-      )}
+          </div>
+        )}
+      </div>
       {patientId && (
         <div className={styles.filters}>
           <label className={styles.label}>
             Pesquisar por profissional, data, instrumento ou texto
             <input
+              ref={search}
               type="search"
               value={query}
               onChange={(event) => {

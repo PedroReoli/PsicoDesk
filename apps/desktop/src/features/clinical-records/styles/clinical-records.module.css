@@ -182,3 +182,31 @@
   background: var(--color-surface-subtle);
   overflow-wrap: anywhere;
 }
+
+.shortcuts {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  padding-inline: 12px;
+}
+.shortcuts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding-block: 8px;
+}
+.shortcuts > div + div {
+  border-top: 1px solid var(--color-border);
+}
+.shortcuts strong {
+  min-width: 76px;
+  font-size: 0.8rem;
+  color: var(--color-brand-700);
+}
+.page kbd {
+  font-size: 0.72rem;
+  padding: 2px 4px;
+  background: var(--color-brand-50);
+  border-radius: 4px;
+}
