@@ -1,0 +1,10 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { generateDocument } from '../apps/api/dist/openapi/generate.js';
+const doc = await generateDocument();
+const directory = new URL('../artifacts/', import.meta.url);
+await mkdir(directory, { recursive: true });
+const target = new URL('healthly.openapi.json', directory);
+await writeFile(target, JSON.stringify(doc, null, 2) + '\n');
+const count = Object.values(doc.paths).reduce((n, methods) => n + Object.keys(methods).length, 0);
+console.log(count + ' operações em ' + fileURLToPath(target));

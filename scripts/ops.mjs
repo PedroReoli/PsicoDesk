@@ -8,6 +8,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const windows = process.platform === 'win32';
 const npm = windows ? 'npm.cmd' : 'npm';
 const commands = {
+  openapi: 'Gerar Swagger completo sem conectar ao banco',
   doctor: 'Conferir ferramentas e configuração local',
   desktop: 'Executar o desktop Tauri no Windows',
   mobile: 'Iniciar o Expo',
@@ -145,6 +146,7 @@ const scripts = {
 };
 
 if (action === 'doctor') doctor();
+else if (action === 'openapi') process.exitCode = run(npm, ['run', 'openapi']).status ?? 1;
 else if (action === 'local-init') initializeLocal();
 else if (action === 'desktop' || action === 'mobile') {
   process.exitCode = run(npm, ['run', action === 'desktop' ? 'dev' : 'dev:mobile']).status ?? 1;
