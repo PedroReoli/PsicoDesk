@@ -16,15 +16,14 @@ function scaled(value) {
   // Even the difference of the two extremes fits in a safe integer.
   return Number(whole + fraction.padEnd(6, '0'));
 }
-function difference(first, last) {
+export function measurementDelta(first, last) {
   const delta = scaled(last) - scaled(first);
   const digits = (delta < 0 ? -delta : delta).toString().padStart(7, '0');
   const fraction = digits.slice(-6).replace(/0+$/, '');
-  return (
-    (delta > 0 ? '+' : delta < 0 ? '−' : '') +
-    digits.slice(0, -6) +
-    (fraction ? ',' + fraction : '')
-  );
+  return (delta < 0 ? '-' : '') + digits.slice(0, -6) + (fraction ? '.' + fraction : '');
+}
+function deltaLabel(value) {
+  return (Number(value) > 0 ? '+' : '') + value.replace('-', '−').replace('.', ',');
 }
 function field(form, key, label, max, value = '', type = 'text') {
   const wrapper = el('label', label);
@@ -181,7 +180,7 @@ export function observationBoard(root, { patientName, canWrite, list, save }) {
                   ' a ' +
                   dateLabel(last.observedOn) +
                   ' · ' +
-                  difference(first.value, last.value) +
+                  deltaLabel(measurementDelta(first.value, last.value)) +
                   ' ' +
                   sample.unit,
           ),

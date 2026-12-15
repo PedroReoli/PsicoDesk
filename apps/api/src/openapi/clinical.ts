@@ -406,8 +406,32 @@ care(
   'GET /patients/{id}/observations',
   'Listar medidas e invalidações',
   linked + ' Até 50 por página. Preserve método e unidade ao comparar.',
-  page(item),
+  page(
+    z.discriminatedUnion('action', [
+      s.observationInput.options[0]
+        .omit({ requestId: true })
+        .extend({ id, author: str, own: bool, createdAt: time }),
+      s.observationInput.options[1]
+        .omit({ requestId: true })
+        .extend({ id, author: str, own: bool, createdAt: time }),
+    ]),
+  ),
   before,
+);
+care(
+  'GET /patients/{id}/observations/comparison',
+  'Comparar duas medidas válidas por identificador',
+  linked +
+    ' Escolha duas medidas em datas crescentes. A API exige igualdade de indicador, método e unidade (400 se incompatíveis). Medida ausente, de outro paciente ou invalidada retorna 404. Operação auditada. Não há conversão de unidades ou classificação clínica.',
+  z.object({
+    first: id,
+    last: id,
+    delta: str.describe(
+      'Valor final menos o inicial em texto decimal exato com ponto, por exemplo -0.000001.',
+    ),
+    unit: str,
+  }),
+  s.observationPair,
 );
 care(
   'POST /patients/{id}/observations',

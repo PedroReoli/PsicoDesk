@@ -1,3 +1,4 @@
+export function measurementDelta(first: string, last: string): string;
 export function observationBoard(
   root: HTMLElement,
   bridge: {

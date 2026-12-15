@@ -12,6 +12,7 @@ import {
   summaryQuery,
   consentInput,
   observationInput,
+  observationPair,
   followUpQuery,
   followUpInput,
   encounterInput,
@@ -321,6 +322,16 @@ export function clinicRoutes(
               actor,
               resource.parse(request.params).id,
               listInput.pick({ before: true }).parse(request.query).before,
+            ),
+          ),
+        );
+        api.get('/patients/:id/observations/comparison', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.compareObservations(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              observationPair.parse(request.query),
             ),
           ),
         );

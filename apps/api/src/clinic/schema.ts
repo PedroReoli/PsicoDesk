@@ -358,6 +358,12 @@ export const consentInput = z.discriminatedUnion('action', [
   z.strictObject({ ...consentDecision, action: z.literal('revoke'), revokes: id }),
 ]);
 
+export const observationPair = z
+  .strictObject({
+    first: id.describe('UUID da medida de data anterior.'),
+    last: id.describe('UUID de outra medida, em data posterior.'),
+  })
+  .refine((q) => q.first !== q.last);
 export const observationInput = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('measure'),

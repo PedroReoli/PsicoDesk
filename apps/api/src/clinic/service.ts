@@ -19,6 +19,7 @@ import {
   medicalReportTitle,
   diagnosisGrant,
 } from '../../clinic-web/care.js';
+import { measurementDelta } from '../../clinic-web/observations.js';
 import { summaryChanges } from '../../clinic-web/summary.js';
 import type { z } from 'zod';
 import { AppError, errors } from '../domain/errors.js';
@@ -31,7 +32,8 @@ import {
   type summaryInput,
   type summaryQuery,
   type consentInput,
-  type observationInput,
+  observationInput,
+  type observationPair,
   type followUpInput,
   type followUpQuery,
   type encounterInput,
@@ -1091,6 +1093,54 @@ export class ClinicService {
     });
     await audit(db, actor, 'clinic.observation.listed', 'patients', patient);
     return { items, next: rows.length > 50 ? items.at(-1)?.id : null };
+  }
+
+  async compareObservations(
+    db: PoolClient,
+    actor: Actor,
+    patient: string,
+    q: z.infer<typeof observationPair>,
+  ) {
+    await this.linkedRecordAccess(db, actor, patient, false);
+    const { rows } = await db.query<{ id: string; ciphertext: Buffer }>(
+      `SELECT m.id,m.ciphertext FROM clinic_observations m
+       WHERE m.clinic_id=$1 AND m.patient_id=$2 AND m.id IN ($3,$4) AND m.voids IS NULL
+       AND NOT EXISTS (SELECT 1 FROM clinic_observations v
+         WHERE v.clinic_id=m.clinic_id AND v.patient_id=m.patient_id AND v.voids=m.id)`,
+      [actor.clinicId, patient, q.first, q.last],
+    );
+    const read = (id: string) => {
+      const row = rows.find((entry) => entry.id === id);
+      if (!row) throw errors.notFound();
+      const payload = this.cipher.open(
+        [actor.clinicId, 'observation', patient, id].join('/'),
+        row.ciphertext,
+      );
+      const result = observationInput.options[0]
+        .pick({
+          indicator: true,
+          method: true,
+          unit: true,
+          value: true,
+          observedOn: true,
+          action: true,
+        })
+        .strip()
+        .safeParse(payload);
+      if (!result.success) throw new Error('Medida inconsistente');
+      return result.data;
+    };
+    const first = read(q.first),
+      last = read(q.last);
+    if (
+      first.indicator !== last.indicator ||
+      first.method !== last.method ||
+      first.unit !== last.unit ||
+      first.observedOn >= last.observedOn
+    )
+      throw errors.badRequest('Selecione datas crescentes e o mesmo indicador, método e unidade.');
+    await audit(db, actor, 'clinic.observation.compared', 'patients', patient);
+    return { ...q, delta: measurementDelta(first.value, last.value), unit: first.unit };
   }
 
   async recordObservation(

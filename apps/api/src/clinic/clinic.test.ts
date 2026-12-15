@@ -682,6 +682,64 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     await api('GET', path, pc2, undefined, 403);
   }, 20000);
 
+  test('comparação auditada só considera o par válido do paciente e o vínculo vigente', async () => {
+    const { cookie, pc2, person, other } = await linkedTeam();
+    const patient = (
+      await api('POST', 'entries/patients', cookie, { data: { name: 'Pessoa fictícia' } })
+    ).json().id;
+    const path = 'patients/' + patient + '/observations';
+    const links = 'patients/' + patient + '/links';
+    await api('PUT', links, cookie, [person.id]);
+    async function measure(observedOn: string, value: string, extra: Record<string, string> = {}) {
+      const requestId = randomUUID();
+      await api('POST', path, pc2, {
+        requestId,
+        action: 'measure',
+        indicator: 'Indicador reservado',
+        method: 'Método fictício',
+        unit: 'kg',
+        context: 'Contexto confidencial',
+        observedOn,
+        value,
+        ...extra,
+      });
+      return requestId;
+    }
+    const first = await measure('2024-01-02', '1.000001');
+    const last = await measure('2024-03-01', '1');
+    const pair = (a: string, b: string) => path + '/comparison?first=' + a + '&last=' + b;
+    const target = pair(first, last);
+    expect((await api('GET', target, pc2)).json()).toEqual({
+      first,
+      last,
+      delta: '-0.000001',
+      unit: 'kg',
+    });
+    await api('GET', target, other.cookie, undefined, 403);
+    for (const wrong of [
+      first,
+      await measure('2024-01-02', '2'),
+      await measure('2024-02-02', '2', { method: 'Outra fonte' }),
+      await measure('2024-02-02', '2', { unit: 'g' }),
+      await measure('2024-02-02', '2', { indicator: 'Outro indicador' }),
+    ])
+      await api('GET', pair(first, wrong), pc2, undefined, 400);
+    await api('GET', pair(last, first), pc2, undefined, 400);
+    await api('GET', pair(first, randomUUID()), pc2, undefined, 404);
+    await api('POST', path, pc2, {
+      action: 'void',
+      requestId: randomUUID(),
+      voids: last,
+      reason: 'Erro de teste',
+    });
+    await api('GET', target, pc2, undefined, 404);
+    await api('PUT', links, cookie, []);
+    await api('GET', target, pc2, undefined, 403);
+    const trail = (await api('GET', 'audit', cookie)).body;
+    expect(trail).toContain('clinic.observation.compared');
+    expect(trail).not.toContain('Indicador reservado');
+  }, 20000);
+
   test('medidas são isoladas, auditadas e invalidadas somente pelo autor', async () => {
     const { cookie, pc2, person, other } = await linkedTeam();
     const patient = (
