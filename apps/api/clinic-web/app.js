@@ -1112,6 +1112,22 @@ async function recordsPage(area, key, patientId, restricted = false) {
       ) {
         const output = el('div', undefined, 'stack');
         let busy = false;
+        const offers = el('details', undefined, 'stack');
+        offers.append(
+          el('summary', 'Oferecer outros horários'),
+          el(
+            'p',
+            'Indique até três opções com a mesma duração. Só o horário original fica reservado até a escolha.',
+          ),
+        );
+        const fields = Array.from({ length: 3 }, (_, index) => {
+          const label = el('label', 'Opção ' + (index + 1));
+          const input = el('input');
+          input.type = 'datetime-local';
+          label.append(input);
+          offers.append(label);
+          return input;
+        });
         async function invitation(action) {
           if (busy) return;
           busy = true;
@@ -1120,6 +1136,13 @@ async function recordsPage(area, key, patientId, restricted = false) {
             const result = await request('schedule/' + record.id + '/invitation', 'POST', {
               version: record.version,
               action,
+              ...(action === 'issue' && offers.open
+                ? {
+                    alternatives: fields
+                      .filter((field) => field.value)
+                      .map((field) => new Date(field.value).toISOString()),
+                  }
+                : {}),
             });
             if (activeView !== revision) return;
             record.version = result.version;
@@ -1149,6 +1172,7 @@ async function recordsPage(area, key, patientId, restricted = false) {
           }
         }
         actions.append(
+          offers,
           button('Gerar link de confirmação', () => invitation('issue')),
           button('Revogar link', () => invitation('revoke')),
           output,

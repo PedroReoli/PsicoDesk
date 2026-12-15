@@ -709,10 +709,14 @@ async function checkInvitation(page) {
     const body = req.postDataJSON();
     assert.equal(body.invitation, invitation);
     calls.push(body.action);
+    if (body.action === 'confirm') assert.equal(body.choice, '2035-05-05T12:00:00.000Z');
     return route.fulfill({
       json: {
         startsAt: '2035-05-04T12:00:00Z',
         endsAt: '2035-05-04T13:00:00Z',
+        alternatives: [
+          { startsAt: '2035-05-05T12:00:00.000Z', endsAt: '2035-05-05T13:00:00.000Z' },
+        ],
         confirmed: body.action === 'confirm',
       },
     });
@@ -726,6 +730,7 @@ async function checkInvitation(page) {
     await resize(page, width);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   }
+  await page.getByRole('radio').last().check();
   await confirm.click();
   await page.getByText(/Presença confirmada/).waitFor();
   assert.equal(await confirm.count(), 0);

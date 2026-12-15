@@ -34,7 +34,8 @@ Consulte [prontidão de produção](production-readiness.md) e [limites dos docu
 - [x] Gestão comercial independente do banco clínico, mensalidades com baixa manual, painel exportável e licença de serviço assinada para ativação offline.
 - [x] Painel comercial interativo no terminal com confirmação de ações.
 - [ ] Cobrança por provedor, conciliação de eventos e gestão dos benefícios contratados.
-- [ ] Portal do paciente, reserva de horário online, preferências de comunicação, lembretes WhatsApp e teleconsulta.
+- [x] Confirmação online pelo paciente com escolha entre horários autorizados, proteção contra conflitos e revogação.
+- [ ] Portal longitudinal do paciente, consulta aberta de disponibilidade, preferências de comunicação, lembretes WhatsApp e teleconsulta.
 - [ ] Atualizador assinado, distribuição nativa e conferência de recuperação em estações de teste.
 - [ ] Assinatura de documentos clínicos, integração TISS e RNDS, ampliação dos protocolos de pesquisa e exemplos de integração da API.
 - [ ] Revisão visual guiada de cada fluxo restante, incluindo aplicativo móvel e cenários de erro.
