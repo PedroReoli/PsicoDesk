@@ -101,6 +101,10 @@ form > button,
 section.stack > button {
   justify-self: start;
 }
+section.stack code {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
 .app-header {
   background: #102f28;
   color: white;
@@ -217,4 +221,43 @@ legend {
     display: flex;
     flex-wrap: wrap;
   }
+}
+.care,
+.care > div,
+.care > div > div {
+  display: grid;
+  gap: 1rem;
+}
+.care textarea {
+  min-height: 5rem;
+}
+.grid[hidden],
+.item[hidden] {
+  display: none;
+}
+details summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+details form {
+  margin-top: 1rem;
+}
+
+.care label[hidden] {
+  display: none;
+}
+
+.session-warning {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(36rem, 95%);
+  padding: 1rem;
+  border: 1px solid #995410;
+  background: #fff3cd;
+  color: #502b07;
+  border-radius: 0.6rem;
+  z-index: 100;
+  pointer-events: none;
 }

@@ -1,3 +1,12 @@
+import { researchBoard } from './research.js';
+import { attendanceReport } from './attendance.js';
+import { careSummary } from './summary.js';
+import { groupBoard } from './groups.js';
+import { consentBoard } from './consents.js';
+import { observationBoard } from './observations.js';
+import { followUpBoard } from './follow-ups.js';
+import { reportWorkspace } from './reports.js';
+import { careEditor, disciplines } from './care.js';
 const app = document.querySelector('#app');
 const permissions = {
   patients: 'Pacientes',
@@ -6,9 +15,11 @@ const permissions = {
   billing: 'Financeiro',
   documents: 'Documentos',
   reports: 'Relatórios',
+  research: 'Pesquisa',
   team: 'Equipe e cargos',
 };
-const labels = { ...permissions, payments: 'Recebimentos' };
+const roleLabels = { ...permissions, careReports: 'Relatórios clínicos' };
+const labels = { ...permissions, audit: 'Auditoria', payments: 'Recebimentos' };
 const accessLabels = { none: 'Sem acesso', read: 'Só leitura', write: 'Leitura e edição' };
 const field = (key, label, type = 'text', required = true, options) => ({
   key,
@@ -67,7 +78,7 @@ const configs = {
   ],
   records: [
     field('patientId', 'Paciente', 'patient'),
-    field('body', 'Registro clínico', 'textarea'),
+    field('body', 'Texto livre ou complemento', 'textarea', false),
   ],
   billing: [
     field('patientId', 'Paciente', 'patient'),
@@ -106,6 +117,84 @@ const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL
 const datetime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 let me;
 let revision = 0;
+let generation = 0;
+let deadline = Infinity,
+  absolute = Infinity;
+let warningTimer;
+const warning = el('p', '', 'session-warning');
+warning.setAttribute('role', 'alert');
+function resetWarning() {
+  clearTimeout(warningTimer);
+  warning.remove();
+}
+let lockTimer,
+  activityTimer,
+  lastPulse = 0;
+function clearSession() {
+  revision++;
+  generation++;
+  me = undefined;
+  clearTimeout(lockTimer);
+  resetWarning();
+  clearTimeout(activityTimer);
+  activityTimer = undefined;
+  deadline = absolute = Infinity;
+  lastPulse = 0;
+}
+function overdue() {
+  if (Date.now() < deadline) return false;
+  showLogin('A sessão terminou. Entre novamente.');
+  return true;
+}
+function arm(deadlineMs) {
+  deadline = Math.min(deadlineMs, absolute);
+  clearTimeout(lockTimer);
+  resetWarning();
+  warningTimer = setTimeout(
+    () => {
+      if (!me || overdue()) return;
+      warning.textContent =
+        deadline === absolute
+          ? 'Sua sessão chega ao limite em menos de um minuto. Salve o trabalho e entre novamente.'
+          : 'Bloqueio em menos de um minuto. Salve o trabalho. Digite ou clique para continuar.';
+      document.body.append(warning);
+    },
+    Math.max(0, deadline - Date.now() - 60000),
+  );
+  lockTimer = setTimeout(
+    () => {
+      if (!overdue()) arm(deadline);
+    },
+    Math.max(0, deadline - Date.now()),
+  );
+}
+function noteInput(event) {
+  if (overdue()) {
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    return;
+  }
+  if (!me || !event.isTrusted || activityTimer !== undefined) return;
+  const scheduled = Date.now();
+  activityTimer = setTimeout(
+    async () => {
+      activityTimer = undefined;
+      if (!me || overdue() || Date.now() - scheduled > 35000) return;
+      const started = (lastPulse = Date.now());
+      try {
+        await request('session/activity', 'POST');
+        arm(started + 900000);
+      } catch {
+        // A failed heartbeat never extends local access.
+      }
+    },
+    Math.max(0, lastPulse + 30000 - Date.now()),
+  );
+}
+for (const name of ['pointerdown', 'keydown', 'wheel', 'input'])
+  window.addEventListener(name, noteInput, true);
+window.addEventListener('focus', overdue);
+document.addEventListener('visibilitychange', overdue);
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -135,16 +224,26 @@ class RequestError extends Error {
   }
 }
 async function request(path, method = 'GET', body) {
+  if (overdue()) throw new RequestError(401, 'Sessão expirada.');
+  const issued = generation,
+    started = Date.now();
   const response = await fetch('./api/' + path, {
     method,
     headers: {
-      'X-PsicoDesk-Clinic': '1',
+      'X-Healthly-Clinic': '1',
+      ...(me ? { 'X-Healthly-Actor': me.id } : {}),
+      ...(me?.sessionBinding ? { 'X-Healthly-Session': me.sessionBinding } : {}),
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-  if (response.status === 204) return undefined;
-  const data = await response.json();
+  const data = response.status === 204 ? undefined : await response.json();
+  if (issued !== generation || overdue()) throw new RequestError(401, 'Sessão encerrada.');
+  if (response.ok && path === 'me' && !me && Number.isFinite(data.idleMs)) {
+    absolute = started + data.absoluteMs;
+    arm(started + data.idleMs);
+    if (overdue()) throw new RequestError(401, 'Sessão expirada.');
+  }
   if (!response.ok) {
     if (response.status === 401 && me) showLogin('A sessão terminou. Entre novamente.');
     throw new RequestError(
@@ -202,10 +301,9 @@ function form(section, specs, defaults, submitText, onSubmit) {
   return node;
 }
 function showLogin(message = '', activate = false) {
-  revision++;
-  me = undefined;
+  clearSession();
   const area = el('section', undefined, 'card login');
-  area.append(el('h1', 'PsicoDesk Clínica'));
+  area.append(el('h1', 'Healthly Clínica'));
   area.append(
     el(
       'p',
@@ -226,17 +324,31 @@ function showLogin(message = '', activate = false) {
   const specs = [field('clinicId', 'Código da clínica'), field('username', 'Usuário')];
   if (activate) specs.push(field('code', 'Código de ativação', 'password'));
   specs.push(field('password', 'Senha', 'password'));
+  if (!activate)
+    specs.push(
+      field('factor', 'Código do autenticador ou de recuperação (se ativado)', 'password', false),
+    );
   const node = form(
     area,
     specs,
     { clinicId: new URLSearchParams(location.search).get('clinica') ?? '' },
     activate ? 'Definir senha' : 'Entrar',
     async (input, feedback) => {
-      await request(activate ? 'activate' : 'login', 'POST', input);
+      if (!input.factor) delete input.factor;
+      try {
+        await request(activate ? 'activate' : 'login', 'POST', input);
+      } catch (error) {
+        if (!activate && error.status === 401) {
+          node.elements.factor.value = '';
+          throw new Error(
+            'Confira clínica, usuário, senha e código. Após cinco falhas do segundo fator, aguarde cinco minutos.',
+          );
+        }
+        throw error;
+      }
       if (activate) showLogin('Senha definida. Entre com a sua conta.');
       else {
-        me = await request('me');
-        await openSection(Object.keys(labels).find((key) => has(key)));
+        await openSection();
         report(feedback, '');
       }
     },
@@ -245,11 +357,16 @@ function showLogin(message = '', activate = false) {
   node.elements.password.maxLength = 128;
   node.elements.password.autocomplete = activate ? 'new-password' : 'current-password';
   node.elements.username.autocomplete = 'username';
+  if (!activate) {
+    node.elements.factor.autocomplete = 'one-time-code';
+    node.elements.factor.maxLength = 32;
+  }
   app.replaceChildren(area);
 }
 function has(key, mode = 'read') {
+  if (key === 'audit') return me.owner && mode === 'read';
   const level = me.permissions[key === 'payments' ? 'billing' : key];
-  return mode === 'write' ? level === 'write' : level !== 'none';
+  return mode === 'write' ? level === 'write' : ['read', 'write'].includes(level);
 }
 function localDate(value) {
   const date = new Date(value);
@@ -278,14 +395,15 @@ async function directory(module) {
   const items = [];
   do {
     const page = await request(
-      'entries/' + module + (next ? '?before=' + encodeURIComponent(next) : ''),
+      (module === 'care' ? 'care/patients' : 'entries/' + module) +
+        (next ? '?before=' + encodeURIComponent(next) : ''),
     );
     items.push(...page.items);
     next = page.next;
   } while (next);
   return items;
 }
-async function editor(section, key, record, afterSave, fixed = {}) {
+async function editor(section, key, record, afterSave, fixed = {}, fixedName = '') {
   const source = { ...record?.data, ...fixed };
   const panel = el('section', undefined, 'card stack');
   panel.append(
@@ -308,7 +426,13 @@ async function editor(section, key, record, afterSave, fixed = {}) {
         return {
           ...spec,
           type: 'select',
-          options: [['', 'Selecione'], ...staff.map((person) => [person.id, person.name])],
+          options: [
+            ['', 'Selecione'],
+            ...staff.map((person) => [
+              person.id,
+              [person.name, person.discipline, person.registration].filter(Boolean).join(' · '),
+            ]),
+          ],
         };
       }
       if (spec.type === 'charge') {
@@ -342,13 +466,37 @@ async function editor(section, key, record, afterSave, fixed = {}) {
     }),
   );
   const requestId = record ? undefined : crypto.randomUUID();
-  form(panel, specs, defaults, 'Salvar', async (values) => {
+  let composeNote;
+  const entryForm = form(panel, specs, defaults, 'Salvar', async (values) => {
+    if (composeNote) {
+      const patientId = fixed.patientId ?? values.patientId;
+      await request('patients/' + encodeURIComponent(patientId) + '/encounters', 'POST', {
+        requestId,
+        ...composeNote(values.body, true),
+        appointmentId: fixed.appointmentId,
+      });
+      await afterSave();
+      return;
+    }
     await request('entries/' + key + (record ? '/' + record.id : ''), record ? 'PUT' : 'POST', {
       data: { ...recordData(values, specs), ...fixed },
       ...(record ? { version: record.version } : { requestId }),
     });
     await afterSave();
   });
+  if (key === 'records') {
+    const body = entryForm.elements.namedItem('body');
+    if (fixed.amendmentOf) {
+      body.required = true;
+      body.minLength = 10;
+    } else {
+      const guide = el('div', undefined, 'care');
+      if (fixed.patientId) panel.querySelector('h2').textContent = 'Novo registro · ' + fixedName;
+      entryForm.firstChild.after(guide);
+      guide.after(body.parentElement);
+      composeNote = careEditor(guide, me.discipline, '');
+    }
+  }
   section.replaceChildren(panel);
   panel.querySelector('input, select, textarea')?.focus();
 }
@@ -359,25 +507,297 @@ function display(spec, value, names) {
     return names.get(value) ?? value;
   return spec.options?.find(([key]) => value === key)?.[1] ?? value;
 }
-async function recordsPage(area, key) {
+async function recordsPage(area, key, patientId, restricted = false) {
   const feedback = status();
   const edit = el('div');
   const list = el('div', undefined, 'items');
-  const refresh = () => openSection(key);
+  const refresh = () => openSection(key, patientId, restricted);
+  const filters = el('div', undefined, 'grid');
+  const query = makeInput(
+    field('query', 'Pesquisar em ' + labels[key].toLowerCase(), 'search', false),
+    '',
+  ).lastChild;
+  filters.append(query.parentElement);
+  const normalize = (value) =>
+    value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  const matches = status();
+  const activeView = revision;
+  let cursor;
+  let scanning = false;
+  let cancelled = false;
+  const scanLabel = 'Pesquisar em todo o histórico';
+  const scan = button(scanLabel, async () => {
+    if (scanning) {
+      cancelled = true;
+      scan.disabled = true;
+      return;
+    }
+    if (!query.value.trim()) {
+      query.focus();
+      return;
+    }
+    scanning = true;
+    cancelled = false;
+    scan.textContent = 'Interromper pesquisa';
+    list.querySelector('.more')?.remove();
+    report(feedback, '');
+    try {
+      while (cursor && !cancelled && activeView === revision && area.isConnected) {
+        await load(cursor);
+      }
+    } catch (error) {
+      if (error.status === 403) {
+        await openSection();
+        return;
+      }
+      report(feedback, 'Pesquisa incompleta. ' + error.message, true);
+    } finally {
+      scanning = false;
+      scan.disabled = false;
+      scan.textContent = scanLabel;
+      if (activeView === revision) {
+        filterItems();
+        showMore();
+      }
+    }
+  });
+  scan.hidden = true;
+  if (key === 'records' && patientId) filters.append(scan);
+
+  function filterItems() {
+    const term = normalize(query.value.trim());
+    let count = 0;
+    for (const item of list.querySelectorAll('article')) {
+      item.hidden = !normalize(item.textContent).includes(term);
+      if (!item.hidden) count++;
+    }
+    scan.hidden = !scanning && (!term || !cursor);
+    matches.textContent = term
+      ? count +
+        (byPatient && !cursor
+          ? ' resultado(s) em todo o histórico selecionado'
+          : ' resultado(s) entre os registros carregados')
+      : '';
+  }
+  query.addEventListener('input', filterItems);
   async function openEditor(record, fixed) {
     try {
-      await editor(edit, key, record, refresh, fixed);
+      if (restricted) {
+        const panel = el('section', undefined, 'card stack');
+        const requestId = crypto.randomUUID();
+        panel.append(
+          el(
+            'h2',
+            (fixed?.amendmentOf ? 'Adendo restrito' : 'Anotação restrita') +
+              ' · ' +
+              names.get(patientId),
+          ),
+          button('Fechar', () => panel.remove()),
+        );
+        const note = form(
+          panel,
+          [field('body', 'Conteúdo restrito ao autor', 'textarea')],
+          {},
+          'Salvar anotação restrita',
+          async (values) => {
+            await request('patients/' + patientId + '/restricted-notes', 'POST', {
+              body: values.body,
+              requestId,
+              amendmentOf: fixed?.amendmentOf,
+            });
+            await refresh();
+          },
+        );
+        note.elements.body.minLength = 10;
+        note.elements.body.maxLength = 20000;
+        edit.replaceChildren(panel);
+        note.elements.body.focus();
+        return;
+      }
+      await editor(edit, key, record, refresh, fixed, names.get(patientId) ?? patientId);
     } catch (error) {
       report(feedback, error.message, true);
     }
   }
   const header = area.querySelector('.toolbar');
-  if (has(key, 'write')) header.append(button('Novo registro', () => openEditor(), true));
-  header.append(button('Atualizar', refresh));
-  area.append(feedback, edit, list);
+  const byPatient = key === 'records' && has('patients');
   const names = new Map();
+  function openFollowUps(id) {
+    const workspace = el('section');
+    area.replaceChildren(button('Voltar ao prontuário', refresh), workspace);
+    followUpBoard(workspace, {
+      userId: me.id,
+      patientId: id,
+      patientName: names.get(id),
+      canWrite: has('records', 'write'),
+      list: (params) => {
+        const query = new URLSearchParams(
+          Object.entries(params).filter(([, value]) => value !== undefined),
+        );
+        return request('care/follow-ups?' + query);
+      },
+      team: (patient) => request('patients/' + patient + '/follow-up-team'),
+      save: (patient, input) => request('patients/' + patient + '/follow-ups', 'POST', input),
+      openPatient: (patient) => openSection('records', patient),
+    });
+  }
+  if (byPatient) {
+    if (!restricted) header.append(button('Pendências da equipe', () => openFollowUps()));
+    const patients = await directory('care');
+    for (const patient of patients)
+      names.set(
+        patient.id,
+        [patient.name, patient.birthDate?.split('-').reverse().join('/'), patient.id.slice(0, 8)]
+          .filter(Boolean)
+          .join(' · '),
+      );
+    const options = [...names.entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+    if (!restricted)
+      header.append(
+        button('Atendimentos em grupo', () => {
+          const workspace = el('section');
+          area.replaceChildren(button('Voltar ao prontuário', refresh), workspace);
+          groupBoard(workspace, {
+            patients: options,
+            canWrite: has('records', 'write'),
+            list: (before) =>
+              request('care/groups' + (before ? '?before=' + encodeURIComponent(before) : '')),
+            amendments: (id, before) =>
+              request(
+                'care/groups/' +
+                  encodeURIComponent(id) +
+                  '/amendments' +
+                  (before ? '?before=' + before : ''),
+              ),
+            amend: (id, input) =>
+              request('care/groups/' + encodeURIComponent(id) + '/amendments', 'POST', input),
+            save: (input) => request('care/groups', 'POST', input),
+          });
+        }),
+      );
+    const picker = makeInput(
+      field('patient', 'Paciente vinculado', 'select', true, [['', 'Selecione'], ...options]),
+      patientId ?? '',
+    );
+    picker
+      .querySelector('select')
+      .addEventListener('change', (event) => openSection(key, event.target.value));
+    area.append(picker);
+    if (!names.has(patientId)) {
+      area.append(
+        el(
+          'p',
+          patients.length
+            ? 'Selecione um paciente para consultar o prontuário.'
+            : 'Não há pacientes vinculados ao seu usuário.',
+        ),
+      );
+      return;
+    }
+  }
+  if (byPatient) {
+    const scope = el('section', undefined, 'card stack');
+    scope.append(
+      el('h2', restricted ? 'Minhas anotações restritas' : 'Prontuário compartilhado'),
+      el(
+        'p',
+        restricted
+          ? 'Somente sua conta com vínculo ativo pode consultar estas anotações no portal. Elas ficam nos backups. Registre também no prontuário o necessário para o cuidado.'
+          : 'A equipe vinculada com permissão de leitura pode consultar estas evoluções.',
+      ),
+      button(restricted ? 'Voltar ao prontuário' : 'Minhas anotações restritas', () =>
+        openSection(key, patientId, !restricted),
+      ),
+    );
+    area.append(scope);
+    if (!restricted) {
+      const summary = el('section');
+      const path = 'patients/' + patientId + '/care-summary';
+      area.append(summary);
+      careSummary(summary, {
+        patientName: names.get(patientId),
+        canWrite: has('records', 'write'),
+        read: (kind, id) =>
+          request(path + '?' + new URLSearchParams({ kind, ...(id ? { id } : {}) })),
+        save: (input) => request(path, 'POST', input),
+      });
+    }
+    if (!restricted)
+      scope.append(button('Acompanhamento deste paciente', () => openFollowUps(patientId)));
+    if (!restricted)
+      scope.append(
+        button('Consentimentos', () => {
+          const workspace = el('section');
+          const path = 'patients/' + patientId + '/consents';
+          area.replaceChildren(button('Voltar ao prontuário', refresh), workspace);
+          consentBoard(workspace, {
+            patientName: names.get(patientId),
+            canWrite: has('records', 'write'),
+            list: (before) =>
+              request(path + (before ? '?before=' + encodeURIComponent(before) : '')),
+            save: (input) => request(path, 'POST', input),
+          });
+        }),
+      );
+    if (!restricted)
+      scope.append(
+        button('Medidas de acompanhamento', () => {
+          const workspace = el('section');
+          const path = 'patients/' + patientId + '/observations';
+          area.replaceChildren(button('Voltar ao prontuário', refresh), workspace);
+          observationBoard(workspace, {
+            patientName: names.get(patientId),
+            canWrite: has('records', 'write'),
+            list: (before) =>
+              request(path + (before ? '?before=' + encodeURIComponent(before) : '')),
+            save: (input) => request(path, 'POST', input),
+          });
+        }),
+      );
+    if (!restricted && has('careReports'))
+      scope.append(
+        button('Meus relatórios clínicos', () => {
+          const workspace = el('section');
+          const path = 'patients/' + patientId + '/care-reports';
+          area.replaceChildren(
+            button('Voltar ao prontuário', refresh),
+            el('h2', names.get(patientId)),
+            workspace,
+          );
+          reportWorkspace(workspace, {
+            discipline: me.discipline,
+            consents: (before) =>
+              request(
+                'patients/' +
+                  patientId +
+                  '/consents' +
+                  (before ? '?before=' + encodeURIComponent(before) : ''),
+              ),
+            canWrite: has('records', 'write') && has('careReports', 'write'),
+            list: (before) =>
+              request(path + (before ? '?before=' + encodeURIComponent(before) : '')),
+            save: (input) => request(path, 'POST', input),
+            print: (id) => request(path + '/' + id + '/print', 'POST', {}),
+          });
+        }),
+      );
+    if (restricted) query.parentElement.firstChild.textContent = 'Pesquisar em minhas anotações';
+  }
+  if (has(key, 'write'))
+    header.append(
+      button(
+        restricted ? 'Nova anotação restrita' : 'Novo registro',
+        () => openEditor(undefined, byPatient ? { patientId } : {}),
+        true,
+      ),
+    );
+  header.append(button('Atualizar', refresh));
+  area.append(feedback, edit, filters, matches, list);
   const lookups = [];
-  if (key !== 'patients' && has('patients'))
+  if (!byPatient && key !== 'patients' && has('patients'))
     lookups.push(
       directory('patients').then((items) => {
         for (const item of items) names.set(item.id, item.data.name);
@@ -397,9 +817,14 @@ async function recordsPage(area, key) {
     );
   async function load(before) {
     const page = request(
-      'entries/' + key + (before ? '?before=' + encodeURIComponent(before) : ''),
+      (byPatient
+        ? 'patients/' + patientId + (restricted ? '/restricted-notes' : '/encounters')
+        : 'entries/' + key) + (before ? '?before=' + encodeURIComponent(before) : ''),
     );
     const [{ items, next }] = await Promise.all([page, ...lookups]);
+    if (activeView !== revision) return;
+    if (next && next === before) throw new Error('Não foi possível avançar no histórico.');
+    cursor = next;
     if (!before) list.replaceChildren();
     list.querySelector('.more')?.remove();
     if (!before && !items.length) list.append(el('p', 'Nenhum registro encontrado.', 'muted'));
@@ -412,10 +837,20 @@ async function recordsPage(area, key) {
           data.name ??
             data.title ??
             data.description ??
-            (data.amendmentOf ? 'Adendo' : labels[key]),
+            (data.amendmentOf ? 'Adendo' : restricted ? 'Anotação restrita' : labels[key]),
         ),
       );
       item.append(el('small', 'Registrado em ' + datetime.format(new Date(record.createdAt))));
+      if (key === 'records') {
+        item.append(
+          el(
+            'small',
+            'Profissional · ' + (data.author || record.professionalId || 'Registro anterior'),
+          ),
+        );
+        if (data.amendmentOf) item.append(el('small', 'Adendo de ' + data.amendmentOf));
+        item.append(el('small', 'Registro · ' + record.id));
+      }
       if (key === 'patients') item.append(el('small', 'Identificador: ' + record.id));
       for (const spec of configs[key]) {
         if (data[spec.key] !== undefined && data[spec.key] !== '')
@@ -452,14 +887,22 @@ async function recordsPage(area, key) {
       if (actions.childElementCount) item.append(actions);
       list.append(item);
     }
-    if (next) {
+    filterItems();
+    if (!scanning) showMore();
+  }
+  function showMore() {
+    if (cursor && !list.querySelector('.more')) {
       const more = button('Carregar registros anteriores', async () => {
         more.disabled = true;
+        scan.disabled = true;
         try {
-          await load(next);
+          await load(cursor);
         } catch (error) {
           more.disabled = false;
-          report(feedback, error.message, true);
+          if (error.status === 403) await openSection();
+          else report(feedback, error.message, true);
+        } finally {
+          scan.disabled = false;
         }
       });
       more.className = 'more';
@@ -537,7 +980,7 @@ async function teamPage(area) {
     panel.append(button('Fechar', () => panel.remove()));
     const specs = [
       field('name', 'Nome do cargo'),
-      ...Object.entries(permissions).map(([key, name]) =>
+      ...Object.entries(roleLabels).map(([key, name]) =>
         field(
           key,
           name,
@@ -558,6 +1001,8 @@ async function teamPage(area) {
       specs,
       {
         name: role?.name ?? '',
+        careReports: 'none',
+        research: 'none',
         ...role?.permissions,
         scope: role?.linkedPatientsOnly === false ? 'all' : 'linked',
       },
@@ -605,7 +1050,7 @@ async function teamPage(area) {
             el('h2', 'Migração da cópia local'),
             el(
               'p',
-              'Cadastre os profissionais com os mesmos nomes de usuário do desktop. No computador de origem, abra Configurações → Clínica Multi-PC e informe este endereço e o código. Validade de 30 minutos.',
+              'Confira a identidade de cada autor e responsável e cadastre os mesmos nomes de usuário do desktop. A cópia v3 inclui resumos, medidas, pendências e consentimentos com suas revogações. No computador de origem, abra Configurações → Clínica Multi-PC e informe este endereço e o código. Validade de 30 minutos.',
             ),
             el('code', location.origin + '/clinic/'),
             el('code', code),
@@ -649,7 +1094,7 @@ async function teamPage(area) {
         'p',
         Object.entries(role.permissions)
           .filter(([, mode]) => mode !== 'none')
-          .map(([key, mode]) => permissions[key] + ' · ' + accessLabels[mode])
+          .map(([key, mode]) => roleLabels[key] + ' · ' + accessLabels[mode])
           .join(' / ') || 'Sem módulos liberados',
       ),
     );
@@ -671,6 +1116,50 @@ async function teamPage(area) {
           (!person.active ? 'Inativo' : person.pending ? 'Aguardando ativação' : 'Ativo'),
       ),
     );
+    if (person.discipline)
+      card.append(
+        el(
+          'p',
+          [person.discipline, person.registration, person.specialty].filter(Boolean).join(' · '),
+        ),
+      );
+    if (me.owner) {
+      const details = el('details');
+      details.append(el('summary', 'Identificação profissional'));
+      form(
+        details,
+        [
+          field('discipline', 'Área de atuação', 'select', true, [
+            ['', 'Selecione'],
+            ...disciplines.map((name) => [name, name]),
+          ]),
+          field('registration', 'Conselho, UF e número ou qualificação de origem'),
+          field('specialty', 'Especialidade e RQE, quando aplicável', 'text', false),
+        ],
+        {
+          discipline: person.discipline || '',
+          registration: person.registration || '',
+          specialty: person.specialty || '',
+        },
+        'Salvar identificação',
+        async (values) => {
+          await request('team/' + person.id + '/profile', 'PUT', values);
+          await refresh();
+        },
+      );
+      card.append(details);
+      card.append(
+        button('Encerrar todas as sessões', async () => {
+          try {
+            const { revoked } = await request('team/' + person.id + '/revoke', 'POST');
+            if (person.id === me.id) showLogin('Sessões encerradas.');
+            else report(feedback, revoked + ' sessão(ões) encerrada(s).');
+          } catch (error) {
+            report(feedback, error.message, true);
+          }
+        }),
+      );
+    }
     if (me.owner && person.roleId) {
       form(
         card,
@@ -714,12 +1203,255 @@ async function teamPage(area) {
   }
   area.append(roleList, personList);
 }
-async function openSection(key) {
+async function auditPage(area) {
+  const results = { success: 'Sucesso', denied: 'Acesso negado', failure: 'Falha' };
+  const filter = makeInput(
+    field('result', 'Resultado', 'select', false, [['', 'Todos'], ...Object.entries(results)]),
+    '',
+  );
+  const list = el('div', undefined, 'stack');
+  const feedback = status();
+  const select = filter.querySelector('select');
+  const more = button('Carregar mais', () => load(cursor));
+  const selection = el('div', undefined, 'toolbar');
+  const validReference = /^(?:import-[a-f0-9]{32}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i;
+  const search = el('form', undefined, 'toolbar');
+  const reference = makeInput(
+    field('resourceId', 'Referência do recurso ou da migração', 'text', false),
+    '',
+  );
+  const input = reference.querySelector('input');
+  input.autocomplete = 'off';
+  const submit = el('button', 'Buscar referência');
+  submit.type = 'submit';
+  const patient = makeInput(field('patientId', 'Identificador do paciente', 'text', false), '');
+  const staff = makeInput(field('staffId', 'Identificador do usuário', 'text', false), '');
+  const patientInput = patient.querySelector('input');
+  const staffInput = staff.querySelector('input');
+  patientInput.autocomplete = staffInput.autocomplete = 'off';
+  let patientId = '',
+    staffId = '';
+  const reset = button('Limpar filtros', () => {
+    patientInput.value = staffInput.value = patientId = staffId = select.value = '';
+    return focusResource(undefined);
+  });
+  search.append(patient, staff, reference, submit, reset);
+  search.onsubmit = (event) => {
+    event.preventDefault();
+    if (select.disabled) return;
+    const value = input.value.trim().toLowerCase();
+    if (value && !validReference.test(value)) {
+      report(feedback, 'Use o identificador do recurso ou a referência da migração.', true);
+      return;
+    }
+    const ids = [patientInput.value, staffInput.value].map((s) => s.trim().toLowerCase());
+    if (ids.some((v) => v && (!validReference.test(v) || v.startsWith('import-')))) {
+      report(feedback, 'Use apenas identificadores UUID de paciente ou de usuário.', true);
+      return;
+    }
+    [patientId, staffId] = ids;
+    void focusResource(value || undefined);
+  };
+  let resourceId;
+  function focusResource(id) {
+    input.value = id ?? '';
+    resourceId = id;
+    selection.replaceChildren();
+    if (patientId) selection.append(el('span', 'Paciente · ' + patientId));
+    if (staffId) selection.append(el('span', 'Usuário · ' + staffId));
+    if (id)
+      selection.append(
+        el('span', 'Referência · ' + id),
+        button('Mostrar todos os recursos', () => focusResource(undefined)),
+      );
+    return load();
+  }
+  let cursor;
+  async function load(before) {
+    if (select.disabled) return;
+    patientInput.disabled =
+      staffInput.disabled =
+      input.disabled =
+      select.disabled =
+      more.disabled =
+        true;
+    for (const control of area.querySelectorAll('button')) control.disabled = true;
+    report(feedback, '');
+    if (!before) {
+      cursor = undefined;
+      more.hidden = true;
+      list.replaceChildren();
+    }
+    try {
+      const params = new URLSearchParams();
+      if (before) params.set('before', before);
+      if (patientId) params.set('patientId', patientId);
+      if (staffId) params.set('staffId', staffId);
+      if (resourceId) params.set('resourceId', resourceId);
+      if (select.value) params.set('result', select.value);
+      const { items, next } = await request('audit?' + params);
+      for (const event of items) {
+        const card = el('article', undefined, 'card item');
+        card.append(
+          el('h2', results[event.result] + ' · ' + event.action),
+          el('small', datetime.format(new Date(event.createdAt)) + ' · Evento ' + event.id),
+          el(
+            'p',
+            'Usuário · ' +
+              ([event.staffName, event.staffId].filter(Boolean).join(' · ') || 'Não identificado'),
+          ),
+          el('p', [event.resource, event.resourceId].filter(Boolean).join(' · ')),
+        );
+        if (!resourceId && validReference.test(event.resourceId))
+          card.append(
+            button('Ver eventos desta referência', () => focusResource(event.resourceId)),
+          );
+        list.append(card);
+      }
+      if (!list.childElementCount) report(feedback, 'Nenhum evento encontrado.');
+      cursor = next;
+      more.hidden = !cursor;
+    } catch (error) {
+      report(feedback, error.message, true);
+    } finally {
+      for (const control of area.querySelectorAll('button')) control.disabled = false;
+      patientInput.disabled =
+        staffInput.disabled =
+        input.disabled =
+        select.disabled =
+        more.disabled =
+          false;
+    }
+  }
+  select.addEventListener('change', () => load());
+  area.append(
+    el(
+      'p',
+      'Copie o identificador em Pacientes. Uma listagem indica dados retornados pelo sistema. Eventos antigos sem referência ao paciente podem não aparecer.',
+    ),
+    filter,
+    search,
+    selection,
+    feedback,
+    list,
+    more,
+  );
+  await load();
+}
+
+function securityPage(area) {
+  const enabled = me.mfaEnabled;
+  const panel = el('section', undefined, 'card stack');
+  area.append(panel);
+  panel.append(
+    el('h2', enabled ? 'Verificação em duas etapas ativa' : 'Ativar verificação em duas etapas'),
+    el(
+      'p',
+      'Use um aplicativo autenticador com códigos temporários. Ao confirmar uma mudança, todas as sessões da conta serão encerradas e códigos de importação pendentes serão cancelados.',
+    ),
+    el(
+      'p',
+      enabled
+        ? 'Para trocar o aplicativo ou obter novos códigos de recuperação, confirme sua senha e um código ainda não usado. A configuração anterior vale até você confirmar a nova chave.'
+        : 'Abra o autenticador e escolha a opção de inserir uma chave manualmente.',
+    ),
+  );
+  const inputs = [field('password', 'Senha atual', 'password')];
+  if (enabled) inputs.push(field('factor', 'Código atual ou de recuperação', 'password'));
+  function accountForm(disable) {
+    const node = form(
+      panel,
+      inputs,
+      {},
+      disable
+        ? 'Confirmar desativação'
+        : enabled
+          ? 'Trocar autenticador'
+          : 'Configurar autenticador',
+      async (input) => {
+        let result;
+        try {
+          result = await request(disable ? 'mfa/disable' : 'mfa/start', 'POST', input);
+        } finally {
+          node.reset();
+        }
+        if (!panel.isConnected) return;
+        if (disable) {
+          showLogin('Verificação desativada. Entre novamente.');
+          return;
+        }
+        const key = el('code', result.secret);
+        panel.replaceChildren(
+          el('h2', 'Adicionar conta Healthly'),
+          el('p', 'Chave para ' + me.name + ' · ' + me.clinicName),
+          key,
+          el(
+            'p',
+            'Selecione TOTP por tempo, SHA-1, 6 dígitos e intervalo de 30 segundos. Confirme em até 10 minutos. Guarde a chave em sigilo.',
+          ),
+        );
+        const confirm = form(
+          panel,
+          [field('code', 'Código do novo autenticador', 'text')],
+          {},
+          'Confirmar ativação',
+          async (data) => {
+            const { recoveryCodes } = await request('mfa/confirm', 'POST', data);
+            if (!panel.isConnected) return;
+            clearSession();
+            arm(Date.now() + 900000);
+            const receipt = el('section', undefined, 'card stack');
+            receipt.append(
+              el('h1', 'Verificação ativada'),
+              el(
+                'p',
+                'Guarde estes oito códigos em local seguro, separado do autenticador. Eles só aparecem agora. Cada código substitui o segundo fator uma única vez, junto com a senha.',
+              ),
+            );
+            for (const value of recoveryCodes) receipt.append(el('code', value));
+            receipt.append(
+              button('Guardei os códigos. Voltar ao login', () =>
+                showLogin('Aguarde o próximo código do autenticador para entrar.'),
+              ),
+            );
+            app.replaceChildren(receipt);
+          },
+        );
+        confirm.elements.code.pattern = '[0-9]{6}';
+        confirm.elements.code.inputMode = 'numeric';
+        confirm.elements.code.autocomplete = 'one-time-code';
+        confirm.elements.code.focus();
+        panel.append(button('Voltar à segurança', () => openSection('security')));
+      },
+    );
+    node.elements.password.autocomplete = 'current-password';
+    if (enabled) node.elements.factor.autocomplete = 'one-time-code';
+  }
+  accountForm(false);
+  if (enabled)
+    panel.append(
+      button('Desativar verificação em duas etapas', () => {
+        panel.replaceChildren(
+          el('h2', 'Desativar verificação em duas etapas'),
+          el(
+            'p',
+            'Sua conta ficará protegida somente pela senha. Os códigos de recuperação serão invalidados.',
+          ),
+        );
+        accountForm(true);
+        panel.append(button('Cancelar', () => openSection('security')));
+      }),
+    );
+}
+
+async function openSection(key, patientId, restricted = false) {
   const view = ++revision;
   try {
-    me = await request('me');
+    const profile = await request('me');
     if (view !== revision) return;
-    if (!key || !has(key)) key = Object.keys(labels).find((section) => has(section));
+    me = profile;
+    if (key !== 'security' && (!key || !has(key)))
+      key = Object.keys(labels).find((section) => has(section));
     const header = el('header', undefined, 'app-header');
     const brand = el('div');
     brand.append(
@@ -728,6 +1460,7 @@ async function openSection(key) {
     );
     header.append(
       brand,
+      button('Segurança da conta', () => openSection('security')),
       button('Sair', async () => {
         try {
           await request('logout', 'POST');
@@ -748,21 +1481,51 @@ async function openSection(key) {
     }
     const area = el('section', undefined, 'content');
     const toolbar = el('div', undefined, 'toolbar');
-    toolbar.append(el('h1', labels[key] ?? 'Acesso à clínica'));
+    toolbar.append(
+      el('h1', key === 'security' ? 'Segurança da conta' : (labels[key] ?? 'Acesso à clínica')),
+    );
     const feedback = status();
     area.append(toolbar, feedback);
     shell.append(nav, area);
     app.replaceChildren(header, shell);
     try {
       if (!key) area.append(el('p', 'Seu cargo ainda não tem acesso aos módulos.'));
+      else if (key === 'security') securityPage(area);
       else if (key === 'team') await teamPage(area);
+      else if (key === 'audit') await auditPage(area);
+      else if (key === 'research')
+        await researchBoard(area, {
+          request,
+          canWrite: has('research', 'write'),
+          form,
+          el,
+          field,
+          button,
+          localDate,
+          report,
+          feedback,
+        });
       else if (key === 'reports') {
+        if (has('schedule')) {
+          const target = el('section');
+          area.append(target);
+          attendanceReport(target, (query) =>
+            request('reports/attendance?' + new URLSearchParams(query)),
+          );
+        }
+        area.append(el('h2', 'Totais de cadastros em todos os períodos'));
         for (const { module, count } of await request('reports')) {
           const card = el('article', undefined, 'card item');
           card.append(el('h2', labels[module]), el('p', String(count)));
           area.append(card);
         }
-      } else await recordsPage(area, key);
+      } else
+        await recordsPage(
+          area,
+          key,
+          patientId,
+          restricted && key === 'records' && has('patients') && Boolean(patientId),
+        );
     } catch (error) {
       report(feedback, error.message, true);
     }
@@ -772,4 +1535,11 @@ async function openSection(key) {
   }
 }
 
+window.addEventListener('pagehide', () => {
+  clearSession();
+  app.replaceChildren();
+});
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) void openSection();
+});
 void openSection();
