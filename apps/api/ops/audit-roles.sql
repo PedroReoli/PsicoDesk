@@ -1,13 +1,13 @@
 -- Execute as the table owner with psql -v runtime_role=... -v archive_role=...
 \set ON_ERROR_STOP on
 BEGIN;
-SELECT set_config('psicodesk.runtime_role', :'runtime_role', true);
-SELECT set_config('psicodesk.archive_role', :'archive_role', true);
+SELECT set_config('healthly.runtime_role', :'runtime_role', true);
+SELECT set_config('healthly.archive_role', :'archive_role', true);
 
 DO $$
 DECLARE
-  runtime text := current_setting('psicodesk.runtime_role');
-  archiver text := current_setting('psicodesk.archive_role');
+  runtime text := current_setting('healthly.runtime_role');
+  archiver text := current_setting('healthly.archive_role');
   owner oid;
 BEGIN
   IF runtime = archiver OR runtime = current_user OR archiver = current_user THEN
@@ -32,8 +32,8 @@ GRANT SELECT, DELETE ON audit_events TO :"archive_role";
 
 DO $$
 DECLARE
-  runtime text := current_setting('psicodesk.runtime_role');
-  archiver text := current_setting('psicodesk.archive_role');
+  runtime text := current_setting('healthly.runtime_role');
+  archiver text := current_setting('healthly.archive_role');
 BEGIN
   IF has_table_privilege(runtime, 'audit_events', 'UPDATE, DELETE, TRUNCATE')
     OR has_table_privilege(archiver, 'audit_events', 'INSERT, UPDATE, TRUNCATE')

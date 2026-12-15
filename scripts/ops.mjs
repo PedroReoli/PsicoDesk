@@ -81,13 +81,13 @@ function initializeLocal() {
   const destination = new URL('../apps/api/.env.compose', import.meta.url);
   const secret = () => randomBytes(32).toString('base64url');
   const settings = {
-    POSTGRES_DB: 'psicodesk',
-    POSTGRES_USER: 'psicodesk_api',
+    POSTGRES_DB: 'healthly',
+    POSTGRES_USER: 'healthly_api',
     POSTGRES_PASSWORD: secret(),
-    MINIO_ROOT_USER: 'psicodesk_local_admin',
+    MINIO_ROOT_USER: 'healthly_local_admin',
     MINIO_ROOT_PASSWORD: secret(),
     MINIO_KMS_SECRET_KEY: `local:${randomBytes(32).toString('base64')}`,
-    S3_BUCKET: 'psicodesk-private-local',
+    S3_BUCKET: 'healthly-private-local',
     JWT_SECRET: secret(),
     DEVICE_SECRET_PEPPER: secret(),
   };

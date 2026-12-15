@@ -33,20 +33,20 @@ case "$dump" in
 esac
 
 container=$(docker run --detach --network none --env POSTGRES_HOST_AUTH_METHOD=trust \
-  --env POSTGRES_DB=psicodesk_restore "${BACKUP_POSTGRES_IMAGE:-postgres:17.11-alpine3.24}")
+  --env POSTGRES_DB=healthly_restore "${BACKUP_POSTGRES_IMAGE:-postgres:17.11-alpine3.24}")
 attempt=0
-until docker exec "$container" pg_isready -h 127.0.0.1 -U postgres -d psicodesk_restore >/dev/null; do
+until docker exec "$container" pg_isready -h 127.0.0.1 -U postgres -d healthly_restore >/dev/null; do
   attempt=$((attempt + 1))
   [ "$attempt" -lt 60 ] || { echo "PostgreSQL descartável indisponível" >&2; exit 1; }
   sleep 1
 done
 docker exec -i "$container" pg_restore --exit-on-error --no-owner --no-acl \
-  -U postgres -d psicodesk_restore < "$dump"
-docker exec "$container" psql -X -v ON_ERROR_STOP=1 -U postgres -d psicodesk_restore \
+  -U postgres -d healthly_restore < "$dump"
+docker exec "$container" psql -X -v ON_ERROR_STOP=1 -U postgres -d healthly_restore \
   -c 'DO $$ BEGIN IF NOT EXISTS (SELECT FROM schema_migrations) THEN RAISE EXCEPTION '\''migrations ausentes'\''; END IF; END $$;' \
   -c 'SELECT count(*) AS clinics FROM clinics; SELECT count(*) AS devices FROM devices; SELECT count(*) AS batches FROM batches;'
 if [ -n "${BACKUP_EXPECT_CLINIC_ID:-}" ]; then
-  docker exec -i "$container" psql -X -v ON_ERROR_STOP=1 -U postgres -d psicodesk_restore \
+  docker exec -i "$container" psql -X -v ON_ERROR_STOP=1 -U postgres -d healthly_restore \
     -v clinic_id="$BACKUP_EXPECT_CLINIC_ID" <<'SQL'
 SELECT 1 / count(*) FROM clinics WHERE id = :'clinic_id'::uuid;
 SELECT 1 / count(*) FROM batches WHERE clinic_id = :'clinic_id'::uuid AND status = 'applied';

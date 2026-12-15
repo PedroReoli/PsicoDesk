@@ -23,7 +23,7 @@ require_digest "$target"
 : "${SMOKE_BASE_URL:?informe a URL pública HTTPS da API}"
 COMPOSE_FILE=${COMPOSE_FILE:-$OPS_DIR/compose.vps.yaml}
 ENV_FILE=${ENV_FILE:-$OPS_DIR/.env.production}
-export PSICODESK_API_IMAGE="$target" PSICODESK_ENV_FILE="$ENV_FILE"
+export HEALTHLY_API_IMAGE="$target" HEALTHLY_ENV_FILE="$ENV_FILE"
 
 compose config --quiet
 compose pull api

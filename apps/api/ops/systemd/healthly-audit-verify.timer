@@ -1,8 +1,8 @@
 [Unit]
-Description=Agendar o backup externo do PsicoDesk
+Description=Agendar verificação do arquivo de auditoria Healthly
 
 [Timer]
-OnCalendar=daily
+OnCalendar=weekly
 Persistent=true
 RandomizedDelaySec=30m
 

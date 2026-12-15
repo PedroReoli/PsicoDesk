@@ -14,8 +14,8 @@ RUN npm ci --include=dev --ignore-scripts
 
 COPY packages/sync-protocol packages/sync-protocol
 COPY apps/api apps/api
-RUN npm run build --workspace @psicodesk/sync-protocol \
-  && npm run build --workspace @psicodesk/api
+RUN npm run build --workspace @healthly/sync-protocol \
+  && npm run build --workspace @healthly/api
 
 FROM ${NODE_IMAGE} AS production-dependencies
 WORKDIR /workspace
@@ -23,8 +23,8 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY packages/sync-protocol/package.json packages/sync-protocol/package.json
 RUN npm ci --omit=dev --ignore-scripts \
-  --workspace @psicodesk/api \
-  --workspace @psicodesk/sync-protocol \
+  --workspace @healthly/api \
+  --workspace @healthly/sync-protocol \
   && npm cache clean --force
 
 FROM ${NODE_IMAGE} AS runtime

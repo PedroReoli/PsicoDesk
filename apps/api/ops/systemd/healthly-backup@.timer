@@ -1,5 +1,5 @@
 [Unit]
-Description=Agendar arquivo da trilha de auditoria PsicoDesk
+Description=Agendar o backup externo do Healthly
 
 [Timer]
 OnCalendar=daily

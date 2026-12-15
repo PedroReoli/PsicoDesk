@@ -1,0 +1,15 @@
+[Unit]
+OnFailure=healthly-ops-alert@audit-archive.service
+Description=Arquivar a trilha de auditoria do Healthly
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=healthly
+UMask=0077
+WorkingDirectory=/srv/healthly-api/ops
+EnvironmentFile=/srv/healthly-api/ops/.release.env
+ExecStart=/srv/healthly-api/ops/scripts/archive-audit.sh
+TimeoutStartSec=4h
+NoNewPrivileges=true

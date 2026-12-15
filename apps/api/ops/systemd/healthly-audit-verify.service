@@ -1,0 +1,14 @@
+[Unit]
+OnFailure=healthly-ops-alert@audit-verify.service
+Description=Conferir um arquivo cifrado da trilha de auditoria do Healthly
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=healthly
+UMask=0077
+WorkingDirectory=/srv/healthly-api/ops
+EnvironmentFile=/srv/healthly-api/ops/.release.env
+ExecStart=/srv/healthly-api/ops/scripts/verify-audit-archive.sh
+NoNewPrivileges=true

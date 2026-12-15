@@ -19,7 +19,7 @@ if [ "$available_kb" -lt 2097152 ]; then
   exit 1
 fi
 
-temp_dir=$(mktemp -d "$BACKUP_DIR/.psicodesk-backup.XXXXXXXX")
+temp_dir=$(mktemp -d "$BACKUP_DIR/.healthly-backup.XXXXXXXX")
 trap 'rm -rf -- "$temp_dir"' EXIT
 trap 'exit 1' HUP INT TERM
 dump=$temp_dir/postgres.dump
@@ -56,7 +56,7 @@ if [ -n "${BACKUP_AGE_RECIPIENT:-}" ]; then
   dump=$temp_dir/postgres.dump.age
   suffix=.dump.age
 fi
-name=psicodesk-$(date -u +%Y%m%dT%H%M%SZ)-${temp_dir##*.}$suffix
+name=healthly-$(date -u +%Y%m%dT%H%M%SZ)-${temp_dir##*.}$suffix
 # The checksum covers the public artifact, including encryption when enabled.
 checksum=$(sha256sum < "$dump")
 printf '%s\n' "${checksum%% *}" > "$temp_dir/checksum"

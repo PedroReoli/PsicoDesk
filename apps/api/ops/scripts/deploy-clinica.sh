@@ -36,7 +36,7 @@ action=${1:-}
 case "$action" in
   preparar)
     [ "$#" -le 1 ] || { usage >&2; exit 2; }
-    destination=${1:-/srv/psicodesk-api/ops}
+    destination=${1:-/srv/healthly-api/ops}
     "$SCRIPT_DIR/bootstrap-vps.sh" install "$destination"
     umask 077
     (
@@ -83,9 +83,9 @@ case "$action" in
     [ -r "$state_dir/current-image" ] || { echo "Publique a API antes de criar uma clínica." >&2; exit 1; }
     exec 9>"$state_dir/deploy.lock"
     flock -n 9 || { echo "Outra operação de release em andamento." >&2; exit 1; }
-    PSICODESK_API_IMAGE=$(cat "$state_dir/current-image")
-    require_digest "$PSICODESK_API_IMAGE"
-    export PSICODESK_API_IMAGE PSICODESK_ENV_FILE="$ENV_FILE"
+    HEALTHLY_API_IMAGE=$(cat "$state_dir/current-image")
+    require_digest "$HEALTHLY_API_IMAGE"
+    export HEALTHLY_API_IMAGE HEALTHLY_ENV_FILE="$ENV_FILE"
     if [ -n "${MIGRATION_DATABASE_URL:-}" ]; then
       DATABASE_URL=$MIGRATION_DATABASE_URL compose run --rm -T --no-deps -e DATABASE_URL api \
         node dist/provision-shared-clinic.js "$@"

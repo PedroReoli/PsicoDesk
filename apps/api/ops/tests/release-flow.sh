@@ -46,8 +46,8 @@ case "$1" in
     esac
     ;;
   up)
-    printf '%s\n' "$PSICODESK_API_IMAGE" > "$ACTIVE_IMAGE"
-    printf 'up %s\n' "$PSICODESK_API_IMAGE" >> "$EVENTS"
+    printf '%s\n' "$HEALTHLY_API_IMAGE" > "$ACTIVE_IMAGE"
+    printf 'up %s\n' "$HEALTHLY_API_IMAGE" >> "$EVENTS"
     ;;
   *) exit 1 ;;
 esac

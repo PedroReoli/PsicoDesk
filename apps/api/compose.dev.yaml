@@ -1,4 +1,4 @@
-name: psicodesk-api-dev
+name: healthly-api-dev
 
 services:
   postgres:
@@ -114,6 +114,6 @@ services:
 
 volumes:
   postgres-data:
-    name: psicodesk-api-postgres-data
+    name: healthly-api-postgres-data
   minio-data:
-    name: psicodesk-api-minio-data
+    name: healthly-api-minio-data

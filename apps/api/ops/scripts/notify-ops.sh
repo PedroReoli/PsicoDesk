@@ -13,6 +13,6 @@ webhook=$(<"$OPS_ALERT_WEBHOOK_FILE")
 status=$(printf 'url = "%s"\n' "$webhook" |
   curl --config - --proto '=https' --fail --silent --max-time 15 --max-redirs 0 \
     --output /dev/null --write-out '%{http_code}' --header 'Content-Type: application/json' \
-    --data-binary "{\"text\":\"PsicoDesk: evento operacional $event\"}")
+    --data-binary "{\"text\":\"Healthly: evento operacional $event\"}")
 [[ "$status" == 2[0-9][0-9] ]]
 echo "Alerta operacional recebido pelo webhook."

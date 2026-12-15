@@ -36,7 +36,7 @@ if "$destination/scripts/bootstrap-vps.sh" check "$destination"; then exit 1; fi
 chmod 600 "$destination/.release.env"
 
 cat > "$destination/.release.env" <<'ENV'
-DEPLOY_IMAGE_REPOSITORY=ghcr.io/example/psicodesk-api
+DEPLOY_IMAGE_REPOSITORY=ghcr.io/example/healthly-api
 ENV
 cat > "$destination/scripts/deploy.sh" <<'SH'
 #!/bin/sh
@@ -45,7 +45,7 @@ printf '%s\n' "${FIRST_DEPLOY_EMPTY_DATABASE:-0}" "${SMOKE_CLINIC:-0}" > "$TEST_
 
 SH
 export TEST_CALL=$fixture/call
-digest=ghcr.io/example/psicodesk-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+digest=ghcr.io/example/healthly-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 SSH_ORIGINAL_COMMAND="$destination/scripts/deploy-from-ci.sh --dry-run $digest" \
   "$destination/scripts/deploy-from-ci.sh"
 test "$(cat "$TEST_CALL")" = "$(printf '%s\n' --dry-run "$digest")"

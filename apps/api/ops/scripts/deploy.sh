@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Deploy da API PsicoDesk em produção.
+# Deploy da API Healthly em produção.
 # Uso: deploy.sh [--dry-run] imagem@sha256:digest
 # O digest garante imutabilidade; nunca usa tag mutável.
 
@@ -35,8 +35,8 @@ ENV_FILE=${ENV_FILE:-$OPS_DIR/.env.production}
 : "${SMOKE_BASE_URL:?informe a URL pública HTTPS da API}"
 case "$SMOKE_BASE_URL" in https://*) ;; *) exit 2 ;; esac
 [ -f "$COMPOSE_FILE" ] && [ -f "$ENV_FILE" ]
-export PSICODESK_ENV_FILE="$ENV_FILE"
-export PSICODESK_API_IMAGE="$target"
+export HEALTHLY_ENV_FILE="$ENV_FILE"
+export HEALTHLY_API_IMAGE="$target"
 compose config --quiet
 if [ "$dry_run" = true ]; then
   echo "Configuração válida. O deploy verifica a origem do backup antes da migration."
@@ -108,7 +108,7 @@ fi
 # Rollback automático para imagem anterior se o smoke test falhar.
 if [ -n "$previous" ]; then
   echo "Publicação falhou. Restaurando a imagem anterior com o schema atual." >&2
-  if PSICODESK_API_IMAGE=$previous compose up -d --no-deps --wait --wait-timeout 120 api &&
+  if HEALTHLY_API_IMAGE=$previous compose up -d --no-deps --wait --wait-timeout 120 api &&
     SMOKE_CLINIC=0 smoke "$SMOKE_BASE_URL"; then
     record_image "$state_dir" current-image "$previous"
   else

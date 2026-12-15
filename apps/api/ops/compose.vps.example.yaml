@@ -1,15 +1,15 @@
-name: psicodesk-api
+name: healthly-api
 
 services:
   api:
-    image: ${PSICODESK_API_IMAGE:?defina imagem imutável da API}
+    image: ${HEALTHLY_API_IMAGE:?defina imagem imutável da API}
     env_file:
-      - ${PSICODESK_ENV_FILE:-.env.production}
+      - ${HEALTHLY_ENV_FILE:-.env.production}
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: 8787
-      TRUSTED_PROXY: ${PSICODESK_PROXY_IP:-172.30.78.2}
+      TRUSTED_PROXY: ${HEALTHLY_PROXY_IP:-172.30.78.2}
     expose:
       - '8787'
     init: true
@@ -49,14 +49,14 @@ services:
       - no-new-privileges:true
     networks:
       edge:
-        ipv4_address: ${PSICODESK_PROXY_IP:-172.30.78.2}
+        ipv4_address: ${HEALTHLY_PROXY_IP:-172.30.78.2}
 
 networks:
   edge:
     ipam:
       config:
-        - subnet: ${PSICODESK_EDGE_SUBNET:-172.30.78.0/24}
-          ip_range: ${PSICODESK_EDGE_DYNAMIC_RANGE:-172.30.78.128/25}
+        - subnet: ${HEALTHLY_EDGE_SUBNET:-172.30.78.0/24}
+          ip_range: ${HEALTHLY_EDGE_DYNAMIC_RANGE:-172.30.78.128/25}
 
 volumes:
   caddy-data:

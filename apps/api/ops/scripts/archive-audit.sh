@@ -59,7 +59,7 @@ if [ "$count" -eq 0 ]; then
   exit 0
 fi
 
-name=psicodesk-audit-$(date -u +%Y%m%dT%H%M%SZ)-${working_dir##*.}.jsonl.age
+name=healthly-audit-$(date -u +%Y%m%dT%H%M%SZ)-${working_dir##*.}.jsonl.age
 age -r "$BACKUP_AGE_RECIPIENT" -o "$working_dir/$name" "$working_dir/events.jsonl"
 digest=$(sha256sum < "$working_dir/$name")
 printf '%s\n' "${digest%% *}" > "$working_dir/$name.sha256"

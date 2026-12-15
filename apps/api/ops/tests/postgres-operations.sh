@@ -8,7 +8,7 @@ cd "$TEST_DIR/../../../.."
 # Override the server binary directory when the client tools come from another package.
 server_bin=${POSTGRES_SERVER_BIN:-$(pg_config --bindir)}
 umask 077
-fixture=$(mktemp -d /tmp/psicodesk-pg.XXXXXXXX)
+fixture=$(mktemp -d /tmp/healthly-pg.XXXXXXXX)
 mkdir "$fixture/socket"
 
 cleanup() {
@@ -19,7 +19,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
-export PGHOST=$fixture/socket PGPORT=5432 PGUSER=psicodesk PGDATABASE=postgres
+export PGHOST=$fixture/socket PGPORT=5432 PGUSER=healthly PGDATABASE=postgres
 unset PGSERVICE PGOPTIONS PGHOSTADDR
 url_for() {
   node --input-type=module -e '
@@ -100,6 +100,10 @@ expected=$(cat "$archive.sha256")
 actual=$(sha256sum < "$archive")
 test "$expected" = "${actual%% *}"
 AUDIT_ARCHIVE_REMOTE="vault:$fixture/vault" apps/api/ops/scripts/verify-audit-archive.sh
+legacy="${archive/healthly-audit-/psicodesk-audit-}"
+cp "$archive" "$legacy"
+cp "$archive.sha256" "$legacy.sha256"
+AUDIT_ARCHIVE_REMOTE="vault:$fixture/vault" apps/api/ops/scripts/verify-audit-archive.sh "${legacy##*/}"
 age -d -i "$fixture/key.age" -o "$fixture/readback.jsonl" "$archive"
 grep -q fixture_old "$fixture/readback.jsonl"
 printf '\ncorrompido\n' >> "$archive"
@@ -110,5 +114,7 @@ grep -q 'checksum da auditoria divergente' "$fixture/checksum.log"
 echo 'Papéis separados, cópia cifrada e retenção após confirmação validados.'
 
 CLINIC_RUNTIME_ROLE=psico_runtime node apps/api/dist/migrate.js
-test "$(psql -XAt "$runtime_url" -c "SELECT has_table_privilege(current_user, 'clinic_entries', 'INSERT,UPDATE') AND has_table_privilege(current_user, 'clinic_sessions', 'DELETE') AND NOT has_table_privilege(current_user, 'clinic_entries', 'DELETE')")" = t
-CLINIC_TEST_DATABASE_URL="$DATABASE_URL" npm run test --workspace @psicodesk/api -- src/clinic/clinic.test.ts
+test "$(psql -XAt "$runtime_url" -c "SELECT has_table_privilege(current_user,'clinic_care_summary','SELECT') AND has_table_privilege(current_user,'clinic_care_summary','INSERT') AND NOT has_table_privilege(current_user,'clinic_care_summary','UPDATE,DELETE,TRUNCATE') AND has_table_privilege(current_user,'clinic_group_amendments','SELECT') AND has_table_privilege(current_user,'clinic_group_amendments','INSERT') AND NOT has_table_privilege(current_user,'clinic_group_amendments','UPDATE,DELETE,TRUNCATE') AND has_table_privilege(current_user,'clinic_group_sessions','SELECT') AND has_table_privilege(current_user,'clinic_group_sessions','INSERT') AND NOT has_table_privilege(current_user,'clinic_group_sessions','UPDATE,DELETE,TRUNCATE') AND has_table_privilege(current_user,'clinic_consents','SELECT') AND has_table_privilege(current_user,'clinic_consents','INSERT') AND NOT has_table_privilege(current_user,'clinic_consents','UPDATE,DELETE,TRUNCATE') AND has_table_privilege(current_user,'clinic_observations','SELECT') AND has_table_privilege(current_user,'clinic_observations','INSERT') AND NOT has_table_privilege(current_user,'clinic_observations','UPDATE,DELETE,TRUNCATE') AND has_table_privilege(current_user,'clinic_follow_ups','SELECT') AND has_table_privilege(current_user,'clinic_follow_ups','INSERT') AND NOT has_table_privilege(current_user,'clinic_follow_ups','UPDATE,DELETE,TRUNCATE') AND has_table_privilege(current_user, 'clinic_care_reports', 'SELECT') AND has_table_privilege(current_user, 'clinic_care_reports', 'INSERT') AND NOT has_table_privilege(current_user, 'clinic_care_reports', 'UPDATE,DELETE,TRUNCATE') AND has_table_privilege(current_user, 'clinic_restricted_notes', 'SELECT') AND has_table_privilege(current_user, 'clinic_restricted_notes', 'INSERT') AND NOT has_table_privilege(current_user, 'clinic_restricted_notes', 'UPDATE,DELETE,TRUNCATE') AND has_table_privilege(current_user, 'clinic_entries', 'INSERT,UPDATE') AND has_table_privilege(current_user, 'clinic_sessions', 'DELETE') AND NOT has_table_privilege(current_user, 'clinic_entries', 'DELETE')")" = t
+test "$(psql -XAt "$runtime_url" -c "SELECT has_column_privilege(current_user,'clinic_sessions','last_activity_at','UPDATE') AND NOT has_column_privilege(current_user,'clinic_sessions','expires_at','UPDATE')")" = t
+test "$(psql -XAt "$runtime_url" -c "SELECT has_table_privilege(current_user,'clinic_research','SELECT') AND has_table_privilege(current_user,'clinic_research','INSERT') AND NOT has_table_privilege(current_user,'clinic_research','UPDATE,DELETE,TRUNCATE')")" = t
+CLINIC_TEST_DATABASE_URL="$DATABASE_URL" npm run test --workspace @healthly/api -- src/clinic/clinic.test.ts

@@ -10,11 +10,15 @@ fi
 
 name=${1:-}
 if [ -z "$name" ]; then
-  checksum_file=$(rclone lsf --files-only --include 'psicodesk-audit-*.jsonl.age.sha256' "$remote" |
+  checksum_file=$(rclone lsf --files-only --include 'healthly-audit-*.jsonl.age.sha256' "$remote" |
     LC_ALL=C sort | tail -n 1)
+  if [ -z "$checksum_file" ]; then
+    checksum_file=$(rclone lsf --files-only --include 'psicodesk-audit-*.jsonl.age.sha256' "$remote" |
+      LC_ALL=C sort | tail -n 1)
+  fi
   name=${checksum_file%.sha256}
 fi
-if [[ ! "$name" =~ ^psicodesk-audit-[0-9]{8}T[0-9]{6}Z-[[:alnum:]]+\.jsonl\.age$ ]]; then
+if [[ ! "$name" =~ ^(healthly|psicodesk)-audit-[0-9]{8}T[0-9]{6}Z-[[:alnum:]]+\.jsonl\.age$ ]]; then
   echo "arquivo de auditoria confirmado não encontrado ou nome inválido" >&2
   exit 1
 fi

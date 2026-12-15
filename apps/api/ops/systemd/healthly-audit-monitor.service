@@ -1,0 +1,12 @@
+[Unit]
+OnFailure=healthly-ops-alert@audit-monitor.service
+Description=Verificar falhas recentes de auditoria da API Healthly
+
+[Service]
+Type=oneshot
+User=healthly
+UMask=0077
+WorkingDirectory=/srv/healthly-api/ops
+EnvironmentFile=/srv/healthly-api/ops/.release.env
+ExecStart=/srv/healthly-api/ops/scripts/monitor-audit.sh
+NoNewPrivileges=true

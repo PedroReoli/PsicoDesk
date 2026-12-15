@@ -7,7 +7,7 @@ OPS_DIR=$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd)
 
 COMPOSE_FILE=${COMPOSE_FILE:-$OPS_DIR/compose.vps.yaml}
 ENV_FILE=${ENV_FILE:-$OPS_DIR/.env.production}
-export PSICODESK_ENV_FILE="$ENV_FILE"
+export HEALTHLY_ENV_FILE="$ENV_FILE"
 window=${AUDIT_MONITOR_WINDOW:-15m}
 count=$(compose logs --since "$window" --no-color --no-log-prefix api |
   awk '/"msg":"audit record failed"/ { count++ } END { print count+0 }')

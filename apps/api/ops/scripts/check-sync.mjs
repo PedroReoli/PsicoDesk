@@ -10,7 +10,7 @@ import {
   sign,
   verify,
 } from 'node:crypto';
-import { batchSigningPayload } from '@psicodesk/sync-protocol';
+import { batchSigningPayload } from '@healthly/sync-protocol';
 import { PostgresDatabase } from './dist/repositories/postgres/database.js';
 
 const baseUrl = `http://127.0.0.1:${process.env.PORT ?? '8787'}`;
@@ -75,7 +75,7 @@ const sender = await authenticate(originDeviceId, deviceSecret);
 const recipient = await authenticate(receiver.deviceId, receiver.deviceSecret);
 const key = randomBytes(32);
 const nonce = randomBytes(12);
-const plaintext = 'PsicoDesk synthetic release check';
+const plaintext = 'Healthly synthetic release check';
 const cipher = createCipheriv('aes-256-gcm', key, nonce);
 const payload = Buffer.concat([
   cipher.update(plaintext, 'utf8'),

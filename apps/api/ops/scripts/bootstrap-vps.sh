@@ -3,7 +3,7 @@ set -euo pipefail
 
 source_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 action=${1:-}
-destination=${2:-/srv/psicodesk-api/ops}
+destination=${2:-/srv/healthly-api/ops}
 case "$action:$destination:$#" in
   install:/*:1|install:/*:2|check:/*:1|check:/*:2) ;;
   *) echo "uso: $0 {install|check} [/caminho/absoluto/ops]" >&2; exit 2 ;;

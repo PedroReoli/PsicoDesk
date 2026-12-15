@@ -1,5 +1,5 @@
 [Unit]
-Description=Agendar verificação de falhas da auditoria PsicoDesk
+Description=Agendar verificação de falhas da auditoria Healthly
 
 [Timer]
 OnBootSec=5m

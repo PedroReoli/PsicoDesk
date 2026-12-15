@@ -1,0 +1,13 @@
+[Unit]
+Description=Notificar evento operacional do Healthly (%I)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=healthly
+UMask=0077
+WorkingDirectory=/srv/healthly-api/ops
+EnvironmentFile=/srv/healthly-api/ops/.release.env
+ExecCondition=/bin/sh -c 'test -n "$$OPS_ALERT_WEBHOOK_FILE"'
+ExecStart=/srv/healthly-api/ops/scripts/notify-ops.sh %I
+NoNewPrivileges=true

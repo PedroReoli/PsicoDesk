@@ -1,8 +1,8 @@
 [Unit]
-Description=Agendar verificação do arquivo de auditoria PsicoDesk
+Description=Agendar arquivo da trilha de auditoria Healthly
 
 [Timer]
-OnCalendar=weekly
+OnCalendar=daily
 Persistent=true
 RandomizedDelaySec=30m
 
