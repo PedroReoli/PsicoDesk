@@ -195,3 +195,15 @@
   display: grid;
   gap: 12px;
 }
+
+.transfer {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.transfer ul {
+  margin: 0;
+  padding-inline-start: 20px;
+  line-height: 1.65;
+}

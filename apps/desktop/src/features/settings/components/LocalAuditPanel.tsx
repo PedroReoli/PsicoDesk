@@ -33,6 +33,8 @@ const actions: Partial<Record<string, string>> = {
   'document.generated': 'Documento gerado',
   'patient.created': 'Paciente cadastrado',
   'patient.updated': 'Cadastro atualizado',
+  'local_role.transferred': 'Contas transferidas entre cargos',
+  'local_role.restored': 'Acesso integral do perfil restaurado',
   'local_role.saved': 'Cargo local salvo',
   'local_role.assigned': 'Cargo atribuído no cadastro',
   'local_role.manage': 'Gestão de cargos locais',

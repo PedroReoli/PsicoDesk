@@ -62,12 +62,13 @@ it('exige confirmação ao restaurar permissões e mantém a versão ao salvar',
   fireEvent.click(screen.getByLabelText(/@rec/));
   const save = screen.getByRole('button', { name: 'Salvar cargo' });
   expect(save).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Destino das contas'), { target: { value: 'restore' } });
   fireEvent.click(screen.getByLabelText(/Confirmo que/));
   fireEvent.click(save);
   expect(await screen.findByRole('status')).toHaveTextContent('Cargo salvo');
   expect(invokeCommand).toHaveBeenLastCalledWith('save_local_role', {
     sessionToken: 'test',
-    input: { ...role, members: [] },
+    input: { ...role, members: [], departure: { action: 'restore' } },
   });
 });
 
@@ -89,4 +90,57 @@ it('exige decisão explícita sobre o cargo ao criar a conta e envia a versão e
   expect(submit).toHaveBeenCalledWith(
     expect.objectContaining({ role: 'receptionist', localRole: { id: 'one', version: 3 } }),
   );
+});
+
+it('mostra o impacto da transferência, filtra o perfil e confirma novamente ao trocar o destino', async () => {
+  const target = {
+    ...role,
+    name: 'Coordenação',
+    id: 'two',
+    version: 9,
+    members: [],
+    policy: { ...role.policy, schedule: 'write' },
+  };
+  const other = { ...role, name: 'Outro perfil', id: 'three', members: [], base: 'finance' };
+  vi.mocked(invokeCommand)
+    .mockResolvedValueOnce([role, target, other])
+    .mockResolvedValueOnce([
+      { ...role, version: 4, members: [] },
+      { ...target, version: 10, members: ['a'] },
+    ]);
+  render(
+    <LocalRoles
+      sessionToken="test"
+      users={[
+        {
+          id: 'a',
+          username: 'rec',
+          role: 'receptionist',
+          displayName: 'Pessoa',
+          status: 'active',
+          createdAt: '',
+        },
+      ]}
+    />,
+  );
+  fireEvent.click(screen.getByText('Gerenciar cargos'));
+  fireEvent.change(await screen.findByLabelText('Cargo'), { target: { value: 'one' } });
+  fireEvent.click(screen.getByLabelText(/@rec/));
+  const select = screen.getByLabelText('Destino das contas');
+  expect(screen.queryByText('Transferir para Outro perfil')).toBeNull();
+  const save = screen.getByRole('button', { name: 'Salvar cargo' });
+  fireEvent.change(select, { target: { value: 'restore' } });
+  fireEvent.click(screen.getByLabelText(/Confirmo que/));
+  fireEvent.change(select, { target: { value: 'two' } });
+  expect(save).toBeDisabled();
+  expect(screen.getByText('Agenda · Só leitura → Leitura e escrita')).toBeVisible();
+  fireEvent.click(screen.getByLabelText(/Confirmo a transferência/));
+  fireEvent.click(save);
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Transferência para Coordenação concluída',
+  );
+  expect(invokeCommand).toHaveBeenLastCalledWith('save_local_role', {
+    sessionToken: 'test',
+    input: { ...role, members: [], departure: { action: 'transfer', id: 'two', version: 9 } },
+  });
 });
