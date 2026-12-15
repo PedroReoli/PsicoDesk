@@ -30,7 +30,7 @@ export function AppShell({ userDisplayName, userRole, onLogout }: AppShellProps)
         }}
       />
       <div className={styles.workspace}>
-        <AppHeader userDisplayName={userDisplayName} onLogout={onLogout} />
+        <AppHeader userRole={userRole} userDisplayName={userDisplayName} onLogout={onLogout} />
         <ContentArea>
           <Outlet />
         </ContentArea>

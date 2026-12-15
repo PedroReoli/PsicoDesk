@@ -11,7 +11,7 @@ export type NavigationRole = 'owner' | 'admin' | 'psychologist' | 'receptionist'
 
 export const primaryNavigation: NavigationItem[] = [
   {
-    label: 'Dashboard',
+    label: 'Visão geral',
     path: '/dashboard',
     icon: 'dashboard',
     description: 'Visão geral da clínica',

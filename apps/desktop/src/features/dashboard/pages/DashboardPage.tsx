@@ -17,12 +17,22 @@ export default function DashboardPage() {
   return (
     <section className={styles.page}>
       <PageHeader
-        eyebrow="Visão geral"
-        title="Dashboard"
-        description="Indicadores operacionais agregados, sem exposição desnecessária de conteúdo clínico."
+        eyebrow={new Intl.DateTimeFormat('pt-BR', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+        }).format(new Date())}
+        title="Visão geral"
+        description={
+          schedule
+            ? 'Acompanhe o mês e os atendimentos de hoje.'
+            : 'Acompanhe as receitas e os valores a receber.'
+        }
       />
       {loading ? (
-        <div className={styles.state}>Preparando visão da clínica…</div>
+        <div role="status" className={styles.state}>
+          Preparando visão da clínica…
+        </div>
       ) : error ? (
         <div className={styles.state}>
           <p role="alert">{error}</p>

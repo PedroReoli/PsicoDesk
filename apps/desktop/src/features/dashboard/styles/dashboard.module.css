@@ -4,7 +4,7 @@
 }
 .metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
   gap: 14px;
 }
 .metric {
@@ -22,6 +22,7 @@
 }
 .metric strong {
   font-size: clamp(1.4rem, 3vw, 2rem);
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.04em;
 }
 .agenda {

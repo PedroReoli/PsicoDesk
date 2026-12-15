@@ -1,17 +1,60 @@
-import { useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, Link } from 'react-router-dom';
 
-import { getNavigationItem } from '../../shared/constants/navigation';
+import {
+  getNavigationItem,
+  canViewNavigationItem,
+  primaryNavigation,
+  settingsNavigation,
+  type NavigationRole,
+} from '../../shared/constants/navigation';
 import { Badge } from '../primitives/Badge';
 import { Button } from '../primitives/Button';
 import { Icon } from '../primitives/Icon';
 import styles from './AppHeader.module.css';
 
 interface AppHeaderProps {
+  userRole: NavigationRole;
   userDisplayName: string;
   onLogout: () => Promise<void>;
 }
 
-export function AppHeader({ userDisplayName, onLogout }: AppHeaderProps) {
+export function AppHeader({ userRole, userDisplayName, onLogout }: AppHeaderProps) {
+  const [search, setSearch] = useState('');
+  const [show, setShow] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const firstResult = useRef<HTMLAnchorElement>(null);
+  const normalize = (text: string) =>
+    text
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLocaleLowerCase('pt-BR');
+  const matches = [...primaryNavigation, settingsNavigation].filter(
+    (item) =>
+      canViewNavigationItem(userRole, item.path) &&
+      normalize(item.label + ' ' + item.description).includes(normalize(search.trim())),
+  );
+  function close() {
+    setSearch('');
+    setShow(false);
+  }
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setShow(true);
+        input.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => {
+      window.removeEventListener('keydown', shortcut);
+    };
+  }, []);
+  useEffect(() => {
+    if (show) input.current?.focus();
+  }, [show]);
   const { pathname } = useLocation();
   const current = getNavigationItem(pathname);
 
@@ -23,15 +66,78 @@ export function AppHeader({ userDisplayName, onLogout }: AppHeaderProps) {
       </div>
       <div className={styles.actions}>
         <Badge tone="success">
-          <span className={styles.statusDot} /> Dados locais protegidos
+          <span className={styles.statusDot} /> Modo local
         </Badge>
         <span className={styles.userName}>{userDisplayName}</span>
-        <Button variant="ghost" size="sm" aria-label="Pesquisar">
-          <Icon name="search" size={19} />
-        </Button>
-        <Button variant="ghost" size="sm" aria-label="Notificações">
-          <Icon name="bell" size={19} />
-        </Button>
+        <div
+          className={styles.finder}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) close();
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              close();
+              trigger.current?.focus();
+            }
+          }}
+        >
+          <button
+            ref={trigger}
+            className={styles.trigger}
+            type="button"
+            aria-label="Buscar módulo"
+            aria-expanded={show}
+            aria-keyshortcuts="Control+k Meta+k"
+            onClick={() => {
+              if (show) close();
+              else setShow(true);
+            }}
+          >
+            <Icon name="search" size={18} />
+            <span>Buscar módulo</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          {show && (
+            <section className={styles.results} aria-label="Acesso rápido">
+              <input
+                ref={input}
+                type="search"
+                aria-label="Nome do módulo"
+                placeholder="Ir para…"
+                value={search}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) return;
+                  if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    firstResult.current?.focus();
+                  }
+                  if (event.key === 'Enter' && search.trim()) {
+                    event.preventDefault();
+                    firstResult.current?.click();
+                  }
+                }}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                }}
+              />
+              {matches.map((item, index) => (
+                <Link
+                  ref={index === 0 ? firstResult : null}
+                  to={item.path}
+                  key={item.path}
+                  onClick={() => {
+                    close();
+                    trigger.current?.focus();
+                  }}
+                >
+                  <Icon name={item.icon} size={18} />
+                  {item.label}
+                </Link>
+              ))}
+              {!matches.length && <p role="status">Nenhum módulo encontrado.</p>}
+            </section>
+          )}
+        </div>
         <Button variant="secondary" size="sm" onClick={onLogout}>
           Sair
         </Button>
