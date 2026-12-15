@@ -129,6 +129,17 @@ it('descreve separadamente versões, adendos e anotações privadas', async () =
   const row = (path: string) =>
     doc.paths[base + path].get.responses[200].content['application/json'].schema.properties.items
       .items;
+  for (const route of ['encounters', 'restricted-notes']) {
+    const operation = doc.paths[base + route + '/{entryId}'].get;
+    expect(operation.responses[200].content['application/json'].schema).toEqual(row(route));
+    expect(operation.responses[403]).toBeDefined();
+    expect(operation.responses[404]).toBeDefined();
+    expect(operation.parameters).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'entryId', required: true, in: 'path' }),
+      ]),
+    );
+  }
   const shared = row('encounters');
   expect(shared.required).toEqual(
     expect.arrayContaining(['id', 'createdAt', 'version', 'professionalId', 'data']),

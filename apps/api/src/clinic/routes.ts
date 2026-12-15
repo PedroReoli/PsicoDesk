@@ -476,6 +476,12 @@ export function clinicRoutes(
             return service.printReport(db, actor, params.id, params.reportId);
           }),
         );
+        api.get('/patients/:id/restricted-notes/:entryId', (request) =>
+          authorized(request, false, (db, actor) => {
+            const params = resource.extend({ entryId: id }).parse(request.params);
+            return service.clinicalEntry(db, actor, params.id, params.entryId, true);
+          }),
+        );
         api.get('/patients/:id/restricted-notes', (request) =>
           authorized(request, false, (db, actor) =>
             service.restrictedNotes(
@@ -495,6 +501,12 @@ export function clinicRoutes(
               restrictedInput.parse(request.body),
             ),
           ),
+        );
+        api.get('/patients/:id/encounters/:entryId', (request) =>
+          authorized(request, false, (db, actor) => {
+            const params = resource.extend({ entryId: id }).parse(request.params);
+            return service.clinicalEntry(db, actor, params.id, params.entryId, false);
+          }),
         );
         api.get('/patients/:id/encounters', (request) =>
           authorized(request, false, async (db, actor) => {

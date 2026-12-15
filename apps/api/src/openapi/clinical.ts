@@ -363,6 +363,12 @@ care(
   before,
 );
 care(
+  'GET /patients/{id}/encounters/{entryId}',
+  'Consultar evolução por identificador',
+  'Retorna uma evolução compartilhada ou adendo, com versão e identificação profissional. Não consulta anotações restritas. Exige leitura de prontuários e vínculo atual (403 sem acesso). Use o id do paciente e data.amendmentOf como entryId para ler o registro anterior sem percorrer páginas. Se a resposta também tiver amendmentOf, repita no mesmo histórico. Retorna 404 para um identificador ausente neste escopo. Cada leitura é auditada sem o texto clínico.',
+  encounterRow,
+);
+care(
   'GET /patients/{id}/encounters',
   'Ler histórico assistencial',
   'Leitura de prontuários. Sem vínculo o conjunto é vazio. Até 100 por página em ordem decrescente de gravação. Passe next em before. Um adendo pode chegar antes do original. Relacione data.amendmentOf ao id do registro no mesmo paciente. Para odontogramas estruturados, consulte data.encounter.fields.Odontograma. O horário clínico é occurredAt e o de gravação é createdAt.',
@@ -376,6 +382,12 @@ care(
     write,
   versioned,
   s.encounterInput,
+);
+care(
+  'GET /patients/{id}/restricted-notes/{entryId}',
+  'Consultar anotação restrita por identificador',
+  'Retorna uma anotação restrita ou adendo da própria conta. Outro autor recebe 404 mesmo quando vinculado ao paciente. Não consulta o prontuário compartilhado. Exige leitura de prontuários e vínculo atual (403 sem acesso). Use o id do paciente e data.amendmentOf como entryId para ler o registro anterior sem percorrer páginas. Se a resposta também tiver amendmentOf, repita no mesmo histórico. Retorna 404 para um identificador ausente neste escopo. Cada leitura é auditada sem o texto clínico.',
+  privateRow,
 );
 care(
   'GET /patients/{id}/restricted-notes',

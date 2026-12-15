@@ -1766,6 +1766,48 @@ export class ClinicService {
     return [actor.clinicId, 'restricted', actor.id, patientId, id].join('/');
   }
 
+  async clinicalEntry(
+    db: PoolClient,
+    actor: Actor,
+    patientId: string,
+    entryId: string,
+    restricted: boolean,
+  ) {
+    requireAccess(actor, 'records', 'read');
+    await checkLink(db, actor, 'records', patientId);
+    if (restricted) {
+      const { rows } = await db.query<{ id: string; created_at: Date; ciphertext: Buffer }>(
+        `SELECT id,created_at,ciphertext FROM clinic_restricted_notes
+         WHERE clinic_id=$1 AND author_id=$2 AND patient_id=$3 AND id=$4`,
+        [actor.clinicId, actor.id, patientId, entryId],
+      );
+      const entry = rows[0];
+      if (!entry) throw errors.notFound();
+      const data = this.cipher.open(this.noteContext(actor, patientId, entry.id), entry.ciphertext);
+      await this.auditPatients(db, actor, 'clinic.restricted.viewed', 'restricted', entry.id, [
+        patientId,
+      ]);
+      return { id: entry.id, createdAt: entry.created_at, data };
+    }
+    const { rows } = await db.query<Entry>(
+      `SELECT ${entryColumns} FROM clinic_entries WHERE clinic_id=$1 AND module='records' AND patient_id=$2 AND id=$3`,
+      [actor.clinicId, patientId, entryId],
+    );
+    const entry = rows[0];
+    if (!entry) throw errors.notFound();
+    const data = this.decrypt(actor.clinicId, entry);
+    await this.auditPatients(db, actor, 'clinic.encounter.viewed', 'records', entry.id, [
+      patientId,
+    ]);
+    return {
+      id: entry.id,
+      createdAt: entry.created_at,
+      version: entry.version,
+      professionalId: entry.professional_id,
+      data,
+    };
+  }
+
   async restrictedNotes(db: PoolClient, actor: Actor, patientId: string, before?: string) {
     requireAccess(actor, 'records', 'read');
     await checkLink(db, actor, 'records', patientId);
