@@ -358,7 +358,27 @@ care(
   'GET /patients/{id}/care-summary',
   'Consultar alergias ou medicamentos',
   linked + ' Use id para buscar uma versão anterior.',
-  z.object({ entry: item.nullable() }),
+  z.object({ entry: s.summaryEntry.nullable() }),
+  s.summaryQuery,
+);
+const summaryIndex = z.number().int().nonnegative();
+care(
+  'GET /patients/{id}/care-summary/comparison',
+  'Comparar revisões de alergias ou medicamentos',
+  linked +
+    ' Informe kind e opcionalmente id da revisão final (padrão atual). Sem revisão, entry é nulo. Sem antecessora, previous e changes são nulos. added indexa entry.items e removed indexa previous.items, a partir de zero. unchanged conta ocorrências idênticas sem considerar ordem e espaços externos. statusChanged compara a situação da lista. Uma edição sai e entra, sem inferir suspensão ou equivalência. A comparação é auditada.',
+  z.object({
+    entry: s.summaryEntry.nullable(),
+    previous: s.summaryEntry.nullable(),
+    changes: z
+      .object({
+        added: z.array(summaryIndex),
+        removed: z.array(summaryIndex),
+        unchanged: summaryIndex,
+        statusChanged: z.boolean(),
+      })
+      .nullable(),
+  }),
   s.summaryQuery,
 );
 care(

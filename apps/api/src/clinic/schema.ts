@@ -308,6 +308,17 @@ export const summaryInput = z
   ])
   .refine((data) => data.items.length > 0 === (data.status === 'reported'));
 
+const summaryMeta = {
+  id,
+  version: z.number().int().positive(),
+  author: z.string(),
+  createdAt: z.iso.datetime({ offset: true }),
+};
+export const summaryEntry = z.discriminatedUnion('kind', [
+  summaryInput.options[0].omit({ requestId: true }).extend(summaryMeta),
+  summaryInput.options[1].omit({ requestId: true }).extend(summaryMeta),
+]);
+
 const consentDecision = {
   requestId: id,
   decidedOn: date.refine(

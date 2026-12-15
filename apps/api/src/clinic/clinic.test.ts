@@ -576,9 +576,27 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
       permissions: { ...psychology.permissions, records: 'read' },
     });
     await api('GET', current, pc2);
+    const compare = path + '/comparison?kind=allergies';
+    const pair = (await api('GET', compare, pc2)).json();
+    expect(pair).toMatchObject({
+      entry: { id: update.requestId },
+      previous: old,
+      changes: { added: [], removed: [0], unchanged: 0, statusChanged: true },
+    });
+    expect(JSON.stringify(pair)).not.toContain('requestHash');
+    expect((await api('GET', compare + '&id=' + data.requestId, pc2)).json()).toEqual({
+      entry: old,
+      previous: null,
+      changes: null,
+    });
+    await api('GET', compare, other.cookie, undefined, 403);
+    await api('GET', compare + '&id=' + meds.requestId, pc2, undefined, 404);
     await api('POST', path, pc2, data, 403);
+    await api('PUT', links, cookie, [owner]);
+    await api('GET', compare, pc2, undefined, 403);
     const trail = (await api('GET', 'audit', cookie)).body;
     expect(trail).toContain('clinic.summary.reviewed');
+    expect(trail).toContain('clinic.summary.compared');
     expect(trail).not.toContain(data.review);
     const stored = (
       await db.query('SELECT ciphertext FROM clinic_care_summary WHERE clinic_id=$1 AND id=$2', [
@@ -590,7 +608,7 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     await expect(
       db.query('DELETE FROM clinic_care_summary WHERE clinic_id=$1', [clinicId]),
     ).rejects.toThrow();
-  });
+  }, 20000);
 
   test('consentimentos vinculam a revogação à concessão do paciente e protegem o histórico', async () => {
     const { cookie, pc2, person, other } = await linkedTeam();

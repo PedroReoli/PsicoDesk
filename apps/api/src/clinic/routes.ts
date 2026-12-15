@@ -274,6 +274,16 @@ export function clinicRoutes(
             ),
           ),
         );
+        api.get('/patients/:id/care-summary/comparison', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.compareSummary(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              summaryQuery.parse(request.query),
+            ),
+          ),
+        );
         api.post('/patients/:id/care-summary', (request) =>
           authorized(request, true, (db, actor) =>
             service.reviewSummary(

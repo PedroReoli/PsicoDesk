@@ -18,6 +18,7 @@ import {
   medicalReportTitle,
   diagnosisGrant,
 } from '../../clinic-web/care.js';
+import { summaryChanges } from '../../clinic-web/summary.js';
 import type { z } from 'zod';
 import { AppError, errors } from '../domain/errors.js';
 import { PostgresDatabase } from '../repositories/postgres/database.js';
@@ -25,6 +26,7 @@ import { ClinicCipher, digest, hashPassword, token, verifyPassword } from './cry
 import {
   type attendanceQuery,
   type auditQuery,
+  summaryEntry,
   type summaryInput,
   type summaryQuery,
   type consentInput,
@@ -906,15 +908,31 @@ export class ClinicService {
       [actor.clinicId, 'summary', patient, q.kind, row.id].join('/'),
       row.ciphertext,
     );
-    return {
-      entry: {
-        ...data,
-        id: row.id,
-        previousId: row.previous_id,
-        version: row.version,
-        createdAt: row.created_at,
-      },
-    };
+    const result = summaryEntry.safeParse({
+      ...data,
+      id: row.id,
+      previousId: row.previous_id,
+      version: row.version,
+      createdAt: row.created_at.toISOString(),
+    });
+    if (!result.success || result.data.kind !== q.kind) throw new Error('Resumo inconsistente');
+    return { entry: result.data };
+  }
+
+  async compareSummary(
+    db: PoolClient,
+    actor: Actor,
+    patient: string,
+    q: z.infer<typeof summaryQuery>,
+  ) {
+    const { entry } = await this.careSummary(db, actor, patient, q);
+    const previous = entry?.previousId
+      ? (await this.careSummary(db, actor, patient, { kind: q.kind, id: entry.previousId })).entry
+      : null;
+    if (entry && (previous?.version ?? 0) + 1 !== entry.version)
+      throw new Error('Revisões inconsistentes');
+    await audit(db, actor, 'clinic.summary.compared', 'patients', patient);
+    return { entry, previous, changes: entry && previous ? summaryChanges(previous, entry) : null };
   }
 
   async reviewSummary(

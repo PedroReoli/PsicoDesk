@@ -1,3 +1,29 @@
+export function summaryChanges(previous, entry) {
+  if (previous.kind !== entry.kind) throw new Error('Listas incompatíveis.');
+  const fields =
+    entry.kind === 'allergies'
+      ? ['substance', 'reaction', 'when', 'severity', 'certainty']
+      : ['name', 'regimen', 'use'];
+  const key = (item) => JSON.stringify(fields.map((field) => item[field].trim()));
+  const available = new Map();
+  previous.items.forEach((item, index) => {
+    const value = key(item);
+    if (!available.has(value)) available.set(value, []);
+    available.get(value).push(index);
+  });
+  const added = [];
+  entry.items.forEach((item, index) => {
+    if (available.get(key(item))?.shift() === undefined) added.push(index);
+  });
+  const removed = [...available.values()].flat().sort((a, b) => a - b);
+  return {
+    added,
+    removed,
+    unchanged: entry.items.length - added.length,
+    statusChanged: previous.status !== entry.status,
+  };
+}
+
 const titles = { allergies: 'Alergias e intolerâncias', medications: 'Medicamentos em uso' };
 const severity = {
   unknown: 'Gravidade desconhecida',
