@@ -15,6 +15,9 @@ pub struct FollowQuery {
     after: Option<String>,
     state: Option<String>,
     mine: Option<String>,
+    due_from: Option<String>,
+    due_to: Option<String>,
+    unavailable: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -378,7 +381,10 @@ fn valid_text(value: &str, max: usize) -> bool {
 
 const TEAM: &str = "SELECT u.id,u.display_name,u.professional_registration FROM users u
  JOIN patient_professionals l ON l.professional_id=u.id AND l.scope='clinical'
- WHERE l.patient_id=?1 AND u.role='psychologist' AND u.status='active'";
+ LEFT JOIN local_role_members m ON m.user_id=u.id
+ LEFT JOIN local_roles r ON r.id=m.role_id
+ WHERE u.role='psychologist' AND u.status='active'
+ AND (m.user_id IS NULL OR (r.base=u.role AND json_extract(r.policy_json,'$.records')='write'))";
 
 fn conflict() -> AppError {
     AppError::Conflict("A pendência mudou. Atualize a lista.".into())
@@ -414,9 +420,9 @@ impl Database {
 
     pub fn follow_up_team(&self, user: &str, patient: &str) -> Result<Vec<Value>, AppError> {
         self.require_follow_access(user, Some(patient))?;
-        let mut stmt = self
-            .connection
-            .prepare(&format!("{TEAM} ORDER BY u.display_name,u.id"))?;
+        let mut stmt = self.connection.prepare(&format!(
+            "{TEAM} AND l.patient_id=?1 ORDER BY u.display_name,u.id"
+        ))?;
         let rows=stmt.query_map([patient],|row|Ok(json!({"id":row.get::<_,String>(0)?,"name":row.get::<_,String>(1)?,"registration":row.get::<_,Option<String>>(2)?})))?.collect::<Result<Vec<_>,_>>()?;
         self.insert_audit_event(
             Some(user),
@@ -444,10 +450,32 @@ impl Database {
             Some("true") => true,
             _ => return Err(invalid()),
         };
-        let mut stmt=self.connection.prepare(
-    "SELECT f.snapshot,coalesce(nullif(p.social_name,''),p.full_name),
-     EXISTS(SELECT 1 FROM users u JOIN patient_professionals a ON a.professional_id=u.id
-       WHERE a.patient_id=f.patient_id AND a.scope='clinical' AND u.id=f.assignee_id AND u.role='psychologist' AND u.status='active')
+        let unavailable = match q.unavailable.as_deref() {
+            None => false,
+            Some("true") if open => true,
+            _ => return Err(invalid()),
+        };
+        for day in [q.due_from.as_deref(), q.due_to.as_deref()]
+            .into_iter()
+            .flatten()
+        {
+            if day.len() != 10
+                || day.starts_with("0000")
+                || day.parse::<NaiveDate>().map_err(|_| invalid())?.to_string() != day
+            {
+                return Err(invalid());
+            }
+        }
+        if matches!((&q.due_from,&q.due_to),(Some(start),Some(end)) if start>end)
+            || (q.task_id.is_some() && (q.due_from.is_some() || q.due_to.is_some() || unavailable))
+        {
+            return Err(invalid());
+        }
+        let mut stmt=self.connection.prepare(&format!(
+    "WITH queue AS (
+     SELECT f.snapshot,coalesce(nullif(p.social_name,''),p.full_name) AS patient_name,
+     EXISTS({TEAM} AND l.patient_id=f.patient_id AND u.id=f.assignee_id) AS available,
+     f.due_date,f.id
      FROM follow_ups f JOIN patients p ON p.id=f.patient_id
      JOIN patient_professionals l ON l.patient_id=f.patient_id AND l.professional_id=?1 AND l.scope='clinical'
      WHERE (?2 IS NULL OR f.patient_id=?2)
@@ -456,9 +484,21 @@ impl Database {
        AND (f.state='open')=?4 AND (NOT ?5 OR f.assignee_id=?1)))
      AND (?6 IS NULL OR (f.due_date,f.id)>(SELECT c.due_date,c.id FROM follow_ups c
        JOIN patient_professionals a ON a.patient_id=c.patient_id AND a.professional_id=?1 AND a.scope='clinical' WHERE c.id=?6))
-     ORDER BY f.due_date,f.id LIMIT 51")?;
+     AND (?7 IS NULL OR f.due_date>=?7) AND (?8 IS NULL OR f.due_date<=?8))
+     SELECT snapshot,patient_name,available FROM queue WHERE NOT ?9 OR NOT available
+     ORDER BY due_date,id LIMIT 51"))?;
         let rows = stmt.query_map(
-            params![user, q.patient_id, q.task_id, open, mine, q.after],
+            params![
+                user,
+                q.patient_id,
+                q.task_id,
+                open,
+                mine,
+                q.after,
+                q.due_from,
+                q.due_to,
+                unavailable
+            ],
             |row| {
                 Ok((
                     row.get::<_, String>(0)?,
@@ -697,7 +737,7 @@ impl Database {
             } => {
                 let name: String = tx
                     .query_row(
-                        &format!("{TEAM} AND u.id=?2"),
+                        &format!("{TEAM} AND l.patient_id=?1 AND u.id=?2"),
                         params![patient, assignee_id],
                         |r| r.get(1),
                     )

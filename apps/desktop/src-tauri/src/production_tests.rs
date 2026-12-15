@@ -712,6 +712,48 @@ fn follow_up_reassignment_and_history_respect_team_access() {
     save(&psychologist.id, create).unwrap();
     assert_eq!(list(json!({})).as_array().unwrap().len(), 1);
     assert_eq!(list(json!({"mine":"true"})), json!([]));
+    assert_eq!(
+        list(json!({"dueFrom":"2027-01-20","dueTo":"2027-01-20"}))[0]["available"],
+        true
+    );
+    assert_eq!(list(json!({"dueFrom":"2027-01-21"})), json!([]));
+    assert_eq!(list(json!({"dueTo":"2027-01-19"})), json!([]));
+    assert_eq!(list(json!({"unavailable":"true"})), json!([]));
+    for bad in [
+        json!({"dueTo":"2027-02-30"}),
+        json!({"dueFrom":"2027-01-21","dueTo":"2027-01-20"}),
+        json!({"patientId":patient.id,"taskId":task,"dueFrom":"2027-01-01"}),
+        json!({"unavailable":"true","state":"closed"}),
+    ] {
+        assert!(matches!(
+            database.follow_ups(&psychologist.id, serde_json::from_value(bad).unwrap()),
+            Err(AppError::Validation(_))
+        ));
+    }
+    database.save_local_role(&owner.id,serde_json::from_value(json!({"name":"Consulta clínica","version":0,"base":"psychologist","members":[other_psychologist.id],"policy":{"patients":"none","schedule":"none","records":"read","documents":"none","finance":"none"}})).unwrap()).unwrap();
+    assert_eq!(
+        list(json!({"unavailable":"true","dueTo":"2027-01-20"}))[0]["available"],
+        false
+    );
+    assert_eq!(
+        database
+            .follow_up_team(&psychologist.id, &patient.id)
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(save(&psychologist.id,json!({"action":"create","requestId":uuid::Uuid::new_v4(),"description":"Novo retorno","kind":"return","assigneeId":other_psychologist.id,"dueDate":"2027-01-20"})).is_err());
+    let mut role = database.list_local_roles(&owner.id).unwrap().remove(0);
+    role.policy.records = crate::infrastructure::database::local_roles::Level::Write;
+    database.save_local_role(&owner.id, role).unwrap();
+    assert_eq!(list(json!({"unavailable":"true"})), json!([]));
+    assert_eq!(
+        database
+            .follow_up_team(&psychologist.id, &patient.id)
+            .unwrap()
+            .len(),
+        2
+    );
     let done = json!({"action":"done","requestId":close,"previousId":task,"progress":"Retorno confirmado"});
     assert!(save(&psychologist.id, done.clone()).is_err());
     let both = database.care_team(&patient.id).unwrap();
@@ -2082,4 +2124,34 @@ fn role_transfer_moves_multiple_accounts_without_restoring_default_access() {
         Err(AppError::Conflict(_))
     ));
     assert_eq!(db.connection.query_row("SELECT count(*) FROM audit_events WHERE action='local_role.transferred' AND json_array_length(metadata_json,'$.members')=2",[],|r|r.get::<_,i64>(0)).unwrap(),1);
+}
+
+#[test]
+fn due_and_unavailable_filters_run_before_follow_up_pagination() {
+    let (_dir, db, actor, other, patient) = linked_pair();
+    for i in 0..103 {
+        let (assignee, due) = match i {
+            0..=50 => (&actor.id, "2027-02-01"),
+            51 => (&other.id, "2027-01-31"),
+            _ => (&other.id, "2027-02-02"),
+        };
+        db.change_follow_up(&actor.id,&patient.id,serde_json::from_value(json!({"action":"create","requestId":uuid::Uuid::new_v4(),"description":"Contato de teste","kind":"return","assigneeId":assignee,"dueDate":due})).unwrap()).unwrap();
+    }
+    db.update_user_status(&other.id, "inactive").unwrap();
+    let page = |after: serde_json::Value| {
+        db.follow_ups(&actor.id,serde_json::from_value(json!({"dueFrom":"2027-02-01","dueTo":"2027-02-02","unavailable":"true","after":after})).unwrap()).unwrap()
+    };
+    let first = page(serde_json::Value::Null);
+    let entries = first["items"].as_array().unwrap();
+    assert_eq!(entries.len(), 50);
+    assert_eq!(first["next"], entries[49]["id"]);
+    assert!(entries
+        .iter()
+        .all(|item| item["available"] == false && item["dueDate"] == "2027-02-02"));
+    let last = page(first["next"].clone());
+    assert_eq!(last["items"].as_array().unwrap().len(), 1);
+    assert!(last["next"].is_null());
+    assert!(!entries
+        .iter()
+        .any(|item| item["id"] == last["items"][0]["id"]));
 }
