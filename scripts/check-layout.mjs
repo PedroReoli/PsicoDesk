@@ -59,6 +59,7 @@ try {
         'Enfermagem (auxiliar)',
       ])
         await checkVisit(page, area);
+      await checkResearch(page);
     }
     assert.deepEqual(errors, []);
     await page.close();
@@ -334,4 +335,64 @@ async function checkVisit(page, discipline) {
     await click('Minhas anotações restritas');
     await panel.waitFor({ state: 'detached' });
   }
+}
+
+async function checkResearch(page) {
+  const endpoint = 'https://healthly.test/api/**';
+  await page.unroute(endpoint);
+  await page.route(endpoint, (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/me')
+      return route.fulfill({
+        json: {
+          id: 'user',
+          name: 'Pessoa de teste',
+          clinicName: 'Clínica',
+          roleName: 'Pesquisa',
+          permissions: { research: 'read' },
+        },
+      });
+    if (url.pathname === '/api/session/activity') return route.fulfill({ status: 204 });
+    if (url.pathname === '/api/research/reviews') {
+      const more = url.searchParams.has('after');
+      const project = {
+        reviewOn: url.searchParams.get('asOf'),
+        timing: 'today',
+        title: 'Protocolo ' + 'X'.repeat(175),
+        revision: 'v1',
+        investigator: 'Equipe de teste',
+      };
+      return route.fulfill({
+        json: {
+          totals: { overdue: 0, today: 51, upcoming: 0 },
+          items: more
+            ? [{ ...project, title: 'Projeto da segunda página' }]
+            : Array.from({ length: 50 }, () => project),
+          next: more ? null : 'next',
+        },
+      });
+    }
+    assert.equal(url.pathname, '/api/research');
+    return route.fulfill({ json: { items: [] } });
+  });
+  await page.reload();
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await button('Agenda de conferências').click();
+  await page.locator('.research-review').first().waitFor();
+  assert.equal(await button('Registrar conferência').count(), 0);
+  assert.equal(
+    await page.locator('.research-counts [data-timing=today] strong').textContent(),
+    '51',
+  );
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 720 });
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    console.log('Agenda de pesquisa', width, extra);
+    assert.ok(extra <= 1);
+  }
+  await button('Carregar mais conferências').click();
+  await page.getByText(/Projeto da segunda página/).waitFor();
+  assert.equal(await page.locator('.research-review').count(), 51);
+  await button('Voltar aos protocolos').click();
+  await page.getByText('Nenhum protocolo encontrado.').waitFor();
 }
