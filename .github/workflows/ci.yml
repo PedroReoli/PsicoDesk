@@ -37,6 +37,9 @@ jobs:
       - name: Executar lint
         run: npm run lint
 
+      - name: Conferir catálogo clínico por profissão
+        run: npm run ops -- check-catalog
+
       - name: Executar testes
         run: npm test
 

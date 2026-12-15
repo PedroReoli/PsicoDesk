@@ -33,6 +33,7 @@ const commands = {
   'audit-archive': 'Arquivar eventos vencidos e removê-los após conferir a cópia',
   'audit-verify': 'Conferir um arquivo cifrado da trilha de auditoria',
   'audit-monitor': 'Verificar falhas recentes de auditoria da API',
+  'check-catalog': 'Conferir modelos e regras por profissão sem consultar pacientes',
 };
 
 function run(command, args, input = 'inherit') {
@@ -181,6 +182,8 @@ if (Object.hasOwn(vps, action)) {
     }
   }
 } else if (action === 'doctor') doctor();
+else if (action === 'check-catalog')
+  process.exitCode = run(process.execPath, ['scripts/check-catalog.mjs']).status ?? 1;
 else if (action === 'check-layout') {
   const build = run(npm, ['run', 'build', '--workspace', '@healthly/desktop']);
   process.exitCode = build.status === 0

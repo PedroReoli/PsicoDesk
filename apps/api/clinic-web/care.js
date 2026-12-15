@@ -1050,6 +1050,15 @@ export function reportModels(discipline) {
     }));
 }
 
+export const modalities = [
+  'Presencial',
+  'Remoto',
+  'Domiciliar',
+  'Grupo',
+  'Contato com a rede',
+  'Registro documental',
+];
+
 export function careEditor(container, discipline, author) {
   const select = document.createElement('select');
   const mode = document.createElement('select');
@@ -1058,15 +1067,7 @@ export function careEditor(container, discipline, author) {
   const now = new Date();
   when.value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   when.required = true;
-  for (const name of [
-    'Presencial',
-    'Remoto',
-    'Domiciliar',
-    'Grupo',
-    'Contato com a rede',
-    'Registro documental',
-  ])
-    mode.add(new Option(name));
+  for (const name of modalities) mode.add(new Option(name));
   const available = templates.filter(([, areas]) => !areas.length || areas.includes(discipline));
   for (const [title] of available) select.add(new Option(title));
   function labeled(parent, title, control) {
