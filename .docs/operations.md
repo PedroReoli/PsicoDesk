@@ -6,12 +6,15 @@ Execute `npm run ops` na raiz para abrir o menu. Os comandos `vps-*` atuam no ho
 
 | Comando | Efeito |
 | --- | --- |
+| `npm run ops -- check-layout` | Compila a interface do desktop e verifica telas de acesso e contraste |
 | `npm run ops -- openapi` | Exporta o contrato HTTP sem consultar o banco |
 | `npm run ops -- vps-security` | Confere arquivos locais de configuração da clínica, sem publicar ou imprimir valores |
 | `npm run ops -- vps-versions` | Exibe as referências de imagem atual e anterior registradas no disco |
 | `npm run ops -- vps-status` | Testa a prontidão da API e a página da clínica por HTTPS |
 | `npm run ops -- vps-check -- "$IMAGE"` | Executa o ensaio de implantação da imagem por digest |
 | `npm run ops -- vps-deploy -- "$IMAGE"` | Publica uma atualização e executa verificações do portal |
+
+Para testar o layout, instale o Chromium do Playwright com `npx playwright install chromium` ou aponte `CHROMIUM_PATH` para o executável disponível. O teste intercepta as requisições e usa apenas arquivos do projeto. Verifica acesso e ativação no portal, entrada, cadastro e recuperação no desktop em cinco larguras de 320 a 1440 pixels, além de sete pares de cores do desktop. O teste cobre transbordamento horizontal de controles e títulos com movimento reduzido. A navegação após o login e os aplicativos nativos ainda precisam de validação visual.
 
 Use Node 24 para a conferência estática. Ela lê valores literais em `.env.production` e `.release.env` sem executar esses arquivos. Verifica permissões, chaves ausentes ou duplicadas, alguns casos de reutilização de segredo, formato da chave clínica e configuração de HTTPS. Expressões shell e segredos injetados dinamicamente podem exigir conferência manual. Um resultado positivo não valida conectividade, entropia das chaves, certificados, acesso ao cofre ou restauração. Nunca troque a chave de uma base existente para resolver um alerta sem planejar a migração dos dados.
 

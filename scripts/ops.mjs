@@ -13,6 +13,7 @@ const commands = {
   'vps-versions': 'Mostrar imagens atual e anterior da VPS',
   'vps-check': 'Validar implantação da clínica sem publicar',
   'vps-deploy': 'Publicar atualização da clínica por digest',
+  'check-layout': 'Compilar desktop e testar acesso e contraste em Chromium',
   openapi: 'Gerar Swagger completo sem conectar ao banco',
   doctor: 'Conferir ferramentas e configuração local',
   desktop: 'Executar o desktop Tauri no Windows',
@@ -180,7 +181,12 @@ if (Object.hasOwn(vps, action)) {
     }
   }
 } else if (action === 'doctor') doctor();
-else if (action === 'openapi') process.exitCode = run(npm, ['run', 'openapi']).status ?? 1;
+else if (action === 'check-layout') {
+  const build = run(npm, ['run', 'build', '--workspace', '@healthly/desktop']);
+  process.exitCode = build.status === 0
+    ? run(process.execPath, ['scripts/check-layout.mjs']).status ?? 1
+    : build.status ?? 1;
+} else if (action === 'openapi') process.exitCode = run(npm, ['run', 'openapi']).status ?? 1;
 else if (action === 'local-init') initializeLocal();
 else if (action === 'desktop' || action === 'mobile') {
   process.exitCode = run(npm, ['run', action === 'desktop' ? 'dev' : 'dev:mobile']).status ?? 1;
