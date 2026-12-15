@@ -29,7 +29,8 @@
     "doctor": "node scripts/ops.mjs doctor"
   },
   "devDependencies": {
-    "prettier": "3.9.10"
+    "prettier": "3.9.10",
+    "stripe": "23.3.0"
   },
   "overrides": {
     "glob": "15.0.3",

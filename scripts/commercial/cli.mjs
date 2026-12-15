@@ -22,6 +22,9 @@ const help = `Healthly • Gestão comercial
   encerrar CLIENTE
   emitir CLIENTE INSTALACAO ARQUIVO
   validar INSTALACAO ARQUIVO CHAVE_PUBLICA
+  stripe-checkout CLIENTE local|clinica|premium CENTAVOS
+  stripe-sincronizar CLIENTE
+  stripe-status
   historico`;
 function run(command, args) {
   if (!command || command === 'ajuda') return console.log(help);
@@ -57,7 +60,25 @@ function run(command, args) {
         .toString('base64'),
     );
   const db = ledger(store);
+  if (command === 'emitir' && args.length === 3 && db.stripeAccount(args[0])) {
+    return import('./stripe.mjs')
+      .then(async ({ stripeCommand }) => {
+        if (!db.stripeAccount(args[0]).live)
+          throw new Error('Contratos de teste não emitem licenças.');
+        await stripeCommand(db, 'stripe-sincronizar', [args[0]]);
+        if (existsSync(args[2])) throw new Error('Escolha um novo arquivo.');
+        save(args[2], JSON.stringify(db.license(args[0], args[1], readFileSync(key))));
+        console.log('Licença emitida.');
+      })
+      .finally(() => db.close());
+  }
+  if (command === 'stripe-checkout' || command === 'stripe-sincronizar') {
+    return import('./stripe.mjs')
+      .then(({ stripeCommand }) => stripeCommand(db, command, args))
+      .finally(() => db.close());
+  }
   try {
+    if (command === 'stripe-status' && !args.length) return console.table(db.stripeAccounts());
     if (command === 'relatorio' && args.length === 1)
       return save(args[0], panel(db.accounts(), db.invoices()));
     if (command === 'cadastrar' && [3, 4].includes(args.length))
@@ -115,7 +136,7 @@ function run(command, args) {
 }
 try {
   if (command === 'gerenciar' && !args.length) await interactive(run);
-  else run(command, args);
+  else await run(command, args);
 } catch (error) {
   console.error(
     error.code === 'ENOENT'

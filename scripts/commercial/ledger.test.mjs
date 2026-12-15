@@ -120,3 +120,93 @@ test('menu converte reais em centavos e respeita cancelamentos', async () => {
   });
   assert.deepEqual(calls, [['cadastrar', ['teste', 'premium', '8950']]]);
 });
+import { provider } from './stripe.mjs';
+
+test('Stripe reutiliza checkout, concilia uma vez e separa contratos de teste', async () => {
+  const db = ledger(':memory:', '2028-01-10');
+  try {
+    let session,
+      created = 0;
+    const invoice = {
+      id: 'in_demo',
+      livemode: false,
+      customer: 'cus_demo',
+      parent: { subscription_details: { subscription: 'sub_demo' } },
+      currency: 'brl',
+      amount_paid: 9900,
+      amount_remaining: 0,
+      status: 'paid',
+      billing_reason: 'subscription_create',
+      status_transitions: { paid_at: Date.parse('2028-01-10') / 1000 },
+      lines: {
+        has_more: false,
+        data: [
+          {
+            amount: 9900,
+            parent: { subscription_item_details: { proration: false } },
+            period: {
+              start: Date.parse('2028-01-10') / 1000,
+              end: Date.parse('2028-02-10') / 1000,
+            },
+          },
+        ],
+      },
+    };
+    const client = {
+      checkout: {
+        sessions: {
+          create: async (input, opts) => {
+            created++;
+            assert.equal(input.line_items[0].price_data.recurring.interval, 'month');
+            assert.equal(input.line_items[0].price_data.unit_amount, 9900);
+            assert.equal(opts.idempotencyKey, 'healthly-' + input.client_reference_id);
+            assert.ok(!JSON.stringify(input).includes('cadastro-demo'));
+            return (session = {
+              ...input,
+              id: 'cs_demo',
+              livemode: false,
+              url: 'https://checkout.stripe.com/test',
+              status: 'open',
+            });
+          },
+          retrieve: async () => session,
+        },
+      },
+      subscriptions: {
+        retrieve: async () => ({
+          id: 'sub_demo',
+          customer: 'cus_demo',
+          metadata: session.metadata,
+          status: 'active',
+          livemode: false,
+        }),
+      },
+      invoices: {
+        list: async function* () {
+          yield invoice;
+        },
+      },
+    };
+    const stripe = provider(db, client, false, 'https://example.org/retorno');
+    const id = 'cadastro-demo';
+    assert.equal(await stripe.checkout(id, 'premium', 9900), 'https://checkout.stripe.com/test');
+    await stripe.checkout(id, 'premium', 9900);
+    assert.equal(created, 1);
+    await assert.rejects(stripe.sync(id));
+    Object.assign(session, { status: 'complete', subscription: 'sub_demo', customer: 'cus_demo' });
+    invoice.amount_paid = 1;
+    await assert.rejects(stripe.sync(id));
+    assert.equal(db.invoices().length, 0);
+    invoice.amount_paid = 9900;
+    assert.equal(await stripe.sync(id), 1);
+    assert.equal(await stripe.sync(id), 0);
+    assert.equal(db.generate(), 0);
+    assert.equal(db.invoices().length, 1);
+    assert.equal(db.invoices()[0].paid, '2028-01-10');
+    assert.throws(() => db.stop(id));
+    assert.throws(() => db.license(id, 'pc01', generateKeyPairSync('ed25519').privateKey));
+    await assert.rejects(provider(db, client, true, 'https://example.org').sync(id));
+  } finally {
+    db.close();
+  }
+});
