@@ -181,7 +181,26 @@ async function checkVisit(page, discipline) {
   });
   await page.goto('https://healthly.test/');
   const click = (name) => page.getByRole('button', { name, exact: true }).click();
+  await page.locator('.module-guide summary').click();
+  await page.getByText('Neste módulo, seu acesso é de consulta.').waitFor();
+  assert.equal(
+    await page
+      .locator('.module-guide')
+      .getByText(/Só crie/)
+      .count(),
+    0,
+  );
   await click('Prontuários');
+  await page
+    .locator('.module-guide summary')
+    .filter({ hasText: 'Selecione o paciente vinculado' })
+    .focus();
+  await page.keyboard.press('Enter');
+  await page
+    .locator('.module-guide')
+    .getByText(/Escolha o modelo da sua área/)
+    .waitFor();
+  await page.keyboard.press('Enter');
   await page.locator('select[name=patient]').selectOption(patient);
   const nutrition = discipline === 'Nutrição';
   if (nutrition) {
@@ -573,6 +592,9 @@ async function checkDesktopRole(page) {
   await page.locator('input[type=password]').fill('senha-ficticia');
   await page.locator('button[type=submit]').click();
   await page.getByText('Agenda livre hoje').waitFor();
+  const guide = page.getByRole('region', { name: 'Guia de trabalho' });
+  assert.deepEqual(await guide.getByRole('button').allTextContents(), ['Agenda']);
+  assert.equal(await guide.getByRole('link').getAttribute('href'), '#/agenda');
   assert.equal(await page.getByText('Pacientes ativos').count(), 0);
   assert.deepEqual(await page.locator('nav a').allTextContents(), ['Visão geral', 'Agenda']);
   await page.getByRole('link', { name: 'Agenda', exact: true }).click();
