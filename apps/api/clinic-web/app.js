@@ -805,6 +805,8 @@ async function recordsPage(area, key, patientId, restricted = false) {
           const path = 'patients/' + patientId + '/observations';
           area.replaceChildren(button('Voltar ao prontuário', refresh), workspace);
           observationBoard(workspace, {
+            compare: (first, last) =>
+              request(path + '/comparison?' + new URLSearchParams({ first, last })),
             patientName: names.get(patientId),
             canWrite: has('records', 'write'),
             list: (before) =>

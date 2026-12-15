@@ -15,7 +15,11 @@ const base = {
   own: true,
   context: '<img src=x>',
 };
-function mount(items: object[], canWrite = true) {
+function mount(
+  items: object[],
+  canWrite = true,
+  compare?: NonNullable<Parameters<typeof observationBoard>[1]['compare']>,
+) {
   const root = document.createElement('div');
   document.body.replaceChildren(root);
   const save = vi.fn(async (data: object) => {
@@ -26,7 +30,13 @@ function mount(items: object[], canWrite = true) {
       ? { items: items.slice(1) }
       : { items: items.slice(0, 1), next: items.length > 1 ? 'next' : null },
   );
-  observationBoard(root, { patientName: 'Paciente', list, save, canWrite });
+  observationBoard(root, {
+    patientName: 'Paciente',
+    list,
+    save,
+    canWrite,
+    ...(compare ? { compare } : {}),
+  });
   const ready = async () => vi.waitFor(() => expect(root.hasAttribute('aria-busy')).toBe(false));
   const click = async (label: string) => {
     const btn = [...root.querySelectorAll('button')].find((node) => node.textContent === label);
@@ -93,4 +103,58 @@ it('preserva a variação máxima permitida sem arredondar as casas decimais', a
   );
   await ready();
   expect(root.textContent).toContain('+1999999999,999998');
+});
+
+it('compara um par específico, respeita intervalos de tempo e relê invalidações locais', async () => {
+  const items: object[] = [
+    base,
+    { ...base, id: 'b', observedOn: '2020-01-02', value: '0.000001' },
+    { ...base, id: 'c', observedOn: '2020-01-05', value: '1' },
+  ];
+  const { root, ready, click, save } = mount(items, false);
+  await ready();
+  expect(root.querySelectorAll('circle')).toHaveLength(3);
+  expect(root.querySelectorAll('circle')[1]?.getAttribute('cx')).toBe('124.5');
+  const [start, end] = root.querySelectorAll('select');
+  end!.value = 'b';
+  await click('Comparar medidas');
+  expect(root.textContent).toContain('Diferença +0,050001 kg');
+  start!.value = 'c';
+  start!.dispatchEvent(new Event('change'));
+  expect(root.textContent).not.toContain('Diferença');
+  await click('Comparar medidas');
+  expect(root.textContent).toContain('data posterior');
+  start!.value = 'a';
+  items.unshift({
+    action: 'void',
+    voids: 'b',
+    reason: 'Correção',
+    author: 'Teste',
+    createdAt: base.createdAt,
+  });
+  await click('Comparar medidas');
+  expect(root.textContent).toContain('histórico atualizado');
+  expect(root.querySelectorAll('circle')).toHaveLength(2);
+  expect(save).not.toHaveBeenCalled();
+});
+it('não escolhe um extremo ambíguo e limpa o painel ao perder autorização', async () => {
+  const compare = vi.fn().mockRejectedValue({ status: 403 });
+  const { root, ready, click } = mount(
+    [base, { ...base, id: 'b' }, { ...base, id: 'c', observedOn: '2020-02-01' }],
+    false,
+    compare,
+  );
+  await ready();
+  expect(root.querySelector('polyline')).toBeNull();
+  expect(root.textContent).toContain('valor constante');
+  const start = root.querySelector('select')!;
+  expect(start.value).toBe('');
+  await click('Comparar medidas');
+  expect(compare).not.toHaveBeenCalled();
+  start.value = 'a';
+  await click('Comparar medidas');
+  expect(compare).toHaveBeenCalledWith('a', 'c');
+  expect(root.textContent).toContain('Acesso encerrado');
+  expect(root.textContent).not.toContain('Paciente');
+  expect(root.querySelector('svg')).toBeNull();
 });
