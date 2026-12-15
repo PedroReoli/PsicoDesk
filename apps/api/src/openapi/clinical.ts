@@ -150,7 +150,7 @@ team(
   'Listar equipe e cargos',
   'Exige leitura de equipe. Use a versão do cargo ao editar.',
   z.object({
-    roles: z.array(named.extend({ permissions: obj, version: num, linkedPatientsOnly: bool })),
+    roles: z.array(s.roleSchema.extend({ id, version: num })),
     staff: z.array(
       profile.extend({ username: str, active: bool, pending: bool, roleId: id.nullable() }),
     ),
@@ -163,12 +163,43 @@ team(
   saved,
   s.roleSchema,
 );
+const accountTotals = s.roleChange.shape.accounts;
+team(
+  'GET /roles/{id}/impact',
+  'Conferir contas afetadas pela edição do cargo',
+  owner +
+    ' Retorna a versão, totais por situação e contas atuais. Inatividade prevalece sobre ativação pendente. Compare a versão com GET /team e encaminhe membership em expectedMembership ao salvar. Consulta auditada.',
+  z.object({
+    version: num,
+    membership: s.membershipToken,
+    accounts: accountTotals,
+    staff: z.array(z.object({ id, name: str, username: str, active: bool, pending: bool })),
+  }),
+);
+team(
+  'GET /roles/{id}/history',
+  'Revisar mudanças de permissão e escopo',
+  owner +
+    ' Até 50 gravações mais recentes presentes na auditoria online. Use next em before. change nulo indica registro anterior ao detalhamento. previous nulo identifica criação. staffName indica o nome atual do autor. Não inclui trocas individuais de cargo.',
+  page(
+    z.object({
+      id: str,
+      createdAt: time,
+      staffId: id.nullable(),
+      staffName: str.nullable(),
+      change: s.roleChange.nullable(),
+    }),
+    str,
+  ),
+  s.auditQuery.pick({ before: true }),
+);
 team(
   'PUT /roles/{id}',
   'Substituir permissões do cargo',
-  owner + ' Versão desatualizada gera 409. A alteração afeta todas as contas do cargo.',
+  owner +
+    ' Versão desatualizada ou divergência de expectedMembership gera 409. A alteração afeta todas as contas do cargo. Sem expectedMembership só a versão é verificada.',
   saved,
-  s.roleSchema.extend({ version: num.positive() }),
+  s.updateRoleSchema,
 );
 team(
   'POST /team',

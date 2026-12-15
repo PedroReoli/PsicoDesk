@@ -48,6 +48,8 @@ import {
   type Module,
   type Permissions,
   type RoleInput,
+  permissionsSchema,
+  type roleChange,
   type CareProfile,
 } from './schema.js';
 
@@ -108,11 +110,20 @@ export async function audit(
   resource: string,
   id?: string,
   patientKeys?: string[],
+  accessChange?: z.infer<typeof roleChange>,
 ) {
   await db.query(
     `INSERT INTO audit_events (clinic_id, action, resource_type, resource_id, result, metadata)
-     VALUES ($1, $2, $3, $4, 'success', jsonb_strip_nulls(jsonb_build_object('staffId', $5::text,'patientKeys',$6::text[])))`,
-    [actor.clinicId, action, resource, id ?? null, actor.id, patientKeys ?? null],
+     VALUES ($1, $2, $3, $4, 'success', jsonb_strip_nulls(jsonb_build_object('staffId', $5::text,'patientKeys',$6::text[])) || $7::jsonb)`,
+    [
+      actor.clinicId,
+      action,
+      resource,
+      id ?? null,
+      actor.id,
+      patientKeys ?? null,
+      accessChange ? { accessChange } : {},
+    ],
   );
 }
 async function lookup(db: PoolClient, clinicId: string, module: Module, id: string) {
@@ -352,14 +363,85 @@ export class ClinicService {
     return { roles: roles.rows, staff: staff.rows };
   }
 
+  private async roleMembers(db: PoolClient, clinicId: string, id: string) {
+    const { rows: staff } = await db.query<{
+      id: string;
+      name: string;
+      username: string;
+      active: boolean;
+      pending: boolean;
+    }>(
+      `SELECT id,name,username,active,(password_hash IS NULL) AS pending FROM clinic_staff
+       WHERE clinic_id=$1 AND role_id=$2 ORDER BY id`,
+      [clinicId, id],
+    );
+    const accounts = { active: 0, pending: 0, inactive: 0 };
+    for (const member of staff)
+      accounts[!member.active ? 'inactive' : member.pending ? 'pending' : 'active']++;
+    return { staff, accounts, membership: digest(JSON.stringify([clinicId, id, staff])) };
+  }
+
+  async roleImpact(db: PoolClient, actor: Actor, id: string) {
+    requireOwner(actor);
+    const { rows } = await db.query(
+      'SELECT version FROM clinic_roles WHERE clinic_id=$1 AND id=$2',
+      [actor.clinicId, id],
+    );
+    if (!rows[0]) throw errors.notFound();
+    const members = await this.roleMembers(db, actor.clinicId, id);
+    await audit(db, actor, 'clinic.role.impact', 'role', id);
+    return { version: rows[0].version, ...members };
+  }
+
+  async roleHistory(db: PoolClient, actor: Actor, id: string, before?: string) {
+    requireOwner(actor);
+    const { rowCount } = await db.query('SELECT 1 FROM clinic_roles WHERE clinic_id=$1 AND id=$2', [
+      actor.clinicId,
+      id,
+    ]);
+    if (!rowCount) throw errors.notFound();
+    const { rows } = await db.query(
+      `SELECT a.id::text AS id,a.created_at AS "createdAt",a.metadata->>'staffId' AS "staffId",
+         s.name AS "staffName",a.metadata->'accessChange' AS change
+       FROM audit_events a LEFT JOIN clinic_staff s ON s.clinic_id=a.clinic_id AND s.id::text=a.metadata->>'staffId'
+       WHERE a.clinic_id=$1 AND a.resource_id=$2 AND a.resource_type='role'
+         AND a.action='clinic.role.saved' AND a.result='success' AND ($3::bigint IS NULL OR a.id<$3)
+       ORDER BY a.id DESC LIMIT 51`,
+      [actor.clinicId, id, before ?? null],
+    );
+    await audit(db, actor, 'clinic.role.history', 'role', id);
+    return { items: rows.slice(0, 50), next: rows.length > 50 ? rows[49].id : null };
+  }
+
   async saveRole(
     db: PoolClient,
     actor: Actor,
     input: RoleInput,
     id: string = randomUUID(),
     version?: number,
+    expectedMembership?: string,
   ) {
     requireOwner(actor);
+    const { accounts, membership } = await this.roleMembers(db, actor.clinicId, id);
+    if (expectedMembership && expectedMembership !== membership)
+      throw errors.conflict(
+        'As contas do cargo mudaram. Atualize a equipe e confira o impacto novamente.',
+      );
+    let previous: z.infer<typeof roleChange>['previous'] = null;
+    let renamed = false;
+    if (version !== undefined) {
+      const { rows } = await db.query<RoleInput>(
+        'SELECT name,permissions,linked_patients_only AS "linkedPatientsOnly" FROM clinic_roles WHERE clinic_id=$1 AND id=$2 AND version=$3 FOR UPDATE',
+        [actor.clinicId, id, version],
+      );
+      const prior = rows[0];
+      if (!prior) throw errors.conflict('O cargo mudou. Atualize a lista antes de salvar.');
+      previous = {
+        permissions: permissionsSchema.parse(prior.permissions),
+        linkedPatientsOnly: prior.linkedPatientsOnly,
+      };
+      renamed = prior.name !== input.name;
+    }
     const params = [actor.clinicId, id, input.name, input.permissions, input.linkedPatientsOnly];
     try {
       if (version === undefined) {
@@ -380,7 +462,13 @@ export class ClinicService {
         throw errors.conflict('Já existe um cargo com esse nome.');
       throw error;
     }
-    await audit(db, actor, 'clinic.role.saved', 'role', id);
+    await audit(db, actor, 'clinic.role.saved', 'role', id, undefined, {
+      version: (version ?? 0) + 1,
+      previous,
+      renamed,
+      accounts,
+      current: { permissions: input.permissions, linkedPatientsOnly: input.linkedPatientsOnly },
+    });
     return { id };
   }
 

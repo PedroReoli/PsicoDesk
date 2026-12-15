@@ -32,6 +32,7 @@ import {
   restrictedInput,
   roleAssignment,
   roleSchema,
+  updateRoleSchema,
 } from './schema.js';
 import type { ClinicImport } from './import.js';
 import type { PoolClient } from 'pg';
@@ -202,12 +203,32 @@ export function clinicRoutes(
             service.saveRole(db, actor, roleSchema.parse(request.body)),
           ),
         );
+        api.get('/roles/:id/impact', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.roleImpact(db, actor, resource.parse(request.params).id),
+          ),
+        );
+        api.get('/roles/:id/history', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.roleHistory(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              auditQuery.pick({ before: true }).parse(request.query).before,
+            ),
+          ),
+        );
         api.put('/roles/:id', (request) =>
           authorized(request, true, (db, actor) => {
-            const { version, ...role } = roleSchema
-              .extend({ version: z.number().int().positive() })
-              .parse(request.body);
-            return service.saveRole(db, actor, role, resource.parse(request.params).id, version);
+            const { version, expectedMembership, ...role } = updateRoleSchema.parse(request.body);
+            return service.saveRole(
+              db,
+              actor,
+              role,
+              resource.parse(request.params).id,
+              version,
+              expectedMembership,
+            );
           }),
         );
         api.post('/team', (request) =>

@@ -99,6 +99,24 @@ export const roleSchema = z.strictObject({
   permissions: permissionsSchema,
   linkedPatientsOnly: z.boolean(),
 });
+export const membershipToken = z.string().regex(/^[a-f0-9]{64}$/);
+export const updateRoleSchema = roleSchema.extend({
+  version: z.number().int().positive(),
+  expectedMembership: membershipToken
+    .optional()
+    .describe(
+      'Copie membership de GET /roles/{id}/impact para detectar mudanças de equipe entre a revisão e a gravação.',
+    ),
+});
+const roleAccess = roleSchema.omit({ name: true });
+const accountCount = z.number().int().nonnegative();
+export const roleChange = z.strictObject({
+  version: z.number().int().positive(),
+  previous: roleAccess.nullable(),
+  current: roleAccess,
+  renamed: z.boolean(),
+  accounts: z.strictObject({ active: accountCount, pending: accountCount, inactive: accountCount }),
+});
 export type RoleInput = z.infer<typeof roleSchema>;
 export const profileSchema = z.strictObject({
   discipline: z.enum(disciplines),

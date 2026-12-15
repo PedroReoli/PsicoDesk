@@ -137,7 +137,7 @@ const examples: Record<string, unknown> = {
   'POST /mfa/disable': { password, factor: '000000' },
   'POST /mfa/confirm': { code: '000000' },
   'POST /roles': role,
-  'PUT /roles/{id}': { ...role, version: 1 },
+  'PUT /roles/{id}': { ...role, version: 1, expectedMembership: 'a'.repeat(64) },
   'POST /team': { roleId, name: 'Pessoa de teste', username: 'exemplo' },
   'PUT /team/{id}': { roleId, active: true },
   'PUT /team/{id}/profile': { discipline: 'Nutrição', registration: 'CRN fictício' },
