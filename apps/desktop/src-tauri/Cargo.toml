@@ -40,8 +40,12 @@ uuid = { version = "1", features = ["serde", "v4"] }
 zeroize = "1"
 
 [target.'cfg(windows)'.dependencies]
+tauri-plugin-updater = { version = "2", optional = true }
 windows-sys = { version = "0.59", features = [
   "Win32_Foundation",
   "Win32_Security_Cryptography",
   "Win32_System_Memory",
 ] }
+
+[features]
+tauri-plugin-updater = ["dep:tauri-plugin-updater"]

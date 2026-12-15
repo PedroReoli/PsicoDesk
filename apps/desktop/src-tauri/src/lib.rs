@@ -20,7 +20,10 @@ pub fn run() {
         .compact()
         .init();
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(all(windows, feature = "tauri-plugin-updater"))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    builder
         .setup(|app| {
             let app_data_dir = app.path().app_data_dir()?;
             let state = state::AppState::initialize(app_data_dir)
@@ -33,6 +36,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::auth::bootstrap_admin,
+            commands::update::desktop_update,
             commands::auth::needs_bootstrap,
             commands::auth::login,
             commands::auth::logout,
