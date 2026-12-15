@@ -220,20 +220,6 @@ const examples: Record<string, unknown> = {
     reason: 'Correção documental',
     body: 'Adendo fictício ao encontro.',
   },
-  'POST /research': {
-    action: 'register',
-    requestId: '20000000-0000-4000-8000-000000000001',
-    occurredOn: '2025-01-02',
-    plan: {
-      title: 'Projeto sintético',
-      revision: 'v1',
-      investigator: 'Equipe de teste',
-      institution: 'Clínica fictícia',
-      purpose: 'Analisar o fluxo assistencial',
-      dataPlan: 'Dados agregados e acesso restrito',
-      consentPlan: 'Conforme protocolo documentado',
-    },
-  },
   'POST /patients/{id}/follow-ups': {
     action: 'attempt',
     requestId: '20000000-0000-4000-8000-000000000099',
@@ -300,8 +286,72 @@ const csrf = {
   description: 'Obrigatório nas escritas da clínica.',
   schema: { type: 'string', enum: ['1'], default: '1' },
 };
+const registration = {
+  action: 'register',
+  requestId: '20000000-0000-4000-8000-000000000001',
+  occurredOn: '2025-01-02',
+  plan: {
+    title: 'Projeto sintético',
+    revision: 'v1',
+    investigator: 'Equipe de teste',
+    institution: 'Clínica fictícia',
+    purpose: 'Analisar o fluxo assistencial',
+    dataPlan: 'Dados agregados e acesso restrito',
+    consentPlan: 'Conforme protocolo documentado',
+  },
+};
+const studyChange = (action: string, n: number, previousId: string) => ({
+  action,
+  previousId,
+  requestId: '20000000-0000-4000-8000-' + String(n).padStart(12, '0'),
+  occurredOn: '2025-01-0' + n,
+});
+const approval = {
+  ...studyChange('approval', 3, registration.requestId),
+  committee: 'Comitê de exemplo',
+  reference: 'Parecer externo 01',
+  reviewOn: '2025-01-04',
+};
+const check = {
+  ...studyChange('check', 4, approval.requestId),
+  reason: 'Documentação da versão conferida',
+  reviewOn: '2025-02-04',
+};
+const suspend = {
+  ...studyChange('suspend', 5, check.requestId),
+  reason: 'Suspensão documentada pela instituição',
+};
+const amend = {
+  ...studyChange('amend', 6, suspend.requestId),
+  plan: { ...registration.plan, revision: 'v2' },
+  reason: 'Atualização do plano de dados',
+};
+const rejection = {
+  ...studyChange('rejection', 7, amend.requestId),
+  committee: approval.committee,
+  reference: 'Parecer externo 02',
+  reason: 'Revisão solicitada pela instituição',
+};
+const studyExamples = {
+  register: { summary: '1 · Cadastrar o protocolo', value: registration },
+  approval: { summary: '2 · Documentar parecer favorável', value: approval },
+  check: { summary: '3 · Registrar conferência e próximo prazo', value: check },
+  suspend: { summary: '4 · Registrar suspensão da versão aprovada', value: suspend },
+  amend: { summary: '5 · Submeter nova versão ao controle interno', value: amend },
+  rejection: { summary: '6 · Documentar parecer desfavorável à emenda', value: rejection },
+  close: {
+    summary: '7 · Registrar encerramento definitivo',
+    value: {
+      ...studyChange('close', 8, rejection.requestId),
+      reference: 'Arquivo institucional de teste',
+      reason: 'Encerramento documentado',
+    },
+  },
+};
 const visitKey = 'POST /patients/{id}/encounters';
 function requestContent(key: string, input: z.ZodType) {
+  if (key === 'POST /research')
+    return { 'application/json': { schema: schema(input), examples: studyExamples } };
   if (key !== visitKey) return json(input, examples[key]);
   const base = { occurredAt: '2025-02-01T12:00:00Z', modality: 'Presencial' };
   return {

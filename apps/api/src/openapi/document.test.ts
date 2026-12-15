@@ -1,3 +1,4 @@
+import { researchInput, nextResearch, type ResearchSnapshot } from '../clinic/research.js';
 import { catalog, disciplines, encounterIssue } from '../../clinic-web/care.js';
 import {
   acknowledgeBatchSchema,
@@ -141,4 +142,38 @@ it('descreve separadamente versões, adendos e anotações privadas', async () =
   const restricted = row('restricted-notes').properties.data;
   expect(restricted.properties.encounter).toBeUndefined();
   expect(restricted.required).toEqual(expect.arrayContaining(['author', 'body']));
+});
+
+it('exemplos do Swagger percorrem o ciclo de pesquisa e descrevem a agenda sem dados do plano', async () => {
+  const doc = await generateDocument();
+  const base = '/clinic/api/research';
+  const examples = doc.paths[base].post.requestBody.content['application/json'].examples;
+  let snapshot: ResearchSnapshot | undefined;
+  for (const action of [
+    'register',
+    'approval',
+    'check',
+    'suspend',
+    'amend',
+    'rejection',
+    'close',
+  ]) {
+    const value = researchInput.parse(examples[action].value);
+    expect(value.action).toBe(action);
+    if (value.action !== 'register') expect(value.previousId).toBe(snapshot?.event.requestId);
+    snapshot = nextResearch(value, 'Autor fictício', snapshot);
+  }
+  expect(snapshot?.status).toBe('closed');
+  const agenda = doc.paths[base + '/reviews'].get;
+  expect(agenda.parameters).toEqual(
+    expect.arrayContaining(
+      ['asOf', 'through'].map((name) =>
+        expect.objectContaining({ name, required: true, in: 'query' }),
+      ),
+    ),
+  );
+  const response = agenda.responses[200].content['application/json'].schema.properties;
+  expect(response.items.maxItems).toBe(50);
+  expect(response.items.items.properties).not.toHaveProperty('plan');
+  expect(response.totals.required.sort()).toEqual(['overdue', 'today', 'upcoming']);
 });
