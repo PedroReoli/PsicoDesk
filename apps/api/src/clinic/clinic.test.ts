@@ -1220,6 +1220,71 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     expect(trail.body).not.toContain(task.description);
   }, 20000);
 
+  test('odontograma exige área, vínculo, elemento e faces válidos sem registrar conteúdo na auditoria', async () => {
+    const { cookie, pc2, person, profileUrl } = await linkedTeam();
+    const patient = (
+      await api('POST', 'entries/patients', cookie, { data: { name: 'Paciente sintético' } })
+    ).json().id;
+    const base = 'patients/' + patient;
+    const path = base + '/encounters';
+    const fields = {
+      'Local do registro': 'Dentes',
+      Odontograma:
+        '16 | Mesial, Oclusal | Descrição sigilosa de teste\n81 | Incisal | Achado sintético',
+      'Etapa do plano e confirmação da decisão': 'Etapa de teste',
+      'Procedimentos realizados, técnicas e materiais utilizados': 'Registro fictício',
+      Intercorrências: 'Não observadas',
+      'Resposta, orientações e acompanhamento': 'Retorno agendado',
+    };
+    const data = {
+      requestId: randomUUID(),
+      template: 'Evolução odontológica',
+      modality: 'Presencial',
+      occurredAt: '2025-01-01T10:00:00Z',
+      fields,
+    };
+    await api('PUT', base + '/links', cookie, [person.id]);
+    await api('POST', path, pc2, data, 400);
+    await api('PUT', profileUrl, cookie, {
+      discipline: 'Odontologia',
+      registration: 'CRO fictício',
+    });
+    const models = (await api('GET', 'care/templates', pc2)).json();
+    expect(
+      models.find((m: { title: string }) => m.title === data.template).rules.Odontograma.widget,
+    ).toBe('odontogram');
+    for (const Odontograma of [
+      '19 | Mesial | Teste',
+      '81 | Oclusal | Teste',
+      '16 | Mesial | A\n16 | Distal | B',
+      '16 | Distal | ',
+    ])
+      await api('POST', path, pc2, { ...data, fields: { ...fields, Odontograma } }, 400);
+    await api(
+      'POST',
+      path,
+      pc2,
+      {
+        ...data,
+        fields: {
+          ...fields,
+          'Local do registro': 'Região bucal',
+          'Região bucal e achados': 'Teste',
+        },
+      },
+      400,
+    );
+    await api('POST', path, pc2, data);
+    await api('POST', path, pc2, data);
+    const list = (await api('GET', path, pc2)).json().items;
+    expect(list).toHaveLength(1);
+    expect(list[0].data.encounter.fields).toEqual(fields);
+    expect(list[0].data.body).toContain(fields.Odontograma);
+    expect((await api('GET', 'audit', cookie)).body).not.toContain('Descrição sigilosa de teste');
+    await api('PUT', base + '/links', cookie, []);
+    await api('POST', path, pc2, data, 403);
+  }, 20000);
+
   test('reabilitação limita modelos e relatórios à área atual e protege o histórico', async () => {
     const { cookie, pc2, person, profileUrl, role, psychology } = await linkedTeam();
     const patient = (
