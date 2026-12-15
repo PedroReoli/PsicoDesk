@@ -2407,7 +2407,32 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
       body: 'Complemento sintético',
       amendmentOf: secret.requestId,
     });
+    const sharedPath = path + '/' + encounterId.id;
+    const notePath = personal + '/' + secret.requestId;
+    expect((await api('GET', sharedPath, pc2)).json()).toEqual(history[0]);
+    await api('GET', path + '/invalid', pc2, undefined, 400);
+    await api('GET', path + '/' + secret.requestId, pc2, undefined, 404);
+    await api('GET', personal + '/' + encounterId.id, pc2, undefined, 404);
+    await api('GET', sharedPath, other.cookie, undefined, 403);
+    await api('GET', notePath, other.cookie, undefined, 403);
+    await api('PUT', 'patients/' + unlinked.id + '/links', cookie, [person.id]);
+    await api(
+      'GET',
+      'patients/' + unlinked.id + '/encounters/' + encounterId.id,
+      pc2,
+      undefined,
+      404,
+    );
+    await api(
+      'GET',
+      'patients/' + unlinked.id + '/restricted-notes/' + secret.requestId,
+      pc2,
+      undefined,
+      404,
+    );
+    await api('PUT', 'patients/' + unlinked.id + '/links', cookie, []);
     const privateHistory = (await api('GET', personal, pc2)).json();
+    expect((await api('GET', notePath, pc2)).json()).toEqual(privateHistory.items[1]);
     expect(privateHistory.items).toHaveLength(2);
     expect(privateHistory.items[1].data.body).toBe(secret.body);
     expect(
@@ -2418,6 +2443,8 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     const ownerId = (await api('GET', 'me', cookie)).json().id;
     await api('PUT', 'patients/' + patient.id + '/links', cookie, [ownerId, person.id]);
     expect((await api('GET', personal, cookie)).json().items).toEqual([]);
+    await api('GET', notePath, cookie, undefined, 404);
+    expect((await api('GET', sharedPath, cookie)).json()).toEqual(history[0]);
     expect((await api('GET', 'entries/records', cookie)).body).not.toContain(secret.body);
     await api(
       'POST',
@@ -2435,6 +2462,8 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     );
     await api('PUT', 'patients/' + patient.id + '/links', cookie, [ownerId]);
     await api('GET', personal, pc2, undefined, 403);
+    await api('GET', sharedPath, pc2, undefined, 403);
+    await api('GET', notePath, pc2, undefined, 403);
     await api('POST', personal, pc2, secret, 403);
     await api('PUT', 'patients/' + patient.id + '/links', cookie, [person.id]);
     const raw = await db.query<{ ciphertext: Buffer }>(
@@ -2447,6 +2476,9 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     ).rejects.toMatchObject({ code: '23514' });
     const logs = await api('GET', 'audit', cookie);
     expect(logs.body).toContain('clinic.restricted.created');
+    expect(logs.body).toContain('clinic.restricted.viewed');
+    expect(logs.body).toContain('clinic.encounter.viewed');
+    expect(logs.body).not.toContain('Revisão sintética');
     expect(logs.body).not.toContain(secret.body);
     const note = { patientId: patient.id, body: 'Registro sintético protegido.' };
     const saved = (await api('POST', 'entries/records', pc2, { data: note })).json();
@@ -2472,6 +2504,8 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     });
     await api('GET', 'entries/records', pc2, undefined, 403);
     await api('GET', personal, pc2, undefined, 403);
+    await api('GET', sharedPath, pc2, undefined, 403);
+    await api('GET', notePath, pc2, undefined, 403);
     await api('PUT', 'team/' + person.id, cookie, { roleId: role.id, active: false });
     await api('GET', 'me', pc2, undefined, 401);
     const staff = (await api('GET', 'me', cookie)).json();
