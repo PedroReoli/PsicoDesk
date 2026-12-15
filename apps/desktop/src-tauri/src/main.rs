@@ -1,3 +1,3 @@
 fn main() {
-    psicodesk_lib::run();
+    healthly_lib::run();
 }

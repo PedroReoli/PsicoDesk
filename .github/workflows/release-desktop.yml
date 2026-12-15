@@ -32,8 +32,8 @@ jobs:
           DESKTOP_SIGNING_PASSWORD: ${{ secrets.DESKTOP_SIGNING_PASSWORD }}
         run: |
           $ErrorActionPreference = "Stop"
-          $pfx = Join-Path $env:RUNNER_TEMP "psicodesk-signing.pfx"
-          $config = Join-Path $env:RUNNER_TEMP "psicodesk-signing.json"
+          $pfx = Join-Path $env:RUNNER_TEMP "healthly-signing.pfx"
+          $config = Join-Path $env:RUNNER_TEMP "healthly-signing.json"
           try {
             if (!$env:DESKTOP_SIGNING_PFX -or !$env:DESKTOP_SIGNING_PASSWORD) {
               throw "Configure o certificado e a senha no ambiente desktop-signing."
@@ -75,13 +75,13 @@ jobs:
           $bundle = "apps/desktop/src-tauri/target/release/bundle"
           $msi = @(Get-ChildItem "$bundle/msi/*.msi")[0]
           $nsis = @(Get-ChildItem "$bundle/nsis/*.exe")[0]
-          $msiDir = Join-Path $env:RUNNER_TEMP "psicodesk-msi-test"
-          $nsisDir = Join-Path $env:RUNNER_TEMP "psicodesk-nsis-test"
+          $msiDir = Join-Path $env:RUNNER_TEMP "healthly-msi-test"
+          $nsisDir = Join-Path $env:RUNNER_TEMP "healthly-nsis-test"
           $msiArgs = "/i `"$($msi.FullName)`" INSTALLDIR=`"$msiDir`" /qn /norestart"
           $msiInstall = Start-Process msiexec.exe -ArgumentList $msiArgs -Wait -PassThru
           if ($msiInstall.ExitCode -ne 0) { throw "Instalação MSI falhou com código $($msiInstall.ExitCode)." }
           try {
-            $signature = Get-AuthenticodeSignature (Join-Path $msiDir "psicodesk.exe")
+            $signature = Get-AuthenticodeSignature (Join-Path $msiDir "healthly.exe")
             if ($signature.Status -ne "Valid") { throw "Executável instalado pelo MSI sem assinatura válida." }
           } finally {
             $msiRemove = Start-Process msiexec.exe -ArgumentList "/x `"$($msi.FullName)`" /qn /norestart" -Wait -PassThru
@@ -90,7 +90,7 @@ jobs:
           $nsisInstall = Start-Process $nsis.FullName -ArgumentList "/S /D=$nsisDir" -Wait -PassThru
           if ($nsisInstall.ExitCode -ne 0) { throw "Instalação NSIS falhou com código $($nsisInstall.ExitCode)." }
           try {
-            $signature = Get-AuthenticodeSignature (Join-Path $nsisDir "psicodesk.exe")
+            $signature = Get-AuthenticodeSignature (Join-Path $nsisDir "healthly.exe")
             if ($signature.Status -ne "Valid") { throw "Executável instalado pelo NSIS sem assinatura válida." }
           } finally {
             $nsisRemove = Start-Process (Join-Path $nsisDir "uninstall.exe") -ArgumentList "/S" -Wait -PassThru
@@ -98,7 +98,7 @@ jobs:
           }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: psicodesk-windows-assinado
+          name: healthly-windows-assinado
           if-no-files-found: error
           path: |
             apps/desktop/src-tauri/target/release/bundle/msi/*.msi

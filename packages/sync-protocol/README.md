@@ -1,6 +1,6 @@
-# @psicodesk/sync-protocol
+# @healthly/sync-protocol
 
-Schemas, tipos e utilitários de criptografia para o protocolo de sincronização E2E do PsicoDesk.
+Schemas, tipos e utilitários de criptografia para o protocolo de sincronização E2E do Healthly.
 
 ## Conteúdo
 
@@ -27,5 +27,5 @@ uploads:write, realtime:connect, devices:read, audit:read
 ## Build
 
 ```sh
-npm run build --workspace @psicodesk/sync-protocol
+npm run build --workspace @healthly/sync-protocol
 ```

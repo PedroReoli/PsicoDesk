@@ -44,7 +44,7 @@ jobs:
         run: npm run build
 
       - name: Compilar bundles Android e iOS
-        run: npm exec --workspace @psicodesk/mobile -- expo export --platform android --platform ios --output-dir "$RUNNER_TEMP/psicodesk-mobile-export"
+        run: npm exec --workspace @healthly/mobile -- expo export --platform android --platform ios --output-dir "$RUNNER_TEMP/healthly-mobile-export"
 
       - name: Auditar dependências da aplicação e da toolchain
         run: npm audit --include=dev --audit-level=high
@@ -97,7 +97,7 @@ jobs:
       - name: Validar configuração e execução operacional
         run: |
           for script in apps/api/ops/scripts/*.sh; do bash -n "$script"; done
-          PSICODESK_ENV_FILE=.env.vps.example docker compose --env-file apps/api/ops/.env.vps.example -f apps/api/ops/compose.vps.example.yaml config --quiet
+          HEALTHLY_ENV_FILE=.env.vps.example docker compose --env-file apps/api/ops/.env.vps.example -f apps/api/ops/compose.vps.example.yaml config --quiet
           apps/api/ops/tests/release-flow.sh
           apps/api/ops/tests/vps-bootstrap.sh
           apps/api/ops/scripts/check-container.sh
@@ -114,7 +114,7 @@ jobs:
           cache: npm
       - run: sudo apt-get update && sudo apt-get install --yes postgresql-16 postgresql-client-16 age rclone
       - run: npm ci --include=dev
-      - run: npm run build:packages && npm run build --workspace @psicodesk/api
+      - run: npm run build:packages && npm run build --workspace @healthly/api
       - name: Ensaiar em cluster PostgreSQL descartável
         env:
           POSTGRES_SERVER_BIN: /usr/lib/postgresql/16/bin

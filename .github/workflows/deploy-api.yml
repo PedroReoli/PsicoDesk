@@ -35,7 +35,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: psicodesk-deploy-${{ inputs.target }}
+  group: healthly-deploy-${{ inputs.target }}
   cancel-in-progress: false
 
 jobs:
@@ -55,7 +55,7 @@ jobs:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           set -euo pipefail
-          prefix="ghcr.io/${GITHUB_REPOSITORY,,}-api@sha256:"
+          prefix="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/healthly-api@sha256:"
           [[ "$TARGET_IMAGE" == "$prefix"* && "${TARGET_IMAGE#"$prefix"}" =~ ^[0-9a-f]{64}$ ]]
           [[ "$DEPLOY_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ && "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
           test -n "$DEPLOY_KNOWN_HOSTS"
@@ -69,8 +69,8 @@ jobs:
             -o "UserKnownHostsFile=$temp_dir/known_hosts" -i "$temp_dir/key" "$DEPLOY_USER@$DEPLOY_HOST")
           # O argumento é o digest validado acima e é expandido no runner.
           # shellcheck disable=SC2029
-          ssh "${ssh_options[@]}" /srv/psicodesk-api/ops/scripts/deploy-from-ci.sh --dry-run "$TARGET_IMAGE"
+          ssh "${ssh_options[@]}" /srv/healthly-api/ops/scripts/deploy-from-ci.sh --dry-run "$TARGET_IMAGE"
           if [[ "$PREFLIGHT_ONLY" == false ]]; then
             # shellcheck disable=SC2029
-            ssh "${ssh_options[@]}" /srv/psicodesk-api/ops/scripts/deploy-from-ci.sh "$TARGET_IMAGE"
+            ssh "${ssh_options[@]}" /srv/healthly-api/ops/scripts/deploy-from-ci.sh "$TARGET_IMAGE"
           fi

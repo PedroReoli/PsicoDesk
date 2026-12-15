@@ -2822,7 +2822,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "psicodesk"
+name = "healthly"
 version = "1.0.0"
 dependencies = [
  "aes-gcm",

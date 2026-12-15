@@ -1,4 +1,4 @@
-# @psicodesk/contracts
+# @healthly/contracts
 
 Tipos TypeScript compartilhados entre desktop, mobile e API.
 
@@ -12,11 +12,11 @@ Tipos TypeScript compartilhados entre desktop, mobile e API.
 ## Uso
 
 ```ts
-import type { DeviceIdentity, Scope } from '@psicodesk/contracts';
+import type { DeviceIdentity, Scope } from '@healthly/contracts';
 ```
 
 ## Build
 
 ```sh
-npm run build --workspace @psicodesk/contracts
+npm run build --workspace @healthly/contracts
 ```

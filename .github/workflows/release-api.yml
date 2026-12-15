@@ -33,15 +33,15 @@ jobs:
       - name: Auditar dependências de produção
         run: npm audit --omit=dev --audit-level=high
       - name: Construir e ensaiar a imagem de release
-        run: apps/api/ops/scripts/check-container.sh "psicodesk-release:$GITHUB_SHA"
+        run: apps/api/ops/scripts/check-container.sh "healthly-release:$GITHUB_SHA"
       - name: Publicar a imagem testada no GHCR
         id: publish
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}-api"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/healthly-api"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker tag "psicodesk-release:$GITHUB_SHA" "$image:$GITHUB_SHA"
+          docker tag "healthly-release:$GITHUB_SHA" "$image:$GITHUB_SHA"
           docker push "$image:$GITHUB_SHA"
           digest=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image:$GITHUB_SHA" |
             grep -F "$image@sha256:" | head -n 1)
