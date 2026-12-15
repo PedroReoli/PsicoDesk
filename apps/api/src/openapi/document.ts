@@ -132,6 +132,7 @@ const deviceExamples: Record<string, unknown> = {
   },
 };
 const examples: Record<string, unknown> = {
+  'POST /schedule/{id}/reminder': { version: 1 },
   'POST /schedule/{id}/invitation': { action: 'issue', version: 1 },
   'POST /reservation': { action: 'view', invitation: 'a'.repeat(160) },
   'POST /activate': { clinicId: roleId, username: 'exemplo', password, code: '0'.repeat(48) },

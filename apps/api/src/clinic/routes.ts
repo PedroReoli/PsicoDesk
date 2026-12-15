@@ -5,6 +5,7 @@ import { researchInput, researchQuery, reviewQuery } from './research.js';
 import { digest } from './crypto.js';
 import { errors } from '../domain/errors.js';
 import {
+  reminderInput,
   reservationInvite,
   reservationResponse,
   activateInput,
@@ -136,6 +137,16 @@ export function clinicRoutes(
           done();
         });
         const authLimit = { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } };
+        api.post('/schedule/:id/reminder', authLimit, async (request) =>
+          authorized(request, true, (db, actor) =>
+            service.prepareReminder(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              reminderInput.parse(request.body).version,
+            ),
+          ),
+        );
         api.post('/schedule/:id/invitation', authLimit, async (request) =>
           authorized(request, true, (db, actor) =>
             service.reservationInvite(

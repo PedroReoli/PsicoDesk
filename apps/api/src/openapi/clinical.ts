@@ -83,20 +83,28 @@ function group(tag: string) {
 }
 const booking = group('Confirmação de horário');
 booking(
+  'POST /schedule/{id}/reminder',
+  'Preparar lembrete para revisão',
+  'Requer edição de agenda, leitura de pacientes, horário futuro e autorização para WhatsApp no cadastro ativo. Retorna o telefone e texto neutro para revisão. Nenhuma mensagem é enviada pela API. Sem autorização retorna 403. Versão antiga retorna 409.',
+  z.object({ phone: str, message: str }),
+  s.reminderInput,
+);
+booking(
   'POST /schedule/{id}/invitation',
   'Emitir ou revogar convite de confirmação',
-  'Exige edição de agenda e respeita o escopo profissional. Informe a versão lida. Cada ação avança a versão e invalida links anteriores. Em alternatives ofereça até três inícios livres, com a duração original. A emissão vale por até 24 horas ou até o início. Revogação devolve invitation e expiresAt nulos. Releia após 409.',
+  'Exige edição de agenda e respeita o escopo profissional. Informe a versão lida. Cada ação avança a versão e invalida links anteriores. Em alternatives ofereça até três inícios livres, com a duração original. A emissão vale por até 24 horas ou até o início. Com video, envie room HTTPS na origem aprovada para horário confirmado nas próximas 24 horas ou em andamento. Revogação devolve invitation e expiresAt nulos. Releia após 409.',
   z.object({ version: num, invitation: str.nullable(), expiresAt: time.nullable() }),
   s.reservationInvite,
 );
 booking(
   'POST /reservation',
   'Consultar ou confirmar horário reservado',
-  'Use view para consultar a reserva e as alternativas disponíveis. Em confirm, omita choice para manter o horário original ou copie o startsAt de uma alternativa. Conflito de disponibilidade retorna 409 e mantém a reserva. A confirmação consome o convite. Convites vencidos, usados ou alterados retornam 404. Não registre o convite em logs. Limite de 12 chamadas por minuto.',
+  'Para teleconsulta, view informa video.availableAt e libera video.room de 15 minutos antes do início até o término, limitado à validade do convite. Use view para consultar a reserva e as alternativas disponíveis. Em confirm, omita choice para manter o horário original ou copie o startsAt de uma alternativa. Conflito de disponibilidade retorna 409 e mantém a reserva. A confirmação consome o convite. Convites vencidos, usados ou alterados retornam 404. Não registre o convite em logs. Limite de 12 chamadas por minuto.',
   z.object({
     startsAt: time,
     endsAt: time,
     confirmed: bool,
+    video: z.object({ availableAt: time, room: str.nullable() }).optional(),
     alternatives: z
       .array(z.object({ startsAt: time, endsAt: time }))
       .max(3)
@@ -127,6 +135,7 @@ auth(
     clinicId: id,
     clinicName: str,
     owner: bool,
+    videoOrigin: str.optional(),
     permissions: s.permissionsSchema,
     mfaEnabled: bool,
     idleMs: num,

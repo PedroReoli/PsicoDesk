@@ -167,6 +167,7 @@ export class ClinicService {
   constructor(
     private readonly database: PostgresDatabase,
     key: string,
+    private readonly videoOrigin?: string,
   ) {
     this.cipher = new ClinicCipher(key);
     this.mfa = new ClinicMfa(this.cipher, audit);
@@ -322,6 +323,7 @@ export class ClinicService {
       ...actor,
       permissions: actor.permissions ?? writePermissions,
       owner: actor.roleId === null,
+      videoOrigin: this.videoOrigin,
     };
   }
 
@@ -700,6 +702,17 @@ export class ClinicService {
     }
 
     const data = schemas[module].parse(raw) as Record<string, unknown>;
+    if (module === 'patients' && data.reminderChannel === 'whatsapp') {
+      if (typeof data.phone !== 'string' || !/^\+[1-9]\d{7,14}$/.test(data.phone))
+        throw errors.badRequest('Para lembretes, informe o número com +, país e DDD, sem espaços.');
+      if (previous) {
+        const old = this.decrypt(clinicId, previous);
+        if (old.reminderChannel === 'whatsapp' && old.phone !== data.phone)
+          throw errors.badRequest(
+            'Desative os lembretes e salve o novo número antes de registrar outra autorização.',
+          );
+      }
+    }
     if (module === 'records') {
       if (encounter) data.encounter = encounter;
       data.author = [actor.name, actor.discipline, actor.registration, actor.specialty]
@@ -837,6 +850,41 @@ export class ClinicService {
     return { id, version: (previous?.version ?? 0) + 1 };
   }
 
+  async prepareReminder(db: PoolClient, actor: Actor, id: string, version: number) {
+    requireAccess(actor, 'schedule', 'write');
+    requireAccess(actor, 'patients', 'read');
+    const entry = await lookup(db, actor.clinicId, 'schedule', id);
+    if (!entry.patient_id || (scoped(actor, 'schedule') && entry.professional_id !== actor.id))
+      throw errors.forbidden();
+    await checkLink(db, actor, 'schedule', entry.patient_id);
+    const data = schemas.schedule.parse(this.decrypt(actor.clinicId, entry));
+    if (
+      entry.version !== version ||
+      !['scheduled', 'confirmed'].includes(data.status) ||
+      Date.parse(data.startsAt) <= Date.now()
+    )
+      throw errors.conflict('Confira a situação e o horário na agenda atualizada.');
+    const patient = this.decrypt(
+      actor.clinicId,
+      await lookup(db, actor.clinicId, 'patients', entry.patient_id),
+    );
+    if (
+      patient.status !== 'active' ||
+      patient.reminderChannel !== 'whatsapp' ||
+      typeof patient.phone !== 'string' ||
+      !/^\+[1-9]\d{7,14}$/.test(patient.phone)
+    )
+      throw errors.forbidden();
+    await this.auditPatients(db, actor, 'clinic.reminder.prepared', 'schedule', id, [
+      entry.patient_id,
+    ]);
+    return {
+      phone: patient.phone,
+      message:
+        'Olá! Você tem um horário reservado. Para confirmar ou solicitar uma alteração, entre em contato com a equipe.',
+    };
+  }
+
   private async available(
     db: PoolClient,
     clinicId: string,
@@ -856,17 +904,51 @@ export class ClinicService {
     db: PoolClient,
     actor: Actor,
     id: string,
-    input: { version: number; action: 'issue' | 'revoke'; alternatives?: string[] | undefined },
+    input: {
+      version: number;
+      action: 'issue' | 'revoke' | 'video';
+      room?: string | undefined;
+      alternatives?: string[] | undefined;
+    },
   ) {
     requireAccess(actor, 'schedule', 'write');
     const entry = await lookup(db, actor.clinicId, 'schedule', id);
     if (scoped(actor, 'schedule') && entry.professional_id !== actor.id) throw errors.forbidden();
     await checkLink(db, actor, 'schedule', entry.patient_id);
     const data = schemas.schedule.parse(this.decrypt(actor.clinicId, entry));
-    const expires = Math.min(Date.now() + 24 * 60 * 60 * 1000, Date.parse(data.startsAt));
-    if (entry.version !== input.version || data.status !== 'scheduled' || expires <= Date.now())
+    const video = input.action === 'video';
+    let roomUrl: string | undefined;
+    if (video) {
+      if (!this.videoOrigin || !input.room)
+        throw errors.badRequest('Configure a plataforma autorizada e informe a sala.');
+      const room = new URL(input.room);
+      if (
+        room.origin !== this.videoOrigin ||
+        room.protocol !== 'https:' ||
+        room.username ||
+        room.password ||
+        room.hash ||
+        room.search ||
+        room.pathname === '/' ||
+        room.href.length > 400
+      )
+        throw errors.badRequest('Use uma sala HTTPS da plataforma autorizada, sem parâmetros.');
+      roomUrl = room.href;
+    } else if (input.room) throw errors.badRequest('Use a ação de teleconsulta.');
+    const expires = Math.min(
+      Date.now() + 24 * 60 * 60 * 1000,
+      Date.parse(video || input.action === 'revoke' ? data.endsAt : data.startsAt),
+    );
+    if (
+      entry.version !== input.version ||
+      (input.action === 'revoke'
+        ? !['scheduled', 'confirmed'].includes(data.status)
+        : data.status !== (video ? 'confirmed' : 'scheduled')) ||
+      expires <= Date.now() ||
+      (video && Date.parse(data.startsAt) >= expires)
+    )
       throw errors.conflict(
-        'Atualize a agenda e selecione um horário futuro ainda não confirmado.',
+        'Atualize a agenda. A confirmação exige um horário agendado e a teleconsulta exige um horário confirmado nas próximas 24 horas ou em andamento.',
       );
     const alternatives: string[] = [];
     const duration = Date.parse(data.endsAt) - Date.parse(data.startsAt);
@@ -899,6 +981,7 @@ export class ClinicService {
         clinicId: actor.clinicId,
         id,
         issuer: actor.id,
+        room: roomUrl,
         alternatives,
         version,
         expires,
@@ -919,6 +1002,7 @@ export class ClinicService {
       version: number;
       expires: number;
       alternatives?: string[];
+      room?: string;
     };
     try {
       const encrypted = Buffer.from(input.invitation, 'base64url');
@@ -946,6 +1030,40 @@ export class ClinicService {
       if (!permission.rowCount) throw errors.notFound();
       const raw = this.decrypt(clinicId, entry);
       const data = schemas.schedule.parse(raw);
+      if (claim.room) {
+        if (
+          input.action !== 'view' ||
+          input.choice ||
+          data.status !== 'confirmed' ||
+          new URL(claim.room).origin !== this.videoOrigin ||
+          Date.parse(data.endsAt) <= Date.now()
+        )
+          throw errors.notFound();
+        const availableAt = Date.parse(data.startsAt) - 15 * 60000;
+        const ready = Date.now() >= availableAt;
+        await db.query(
+          `INSERT INTO audit_events(clinic_id,action,resource_type,resource_id,result,metadata)
+          VALUES ($1,$2,'schedule',$3,'success',$4)`,
+          [
+            clinicId,
+            ready ? 'clinic.video.disclosed' : 'clinic.video.waiting',
+            id,
+            {
+              source: 'invitation',
+              patientKeys: [this.cipher.auditPatient(clinicId, entry.patient_id)],
+            },
+          ],
+        );
+        return {
+          startsAt: data.startsAt,
+          endsAt: data.endsAt,
+          confirmed: true,
+          video: {
+            availableAt: new Date(availableAt).toISOString(),
+            room: ready ? claim.room : null,
+          },
+        };
+      }
       if (data.status !== 'scheduled' || Date.parse(data.startsAt) <= Date.now())
         throw errors.notFound();
       const alternatives: { startsAt: string; endsAt: string }[] = [];

@@ -43,7 +43,7 @@ const app = await buildApp({
   ...(config.CLINIC_DATA_KEY
     ? {
         clinic: {
-          service: new ClinicService(database, config.CLINIC_DATA_KEY),
+          service: new ClinicService(database, config.CLINIC_DATA_KEY, config.TELEHEALTH_ORIGIN),
           importer: new ClinicImport(database, config.CLINIC_DATA_KEY),
         },
       }

@@ -28,6 +28,7 @@ export const schemas = {
     socialName: optionalText(160),
     birthDate: date.optional(),
     phone: optionalText(80),
+    reminderChannel: z.enum(['none', 'whatsapp']).optional(),
     email: optionalText(254),
     cpf: optionalText(20),
     guardian: optionalText(160),
@@ -555,13 +556,15 @@ export const followUpInput = z.discriminatedUnion('action', [
   }),
 ]);
 
+export const reminderInput = z.strictObject({ version: z.number().int().positive() });
 export const reservationInvite = z.strictObject({
   version: z.number().int().positive(),
-  action: z.enum(['issue', 'revoke']),
+  action: z.enum(['issue', 'revoke', 'video']),
+  room: z.url().max(400).optional(),
   alternatives: z.array(dateTime).max(3).optional(),
 });
 export const reservationResponse = z.strictObject({
-  invitation: z.string().regex(/^[A-Za-z0-9_-]{80,1024}$/),
+  invitation: z.string().regex(/^[A-Za-z0-9_-]{80,2048}$/),
   action: z.enum(['view', 'confirm']),
   choice: dateTime.optional(),
 });

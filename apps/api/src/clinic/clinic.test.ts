@@ -22,7 +22,10 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     db = new PostgresDatabase(url!);
     ({ app } = await buildDeterministicTestApp({
       production: true,
-      clinic: { service: new ClinicService(db, key), importer: new ClinicImport(db, key) },
+      clinic: {
+        service: new ClinicService(db, key, 'https://video.example.org'),
+        importer: new ClinicImport(db, key),
+      },
     }));
   });
   afterEach(async () => {
@@ -174,6 +177,75 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
       endsAt: '2035-05-06T13:00:00.000Z',
     });
     await api('POST', 'entries/schedule', cookie, { data });
+  }, 15000);
+
+  test('prepara lembrete neutro apenas com preferência ativa para o telefone atual', async () => {
+    const { cookie } = await newClinic();
+    const patient = { name: 'Nome protegido', phone: '+5511000000000', status: 'active' };
+    const patientId = (await api('POST', 'entries/patients', cookie, { data: patient })).json().id;
+    const data = {
+      patientId,
+      professionalId: (await api('GET', 'me', cookie)).json().id,
+      status: 'scheduled',
+      kind: 'individual',
+      startsAt: '2035-05-04T12:00:00Z',
+      endsAt: '2035-05-04T13:00:00Z',
+    };
+    const { id } = (await api('POST', 'entries/schedule', cookie, { data })).json();
+    const path = 'schedule/' + id + '/reminder';
+    await api('POST', path, cookie, { version: 1 }, 403);
+    const update = 'entries/patients/' + patientId;
+    const accepted = { ...patient, reminderChannel: 'whatsapp' };
+    await api('PUT', update, cookie, { version: 1, data: accepted });
+    const draft = (await api('POST', path, cookie, { version: 1 })).json();
+    expect(draft.phone).toBe(patient.phone);
+    expect(draft.message).not.toContain(patient.name);
+    expect(draft.message).not.toContain(data.startsAt);
+    await api(
+      'PUT',
+      update,
+      cookie,
+      { version: 2, data: { ...accepted, phone: '+5511000000001' } },
+      400,
+    );
+    await api('PUT', update, cookie, { version: 2, data: { ...patient, reminderChannel: 'none' } });
+    await api('POST', path, cookie, { version: 1 }, 403);
+    expect((await api('GET', 'audit', cookie)).body).not.toContain(patient.phone);
+  }, 15000);
+
+  test('libera a sala aprovada apenas na janela de teleconsulta e permite revogar', async () => {
+    const { cookie, owner } = await newClinic();
+    const patientId = (
+      await api('POST', 'entries/patients', cookie, { data: { name: 'Nome protegido' } })
+    ).json().id;
+    const room = 'https://video.example.org/sala-ficticia';
+    for (const delay of [60, 5]) {
+      const startsAt = new Date(Date.now() + delay * 60000).toISOString();
+      const endsAt = new Date(Date.now() + (delay + 30) * 60000).toISOString();
+      const { id } = (
+        await api('POST', 'entries/schedule', cookie, {
+          data: {
+            patientId,
+            professionalId: owner,
+            status: 'confirmed',
+            kind: 'individual',
+            startsAt,
+            endsAt,
+          },
+        })
+      ).json();
+      const path = 'schedule/' + id + '/invitation';
+      const input = { action: 'video', version: 1, room };
+      await api('POST', path, cookie, { ...input, room: 'https://outra.example.org/x' }, 400);
+      const { invitation } = (await api('POST', path, cookie, input)).json();
+      const view = { invitation, action: 'view' };
+      expect((await api('POST', 'reservation', undefined, view)).json().video.room).toBe(
+        delay === 5 ? room : null,
+      );
+      await api('POST', path, cookie, { action: 'revoke', version: 2 });
+      await api('POST', 'reservation', undefined, view, 404);
+      expect((await api('GET', 'audit', cookie)).body).not.toContain(room);
+    }
   }, 15000);
 
   test('expira por estação, ignora consultas automáticas e audita uma só vez', async () => {
