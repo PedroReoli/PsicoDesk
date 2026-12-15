@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Healthly · Portal do paciente</title>
+    <link rel="stylesheet" href="patient.css" />
+    <script type="module" src="patient.js"></script>
+  </head>
+  <body>
+    <header><strong>Healthly</strong> Portal do paciente</header>
+    <main>
+      <form id="login">
+        <h1>Meu cuidado</h1>
+        <p>
+          No primeiro acesso, use o código de ativação enviado pela clínica e crie sua senha. Guarde
+          o identificador para os próximos acessos.
+        </p>
+        <label
+          >Identificador da conta<input name="account" required autocomplete="username"
+        /></label>
+        <label
+          >Senha de pelo menos 12 caracteres<input
+            type="password"
+            name="password"
+            required
+            minlength="12"
+            maxlength="128"
+            autocomplete="current-password"
+        /></label>
+        <label
+          >Código de ativação (só no primeiro acesso)<input
+            type="password"
+            name="activation"
+            autocomplete="one-time-code"
+        /></label>
+        <button>Entrar</button>
+        <p>Perdeu sua senha? Peça à clínica uma nova ativação.</p>
+      </form>
+      <div id="info" role="status"></div>
+      <nav aria-label="Área do paciente"></nav>
+      <section id="view" aria-live="polite"></section>
+    </main>
+  </body>
+</html>

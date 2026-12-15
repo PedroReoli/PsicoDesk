@@ -2,6 +2,9 @@ import { readFile } from 'node:fs/promises';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { researchInput, researchQuery, reviewQuery } from './research.js';
+import { tissInput } from './tiss.js';
+import { manageAccess, patientLogin, patientAction } from './patient.js';
+import { signInput } from './signature.js';
 import { digest } from './crypto.js';
 import { errors } from '../domain/errors.js';
 import {
@@ -63,6 +66,9 @@ export function clinicRoutes(
     }
 
     const assets = [
+      ['paciente', 'patient.html', 'text/html; charset=utf-8'],
+      ['patient.js', 'patient.js', 'text/javascript; charset=utf-8'],
+      ['patient.css', 'patient.css', 'text/css; charset=utf-8'],
       ['reserva', 'reservation.html', 'text/html; charset=utf-8'],
       ['reservation.js', 'reservation.js', 'text/javascript; charset=utf-8'],
       ['', 'index.html', 'text/html; charset=utf-8'],
@@ -156,6 +162,56 @@ export function clinicRoutes(
               reservationInvite.parse(request.body),
             ),
           ),
+        );
+        api.get('/patient/inbox', (request) =>
+          authorized(request, false, (db, actor) => service.portal.inbox(db, actor)),
+        );
+        api.post('/rnds/preflight', authLimit, (request) =>
+          authorized(request, false, (db, actor) => service.checkBundle(db, actor, request.body)),
+        );
+        api.post('/billing/:id/tiss', authLimit, (request) =>
+          authorized(request, true, (db, actor) =>
+            service.tiss(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              tissInput.parse(request.body),
+            ),
+          ),
+        );
+        api.post('/patients/:id/portal', authLimit, (request) =>
+          authorized(request, true, (db, actor) =>
+            service.portal.manage(
+              db,
+              actor,
+              resource.parse(request.params).id,
+              manageAccess.parse(request.body),
+            ),
+          ),
+        );
+        api.post('/patients/:id/care-reports/:reportId/signature', authLimit, (request) =>
+          authorized(request, true, (db, actor) => {
+            const params = resource.extend({ reportId: id }).parse(request.params);
+            return service.signReport(
+              db,
+              actor,
+              params.id,
+              params.reportId,
+              signInput.parse(request.body),
+            );
+          }),
+        );
+        api.post('/patient/login', authLimit, (request) =>
+          service.portal.login(patientLogin.parse(request.body)),
+        );
+        api.post(
+          '/patient/session',
+          { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+          (request) =>
+            service.portal.run(
+              /^Bearer ([a-f0-9]{48})$/.exec(request.headers.authorization ?? '')?.[1] ?? '',
+              patientAction.parse(request.body),
+            ),
         );
         api.post('/reservation', authLimit, async (request) =>
           service.reservationResponse(reservationResponse.parse(request.body)),

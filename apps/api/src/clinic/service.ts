@@ -6,6 +6,10 @@ import {
   type reviewQuery,
   type reviewItem,
 } from './research.js';
+import { inspectBundle } from './rnds.js';
+import { consultationXML, type tissInput } from './tiss.js';
+import { PatientPortal } from './patient.js';
+import { verifyCMS, type signInput } from './signature.js';
 import { goalState } from './care-goals.js';
 import { examState } from './exam.js';
 import { referralState } from './referral.js';
@@ -162,14 +166,17 @@ const followContext = (clinic: string, patient: string, id: string) =>
   [clinic, 'follow-up', patient, id].join('/');
 export class ClinicService {
   private readonly cipher: ClinicCipher;
+  readonly portal: PatientPortal;
   readonly mfa: ClinicMfa;
 
   constructor(
     private readonly database: PostgresDatabase,
     key: string,
     private readonly videoOrigin?: string,
+    private readonly pins: Record<string, string> = {},
   ) {
     this.cipher = new ClinicCipher(key);
+    this.portal = new PatientPortal(database, this.cipher);
     this.mfa = new ClinicMfa(this.cipher, audit);
   }
 
@@ -1961,6 +1968,88 @@ export class ClinicService {
       throw errors.conflict(
         'A identificação mudou. Crie uma nova versão antes de revisar ou imprimir.',
       );
+  }
+
+  async checkBundle(db: PoolClient, actor: Actor, bundle: unknown) {
+    requireOwner(actor);
+    const result = inspectBundle(bundle);
+    await audit(db, actor, 'clinic.rnds.checked', 'bundle');
+    return result;
+  }
+  async tiss(db: PoolClient, actor: Actor, id: string, input: z.infer<typeof tissInput>) {
+    requireAccess(actor, 'billing', 'write');
+    const entry = await lookup(db, actor.clinicId, 'billing', id);
+    await checkLink(db, actor, 'billing', entry.patient_id);
+    const data = schemas.billing.parse(this.decrypt(actor.clinicId, entry));
+    if (entry.version !== input.version || data.status === 'cancelled')
+      throw errors.conflict('Confira a versão e a situação da cobrança.');
+    const xml = consultationXML(input, data.amount);
+    await this.auditPatients(db, actor, 'clinic.tiss.exported', 'billing', id, [entry.patient_id]);
+    return { xml, sha256: digest(xml) };
+  }
+  async signReport(
+    db: PoolClient,
+    actor: Actor,
+    p: string,
+    id: string,
+    input: z.infer<typeof signInput>,
+  ) {
+    await this.checkReportAccess(db, actor, p, true);
+    const c = actor.clinicId;
+    await this.auditPatients(db, actor, 'clinic.signature.' + input.action, 'report', id, [p]);
+    if (input.action === 'withdraw') {
+      const result = await db.query(
+        'UPDATE clinic_signed_reports SET withdrawn_at=now() WHERE clinic_id=$1 AND author_id=$2 AND patient_id=$3 AND report_id=$4 AND withdrawn_at IS NULL',
+        [c, actor.id, p, id],
+      );
+      if (!result.rowCount) throw errors.notFound();
+      return { withdrawn: true };
+    }
+    const { data, createdAt } = await this.currentReport(db, actor, p, id);
+    if (data.action !== 'review') throw errors.conflict('Revise o documento antes da assinatura.');
+    await this.checkReportIdentity(db, actor, p, data);
+    const recipient = (data.draft as { recipient: string }).recipient;
+    if (
+      recipient.trim().toLocaleLowerCase('pt-BR') !==
+      String(data.patient).trim().toLocaleLowerCase('pt-BR')
+    )
+      throw errors.conflict(
+        'Para liberar no portal, o destinatário deve ser o nome do paciente neste relatório.',
+      );
+    const document = JSON.stringify(
+      {
+        format: 'healthly-report-v1',
+        clinic: c,
+        id,
+        reviewedAt: createdAt,
+        author: data.author,
+        patient: data.patient,
+        birthDate: data.birthDate,
+        version: data.version,
+        draft: data.draft,
+      },
+      null,
+      2,
+    );
+    if (input.action === 'prepare') return { document, sha256: digest(document) };
+    if (input.action !== 'publish') throw errors.badRequest('Ação inválida.');
+    const fingerprint = await verifyCMS(document, input.signature, this.pins[c + '/' + actor.id]);
+    const result = await db.query(
+      'INSERT INTO clinic_signed_reports(clinic_id,patient_id,author_id,report_id,ciphertext) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING',
+      [
+        c,
+        p,
+        actor.id,
+        id,
+        this.cipher.seal([c, p, 'signed', id].join('/'), {
+          document,
+          signature: input.signature,
+          fingerprint,
+        }),
+      ],
+    );
+    if (!result.rowCount) throw errors.conflict('Versão já assinada. Crie uma nova versão.');
+    return { fingerprint };
   }
 
   async printReport(db: PoolClient, actor: Actor, patientId: string, id: string) {
