@@ -6,6 +6,7 @@ mod documents;
 mod finance;
 pub mod follow_ups;
 pub mod groups;
+mod nursing;
 pub mod observations;
 mod patients;
 mod recovery;

@@ -125,3 +125,25 @@ pub fn update_user_status(
     .map_err(CommandError::from)?;
     Ok(user)
 }
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn set_nursing_category(
+    state: State<'_, AppState>,
+    session_token: String,
+    user_id: String,
+    expected: String,
+    category: String,
+) -> CommandResult<()> {
+    let principal = authenticate(&state, &session_token).map_err(CommandError::from)?;
+    require(&principal, Permission::ManageUsers).map_err(CommandError::from)?;
+    let db = state
+        .database
+        .lock()
+        .map_err(|_| CommandError::from(AppError::Internal("database lock poisoned".into())))?;
+    db.set_nursing_category(&principal.user_id, &user_id, &expected, &category)
+        .map_err(CommandError::from)?;
+    state
+        .sessions
+        .revoke_user(&user_id)
+        .map_err(CommandError::from)
+}

@@ -1757,3 +1757,99 @@ fn rehabilitation_reports_follow_the_current_discipline() {
         save(area).unwrap();
     }
 }
+
+#[test]
+fn nursing_profile_preserves_identity_and_limits_template_headings() {
+    let (_dir, db, user, other, patient) = linked_pair();
+    let owner = db
+        .list_users()
+        .unwrap()
+        .into_iter()
+        .find(|u| matches!(u.role, Role::Owner))
+        .unwrap();
+    let legacy = "Enfermagem · Coren fictício";
+    let nurse = "Enfermagem (enfermeiro)";
+    let tech = "Enfermagem (técnico)";
+    db.connection
+        .execute(
+            "UPDATE users SET professional_registration=?1 WHERE id=?2",
+            rusqlite::params![legacy, user.id],
+        )
+        .unwrap();
+    let save = |title: &str| {
+        db.insert_clinical_record(
+            &patient.id,
+            &user.id,
+            None,
+            &format!("{title}\n\nRegistro fictício"),
+            None,
+        )
+    };
+    assert!(save("Processo de enfermagem").is_err());
+    assert!(db
+        .set_nursing_category(&other.id, &user.id, legacy, nurse)
+        .is_err());
+    assert!(db
+        .set_nursing_category(&owner.id, &other.id, legacy, nurse)
+        .is_err());
+    db.set_nursing_category(&owner.id, &user.id, legacy, nurse)
+        .unwrap();
+    save("Consulta de enfermagem").unwrap();
+    assert!(db
+        .set_nursing_category(&owner.id, &user.id, legacy, tech)
+        .is_err());
+    db.set_nursing_category(
+        &owner.id,
+        &user.id,
+        "Enfermagem (enfermeiro) · Coren fictício",
+        tech,
+    )
+    .unwrap();
+    assert!(save("Evolução de enfermagem").is_err());
+    save("Checagem de cuidados sob supervisão").unwrap();
+    let count: i64 = db
+        .connection
+        .query_row(
+            "SELECT count(*) FROM audit_events
+         WHERE action='user.nursing_category' AND metadata_json NOT LIKE '%Coren%'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(count, 2);
+    assert_eq!(db.list_clinical_records(&patient.id).unwrap().len(), 2);
+}
+
+#[test]
+fn nursing_category_rolls_back_when_auditing_fails() {
+    let (_dir, db, user, _, _) = linked_pair();
+    let owner = db
+        .list_users()
+        .unwrap()
+        .into_iter()
+        .find(|u| matches!(u.role, Role::Owner))
+        .unwrap();
+    let original = "Enfermagem · Coren de teste";
+    db.connection
+        .execute(
+            "UPDATE users SET professional_registration=?1 WHERE id=?2",
+            rusqlite::params![original, user.id],
+        )
+        .unwrap();
+    db.connection
+        .execute_batch(
+            "CREATE TEMP TRIGGER fail_category_audit BEFORE INSERT ON audit_events
+      WHEN NEW.action='user.nursing_category' BEGIN SELECT RAISE(ABORT,'audit unavailable'); END;",
+        )
+        .unwrap();
+    assert!(db
+        .set_nursing_category(&owner.id, &user.id, original, "Enfermagem (auxiliar)")
+        .is_err());
+    let current = db
+        .list_users()
+        .unwrap()
+        .into_iter()
+        .find(|u| u.id == user.id)
+        .unwrap();
+    assert_eq!(current.professional_registration.as_deref(), Some(original));
+}

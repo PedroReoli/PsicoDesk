@@ -42,6 +42,7 @@ pub fn run() {
             commands::users::list_users,
             commands::users::create_user,
             commands::users::update_user_status,
+            commands::users::set_nursing_category,
             commands::patients::list_patients,
             commands::patients::patient_care_team,
             commands::patients::update_patient_care_team,

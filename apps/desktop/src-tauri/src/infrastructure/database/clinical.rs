@@ -110,6 +110,9 @@ impl Database {
         body: &str,
         amendment_of: Option<&str>,
     ) -> Result<ClinicalRecord, AppError> {
+        if amendment_of.is_none() {
+            self.check_nursing_template(author_id, body)?;
+        }
         if let Some(original_id) = amendment_of {
             let original_patient: Option<String> = self
                 .connection
