@@ -328,6 +328,32 @@ function requestContent(key: string, input: z.ZodType) {
             },
           },
         },
+        nutricao: {
+          summary: 'Reavaliação com antropometria parcial e manutenção do plano',
+          value: {
+            ...base,
+            requestId: '90000000-0000-4000-8000-000000000001',
+            template: 'Reavaliação nutricional',
+            fields: {
+              'Período, metas e plano anterior': 'Revisão fictícia do primeiro mês',
+              'Consumo, adesão, tolerância e dificuldades': 'Relato fictício de acompanhamento',
+              'Mudanças clínicas, medicamentos e resposta às intervenções':
+                'Informações sintéticas',
+              Antropometria: 'Parcial',
+              'Peso, estatura, IMC e outras medidas com data, método e unidades':
+                'Peso fictício de 60 kg em balança de teste em 01/02/2025',
+              'Limitações da antropometria e providências': 'Estatura pendente de conferência',
+              'Exame físico, indicadores clínicos e laboratoriais e limitações':
+                'Exames de teste pendentes',
+              'Hipótese ou diagnóstico nutricional e protocolo de referência':
+                'Avaliação profissional de teste',
+              'Conduta dietética': 'Manter plano',
+              'Referência do plano mantido e justificativa':
+                'Plano fictício versão 1, objetivos em revisão',
+              'Orientações, metas e prazo de reavaliação': 'Retorno fictício no mês seguinte',
+            },
+          },
+        },
         psicoterapia: {
           summary: 'Sessão remota interrompida com articulação pendente',
           value: {
