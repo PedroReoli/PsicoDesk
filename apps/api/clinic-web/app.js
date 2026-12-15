@@ -1195,13 +1195,21 @@ async function teamPage(area) {
       );
     if (me.owner) {
       const details = el('details');
-      details.append(el('summary', 'Identificação profissional'));
+      details.append(
+        el('summary', 'Identificação profissional'),
+        el('small', 'Para Enfermagem, confira a categoria e o registro no Coren antes de salvar.'),
+      );
       form(
         details,
         [
           field('discipline', 'Área de atuação', 'select', true, [
             ['', 'Selecione'],
-            ...disciplines.map((name) => [name, name]),
+            ...disciplines
+              .filter((name) => name !== 'Enfermagem' || person.discipline === 'Enfermagem')
+              .map((name) => [
+                name,
+                name === 'Enfermagem' ? 'Enfermagem (categoria pendente)' : name,
+              ]),
           ]),
           field('registration', 'Conselho, UF e número ou qualificação de origem'),
           field('specialty', 'Especialidade e RQE, quando aplicável', 'text', false),

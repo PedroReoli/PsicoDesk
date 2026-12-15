@@ -1,3 +1,4 @@
+export const nursingCategories: readonly string[];
 export const disciplines: readonly string[];
 export function careEditor(
   container: HTMLElement,

@@ -1,5 +1,11 @@
 import { chartIssue, odontogram } from './odontogram.js';
 // Both clients persist the same readable representation in the encrypted record body.
+export const nursingCategories = [
+  'Enfermagem (enfermeiro)',
+  'Enfermagem (técnico)',
+  'Enfermagem (auxiliar)',
+];
+const [nurse, ...supervised] = nursingCategories;
 export const disciplines = [
   'Psicologia',
   'Medicina',
@@ -8,6 +14,7 @@ export const disciplines = [
   'Psicoterapia',
   'Nutrição',
   'Enfermagem',
+  ...nursingCategories,
   'Fisioterapia',
   'Terapia ocupacional',
   'Odontologia',
@@ -436,6 +443,83 @@ const dentalVisits = [
     required('Contato, providências e continuidade'),
   ]),
 ];
+const nurseVisits = [
+  guided('Consulta de enfermagem', [
+    platform,
+    home,
+    required('Demanda e informações subjetivas'),
+    required('Exame, observações e medidas com unidades'),
+    required('Diagnósticos de enfermagem e prioridades'),
+    required('Resultados esperados e critérios de avaliação'),
+    required('Prescrição de enfermagem e responsáveis'),
+    choice('Implementação nesta consulta', ['Realizada', 'Parcial', 'Programada']),
+    conditional(
+      'Cuidados realizados e resposta',
+      'Implementação nesta consulta',
+      'Realizada',
+      'Parcial',
+    ),
+    conditional(
+      'Pendências, responsáveis e prazo',
+      'Implementação nesta consulta',
+      'Parcial',
+      'Programada',
+    ),
+    required('Evolução, avaliação dos resultados e revisão do plano'),
+    instructions,
+  ]),
+  guided('Evolução de enfermagem', [
+    platform,
+    home,
+    required('Avaliação atual e referência ao plano'),
+    required('Resultados observados em relação às metas'),
+    choice('Revisão do plano', ['Manter', 'Alterar', 'Encerrar']),
+    conditional(
+      'Diagnósticos revistos, resultados e nova prescrição de enfermagem',
+      'Revisão do plano',
+      'Alterar',
+    ),
+    conditional('Motivo do encerramento e continuidade do cuidado', 'Revisão do plano', 'Encerrar'),
+    required('Orientações, comunicação e próximos passos'),
+  ]),
+];
+const checking = [
+  required('Referência da prescrição e cuidado previsto'),
+  choice('Execução do cuidado', ['Realizado', 'Parcial', 'Não realizado', 'Recusado']),
+  conditional(
+    'Horário, cuidado executado e resposta',
+    'Execução do cuidado',
+    'Realizado',
+    'Parcial',
+  ),
+  conditional(
+    'Motivo, comunicação e providências',
+    'Execução do cuidado',
+    'Parcial',
+    'Não realizado',
+    'Recusado',
+  ),
+  choice('Intercorrências', ['Não observadas', 'Registradas']),
+  conditional('Descrição da intercorrência, horário e conduta', 'Intercorrências', 'Registradas'),
+  required('Pendências e continuidade do cuidado'),
+];
+const supervisedVisits = [
+  guided('Checagem de cuidados sob supervisão', [
+    platform,
+    home,
+    required('Enfermeiro supervisor e referência da orientação'),
+    ...checking,
+  ]),
+  guided('Anotação de enfermagem sob supervisão', [
+    platform,
+    home,
+    required('Enfermeiro supervisor e referência da orientação'),
+    required('Observações, horários e medidas com unidades'),
+    required('Cuidados, resposta e intercorrências observadas'),
+    required('Comunicação ao enfermeiro e pendências'),
+  ]),
+];
+const nurseCheck = guided('Checagem de cuidados pelo enfermeiro', [platform, home, ...checking]);
 const rulesByTitle = new Map(
   [
     ...speechVisits,
@@ -444,6 +528,9 @@ const rulesByTitle = new Map(
     ...psychiatryVisits,
     ...rehabilitationVisits,
     ...dentalVisits,
+    ...nurseVisits,
+    nurseCheck,
+    ...supervisedVisits,
   ].map(({ title, rules }) => [title, rules]),
 );
 function applies(rule, modality, fields) {
@@ -582,9 +669,11 @@ const templates = [
       'Orientações e retorno',
     ],
   ],
+  ...[...nurseVisits, nurseCheck].map(({ title, fields }) => [title, [nurse], fields]),
+  ...supervisedVisits.map(({ title, fields }) => [title, supervised, fields]),
   [
     'Processo de enfermagem',
-    ['Enfermagem'],
+    [nurse],
     [
       'Avaliação de enfermagem',
       'Diagnósticos do enfermeiro',
@@ -595,7 +684,7 @@ const templates = [
   ],
   [
     'Anotação de enfermagem',
-    ['Enfermagem'],
+    ['Enfermagem', nurse],
     [
       'Observações e sinais vitais com unidades',
       'Cuidados executados e checagem',
@@ -646,7 +735,7 @@ const templates = [
   ],
   [
     'Conciliação de medicamentos',
-    ['Farmácia', ...medical, 'Enfermagem'],
+    ['Farmácia', ...medical, nurse],
     [
       'Fontes e transição do cuidado',
       'Medicamentos, doses, vias e horários informados',
@@ -932,6 +1021,12 @@ export function careEditor(container, discipline, author) {
     if (rules)
       help.textContent +=
         ' Preencha os campos com *. As opções selecionadas podem revelar outros campos obrigatórios.';
+    if (discipline === 'Enfermagem')
+      help.textContent +=
+        ' A categoria ainda não foi definida. Solicite a atualização do perfil para acessar os modelos da categoria.';
+    if (supervised.includes(discipline))
+      help.textContent +=
+        ' Identifique o enfermeiro supervisor. A anotação não confirma a revisão ou assinatura do supervisor.';
     if (rehabilitationVisits.some((item) => item.title === title))
       help.textContent +=
         ' Confira o CREFITO do responsável. Em estágio, registre a supervisão e providencie as assinaturas externas. Use Medidas para comparar resultados e Metas para acompanhar o plano.';
