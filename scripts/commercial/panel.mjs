@@ -1,5 +1,14 @@
 const money = (c) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(c / 100);
+function receipt(i, today) {
+  const labels = {
+    disputed: 'Em disputa',
+    refunded: 'Estorno total ou parcial',
+    review: 'Conferir na Stripe',
+  };
+  if (labels[i.reconciliation]) return '<em>' + labels[i.reconciliation] + '</em>';
+  return i.paid ? 'Recebida em ' + date(i.paid) : i.due < today ? '<em>Vencida</em>' : 'Em aberto';
+}
 const date = (d) => d.split('-').reverse().join('/');
 function escape(value) {
   return String(value)
@@ -40,7 +49,7 @@ export function panel(accounts, invoices, today = new Date().toISOString().slice
        const late = rows.some((i) => !i.paid && i.due < today);
        return `<details ${late ? 'open' : ''}><summary>${escape(a.id)} · ${escape(a.plan)} · ${money(a.cents)} / mês · ${a.stopped ? 'Encerrada' : a.start > today ? 'Agendada' : 'Ativa'} ${late ? '<em>Em atraso</em>' : ''}</summary>
  <p>Início em ${date(a.start)}${a.stopped ? ' · encerrada em ' + date(a.stopped) : ''}</p>
- <ul>${rows.map((i) => `<li>${date(i.due)} · ${money(i.cents)} · ${i.paid ? 'Recebida em ' + date(i.paid) : i.due < today ? '<em>Vencida</em>' : 'Em aberto'}<code>${escape(i.id)}</code></li>`).join('') || '<li>Sem mensalidades geradas.</li>'}</ul></details>`;
+ <ul>${rows.map((i) => `<li>${date(i.due)} · ${money(i.cents)} · ${receipt(i, today)}<code>${escape(i.id)}</code></li>`).join('') || '<li>Sem mensalidades geradas.</li>'}</ul></details>`;
      })
      .join('') || '<p>Nenhuma assinatura cadastrada.</p>'
  }</html>`;

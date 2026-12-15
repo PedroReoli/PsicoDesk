@@ -152,7 +152,42 @@ test('Stripe reutiliza checkout, concilia uma vez e separa contratos de teste', 
         ],
       },
     };
+    const charge = {
+      payment_intent: 'pi_demo',
+      customer: 'cus_demo',
+      livemode: false,
+      currency: 'brl',
+      amount_captured: 9900,
+      paid: true,
+      refunded: false,
+      amount_refunded: 0,
+      disputed: false,
+    };
     const client = {
+      invoicePayments: {
+        list: async ({ invoice, status }) => ({
+          data: [
+            {
+              invoice,
+              status,
+              amount_paid: 9900,
+              currency: 'brl',
+              livemode: false,
+              payment: { type: 'payment_intent', payment_intent: 'pi_demo' },
+            },
+          ],
+          has_more: false,
+        }),
+      },
+      paymentIntents: {
+        retrieve: async (id) => ({
+          id,
+          customer: 'cus_demo',
+          livemode: false,
+          status: 'succeeded',
+          latest_charge: charge,
+        }),
+      },
       checkout: {
         sessions: {
           create: async (input, opts) => {
@@ -203,9 +238,57 @@ test('Stripe reutiliza checkout, concilia uma vez e separa contratos de teste', 
     assert.equal(db.generate(), 0);
     assert.equal(db.invoices().length, 1);
     assert.equal(db.invoices()[0].paid, '2028-01-10');
+    assert.equal(db.invoices()[0].reconciliation, 'verified');
+    charge.amount_refunded = 100;
+    assert.equal(await stripe.sync(id), 0);
+    assert.equal(db.invoices()[0].reconciliation, 'refunded');
+    const { panel } = await import('./panel.mjs');
+    assert.match(panel(db.accounts(), db.invoices()), /Estorno total ou parcial/);
+    charge.disputed = true;
+    await stripe.sync(id);
+    assert.equal(db.invoices()[0].reconciliation, 'disputed');
+    charge.customer = 'different';
+    await stripe.sync(id);
+    assert.equal(db.invoices()[0].reconciliation, 'review');
     assert.throws(() => db.stop(id));
     assert.throws(() => db.license(id, 'pc01', generateKeyPairSync('ed25519').privateKey));
     await assert.rejects(provider(db, client, true, 'https://example.org').sync(id));
+  } finally {
+    db.close();
+  }
+});
+
+test('licença Stripe exige a confirmação mais recente da competência vigente', () => {
+  const db = ledger(':memory:', '2028-01-10');
+  try {
+    const key = generateKeyPairSync('ed25519').privateKey;
+    const account = db.stripeBegin('demo', 'premium', 9900, true);
+    db.stripeCheckout('demo', account.attempt, 'cs_demo');
+    const sync = (reconciliation) =>
+      db.stripeSync(
+        'demo',
+        'cs_demo',
+        'sub_demo',
+        'active',
+        reconciliation
+          ? [
+              {
+                id: 'in_demo',
+                due: '2028-01-10',
+                until: '2028-02-10',
+                paid: '2028-01-10',
+                reconciliation,
+              },
+            ]
+          : [],
+      );
+    const issue = () => db.license('demo', 'pc01', key);
+    for (const state of ['refunded', 'review', 'disputed', null]) {
+      sync('verified');
+      assert.ok(issue().signature);
+      sync(state);
+      assert.throws(issue, /período atual pago/);
+    }
   } finally {
     db.close();
   }

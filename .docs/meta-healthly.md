@@ -34,7 +34,9 @@ Consulte [prontidão de produção](production-readiness.md) e [limites dos docu
 - [x] Gestão comercial independente do banco clínico, mensalidades com baixa manual, painel exportável e licença de serviço assinada para ativação offline.
 - [x] Painel comercial interativo no terminal com confirmação de ações.
 - [x] Stripe Checkout mensal com criação, reuso e expiração validados na Stripe em modo de teste. Conciliação de faturas com respostas simuladas.
-- [ ] Homologar o pagamento e a renovação na Stripe, tratar estornos e gerenciar benefícios contratados.
+- [x] Conferir estornos, disputas e divergências na emissão de novas licenças, com testes simulados.
+- [x] Separar parcelas recebidas, saldo aberto e atraso no financeiro local, com prévia de quitação e verificação de valores.
+- [ ] Homologar pagamento, renovação e estorno na Stripe e gerenciar benefícios contratados.
 - [x] Confirmação online pelo paciente com escolha entre horários autorizados, proteção contra conflitos e revogação.
 - [x] Preferência de WhatsApp, prévia com envio manual e teleconsulta com sala externa do Google Meet.
 - [ ] Portal longitudinal do paciente, consulta aberta de disponibilidade, envio automático por provedor e homologação de vídeo com a clínica.

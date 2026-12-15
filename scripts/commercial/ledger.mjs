@@ -35,6 +35,7 @@ export function ledger(path, today = new Date().toISOString().slice(0, 10)) {
     CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY, plan TEXT NOT NULL, cents INTEGER NOT NULL, start TEXT NOT NULL, stopped TEXT);
     CREATE TABLE IF NOT EXISTS invoices(id TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES accounts(id), due TEXT NOT NULL, until_day TEXT NOT NULL, paid TEXT, UNIQUE(account,due));
     CREATE TABLE IF NOT EXISTS stripe_accounts(id TEXT PRIMARY KEY, plan TEXT NOT NULL,cents INTEGER NOT NULL,live INTEGER NOT NULL,attempt TEXT NOT NULL UNIQUE,checkout TEXT UNIQUE,subscription TEXT UNIQUE,status TEXT NOT NULL DEFAULT 'pending');
+    CREATE TABLE IF NOT EXISTS stripe_checks(invoice TEXT PRIMARY KEY REFERENCES invoices(id),state TEXT NOT NULL CHECK(state IN ('verified','refunded','disputed','review')));
     CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY, at TEXT DEFAULT CURRENT_TIMESTAMP, operation TEXT NOT NULL, subject TEXT NOT NULL);`);
   function transaction(operation, subject, fn) {
     db.exec('BEGIN IMMEDIATE');
@@ -143,6 +144,9 @@ export function ledger(path, today = new Date().toISOString().slice(0, 10)) {
             'INSERT INTO accounts(id,plan,cents,start) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET start=min(accounts.start,excluded.start)',
           ).run(id, a.plan, a.cents, start);
         }
+        db.prepare(
+          'DELETE FROM stripe_checks WHERE invoice IN (SELECT id FROM invoices WHERE account=?)',
+        ).run(id);
         let count = 0;
         for (const row of invoices) {
           check(day(row.due) < day(row.until), 'Competência inválida.');
@@ -152,6 +156,16 @@ export function ledger(path, today = new Date().toISOString().slice(0, 10)) {
                 'INSERT INTO invoices(id,account,due,until_day,paid) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING',
               )
               .run(row.id, id, row.due, row.until, day(row.paid)).changes,
+          );
+          check(
+            db
+              .prepare('SELECT 1 FROM invoices WHERE id=? AND account=? AND due=? AND until_day=?')
+              .get(row.id, id, row.due, row.until),
+            'Fatura divergente.',
+          );
+          db.prepare('INSERT INTO stripe_checks(invoice,state) VALUES (?,?)').run(
+            row.id,
+            row.reconciliation,
           );
         }
         if (status === 'canceled' || status === 'incomplete_expired')
@@ -201,7 +215,7 @@ export function ledger(path, today = new Date().toISOString().slice(0, 10)) {
     invoices: () =>
       db
         .prepare(
-          'SELECT i.*,a.plan,a.cents FROM invoices i JOIN accounts a ON a.id=i.account ORDER BY due DESC, account',
+          `SELECT i.*,a.plan,a.cents, CASE WHEN s.id IS NOT NULL THEN coalesce(c.state,'review') END AS reconciliation FROM invoices i JOIN accounts a ON a.id=i.account LEFT JOIN stripe_accounts s ON s.id=i.account LEFT JOIN stripe_checks c ON c.invoice=i.id ORDER BY due DESC, account`,
         )
         .all(),
     license(id, device, privateKey) {
@@ -214,7 +228,7 @@ export function ledger(path, today = new Date().toISOString().slice(0, 10)) {
         );
         const row = db
           .prepare(
-            `SELECT a.id,a.plan,i.due,i.until_day FROM accounts a JOIN invoices i ON i.account=a.id WHERE a.id=? AND i.paid IS NOT NULL AND i.due<=? AND i.until_day>? AND a.stopped IS NULL`,
+            `SELECT a.id,a.plan,i.due,i.until_day FROM accounts a JOIN invoices i ON i.account=a.id WHERE a.id=? AND i.paid IS NOT NULL AND i.due<=? AND i.until_day>? AND a.stopped IS NULL AND (NOT EXISTS (SELECT 1 FROM stripe_accounts WHERE id=a.id) OR EXISTS (SELECT 1 FROM stripe_checks WHERE invoice=i.id AND state='verified'))`,
           )
           .get(id, today, today);
         check(row, 'É preciso uma assinatura ativa com o período atual pago.');

@@ -69,6 +69,48 @@ export function provider(db, client, live, returnUrl) {
     requireValue(url.origin === 'https://checkout.stripe.com' && !url.username && !url.password);
     return url.href;
   }
+  async function paymentState(invoice) {
+    const result = await client.invoicePayments.list({
+      invoice: invoice.id,
+      status: 'paid',
+      limit: 2,
+    });
+    const paid = result.data[0];
+    if (
+      result.has_more ||
+      result.data.length !== 1 ||
+      paid.invoice !== invoice.id ||
+      paid.livemode !== live ||
+      paid.status !== 'paid' ||
+      paid.amount_paid !== invoice.amount_paid ||
+      paid.currency !== 'brl' ||
+      paid.payment?.type !== 'payment_intent' ||
+      typeof paid.payment.payment_intent !== 'string'
+    )
+      return 'review';
+    const intent = await client.paymentIntents.retrieve(paid.payment.payment_intent, {
+      expand: ['latest_charge'],
+    });
+    const charge = intent.latest_charge;
+    if (
+      intent.id !== paid.payment.payment_intent ||
+      intent.status !== 'succeeded' ||
+      intent.customer !== invoice.customer ||
+      intent.livemode !== live ||
+      charge?.payment_intent !== intent.id ||
+      charge.livemode !== live ||
+      charge.customer !== invoice.customer ||
+      charge.currency !== 'brl' ||
+      charge.amount_captured !== invoice.amount_paid ||
+      charge.paid !== true
+    )
+      return 'review';
+    if (charge.disputed === true) return 'disputed';
+    if (charge.amount_refunded > 0 || charge.refunded === true) return 'refunded';
+    return charge.disputed === false && charge.amount_refunded === 0 && charge.refunded === false
+      ? 'verified'
+      : 'review';
+  }
   async function sync(id) {
     const a = db.stripeAccount(id);
     requireValue(
@@ -114,6 +156,7 @@ export function provider(db, client, live, returnUrl) {
       );
       rows.push({
         id: invoice.id,
+        reconciliation: await paymentState(invoice),
         due: date(line.period.start),
         until: date(line.period.end),
         paid: date(invoice.status_transitions.paid_at),
@@ -140,8 +183,18 @@ export async function stripeCommand(db, command, args) {
   try {
     if (command === 'stripe-checkout' && args.length === 3)
       return console.log(await api.checkout(...args));
-    if (command === 'stripe-sincronizar' && args.length === 1)
-      return console.log('Novos recebimentos', await api.sync(args[0]));
+    if (command === 'stripe-sincronizar' && args.length === 1) {
+      console.log('Novas faturas importadas', await api.sync(args[0]));
+      const issues = db
+        .invoices()
+        .filter((i) => i.account === args[0] && i.reconciliation !== 'verified');
+      if (issues.length)
+        console.warn(
+          'Confira na Stripe as faturas com estorno, disputa ou pagamento sem confirmação.',
+          issues.length,
+        );
+      return;
+    }
     throw new Error('Consulte a ajuda comercial.');
   } catch (error) {
     if (error instanceof Stripe.errors.StripeError)
