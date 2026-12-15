@@ -49,6 +49,7 @@ try {
     }
     if (root.endsWith('clinic-web')) {
       for (const area of [
+        'Nutrição',
         'Psicoterapia',
         'Farmácia',
         'Fisioterapia',
@@ -116,6 +117,31 @@ async function checkVisit(page, discipline) {
     if (path === '/api/care/patients')
       return route.fulfill({ json: { items: [{ id: patient, name: 'Pessoa fictícia' }] } });
     if (path === '/api/session/activity') return route.fulfill({ status: 204 });
+    if (path.endsWith('/observations')) {
+      const sample = {
+        action: 'measure',
+        indicator: 'Massa corporal',
+        unit: 'kg',
+        author: 'Profissional fictício',
+        method: 'Balança de teste',
+        createdAt: '2025-01-05T12:00:00Z',
+      };
+      return route.fulfill({
+        json: {
+          items: [
+            { ...sample, id: 'a', observedOn: '2025-01-01', value: '60' },
+            { ...sample, id: 'b', observedOn: '2025-01-03', value: '59.5' },
+            { ...sample, id: 'c', observedOn: '2025-01-04', value: '60' },
+          ],
+        },
+      });
+    }
+    if (path.endsWith('/observations/comparison')) {
+      const q = new URL(route.request().url()).searchParams;
+      assert.equal(q.get('first'), 'a');
+      assert.equal(q.get('last'), 'b');
+      return route.fulfill({ json: { first: 'a', last: 'b', unit: 'kg', delta: '-0.5' } });
+    }
     if (path.endsWith('/care-summary')) return route.fulfill({ json: { entry: null } });
     if (sent && path.endsWith('/encounters') && route.request().method() === 'GET') {
       const header = { patientId: patient, author: 'Equipe de teste' };
@@ -145,13 +171,43 @@ async function checkVisit(page, discipline) {
   const click = (name) => page.getByRole('button', { name, exact: true }).click();
   await click('Prontuários');
   await page.locator('select[name=patient]').selectOption(patient);
+  const nutrition = discipline === 'Nutrição';
+  if (nutrition) {
+    await click('Medidas de acompanhamento');
+    await page.getByLabel(/^Medida final/).selectOption('b');
+    await click('Comparar medidas');
+    await page.getByText(/Diferença −0,5 kg/).waitFor();
+    assert.equal(await page.locator('.hl-measure-plot circle').count(), 3);
+    assert.deepEqual(
+      await page
+        .locator('.hl-measure-plot circle')
+        .evaluateAll((points) => points.map((p) => p.getAttribute('r'))),
+      ['7', '7', '5'],
+    );
+    await page.getByText(/01\/01\/2025 · 60 kg → 03\/01\/2025 · 59,5 kg/).waitFor();
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 720 });
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+        'Medidas · ' + width,
+      );
+    }
+    await click('Voltar ao prontuário');
+  }
   await click('Novo registro');
   const dental = discipline === 'Odontologia';
   const nurse = discipline === 'Enfermagem (enfermeiro)';
   const supervised = discipline.startsWith('Enfermagem') && !nurse;
   const pharmacy = discipline === 'Farmácia';
   const therapy = discipline === 'Psicoterapia';
-  if (therapy) {
+  if (nutrition) {
+    await page.getByLabel('Modelo clínico').selectOption('Reavaliação nutricional');
+    await page.getByLabel(/^Antropometria/).selectOption('Parcial');
+    const decision = page.getByLabel(/^Conduta dietética/);
+    await decision.selectOption('Ajustar plano');
+    await page.getByLabel(/^Necessidades, prescrição/).fill('Detalhe excluído');
+    await decision.selectOption('Manter plano');
+  } else if (therapy) {
     const select = page.getByLabel('Modelo clínico');
     assert.ok(!(await select.innerText()).includes('Laudo psicológico'));
     await select.selectOption('Evolução em psicoterapia');
@@ -243,7 +299,13 @@ async function checkVisit(page, discipline) {
       sent.body.fields.Odontograma,
       '16 | Oclusal | Exemplo permanente\n81 | Incisal | Exemplo decíduo',
     );
-  else if (therapy) {
+  else if (nutrition) {
+    assert.ok(sent.body.fields['Limitações da antropometria e providências']);
+    assert.ok(sent.body.fields['Referência do plano mantido e justificativa']);
+    assert.ok(
+      !('Necessidades, prescrição dietética e referência da versão do plano' in sent.body.fields),
+    );
+  } else if (therapy) {
     assert.equal(sent.body.modality, 'Remoto');
     assert.ok(sent.body.fields['Circunstâncias e providências de contato']);
     assert.ok(sent.body.fields['Ação combinada, responsável e prazo']);
