@@ -34,6 +34,8 @@ export async function researchBoard(
   { request, canWrite, form, el, field, button, localDate, report, feedback },
 ) {
   const today = () => localDate(new Date()).slice(0, 10);
+  const addDays = (value, days) =>
+    new Date(Date.parse(value) + days * 86400000).toISOString().slice(0, 10);
   const date = (d) => d.split('-').reverse().join('/');
   const toolbar = area.querySelector('.toolbar');
   const editor = el('div'),
@@ -84,6 +86,114 @@ export async function researchBoard(
   term.addEventListener('input', filter);
   state.addEventListener('change', filter);
   let generation = 0;
+  const agenda = el('section', undefined, 'research-agenda');
+  agenda.hidden = true;
+  filters.before(agenda);
+  const range = el('select');
+  for (const [days, label] of [
+    [0, 'Até hoje'],
+    [7, 'Próximos 7 dias'],
+    [30, 'Próximos 30 dias'],
+    [90, 'Próximos 90 dias'],
+  ])
+    range.add(new Option(label, String(days)));
+  range.value = '30';
+  const rangeLabel = el('label', 'Horizonte da agenda');
+  rangeLabel.append(range);
+  const metrics = el('div', undefined, 'research-counts');
+  metrics.setAttribute('role', 'status');
+  const cutoff = el('p');
+  const heading = el('h2', 'Conferências internas');
+  agenda.append(
+    heading,
+    rangeLabel,
+    cutoff,
+    metrics,
+    button('Voltar aos protocolos', () => load()),
+  );
+  const timing = { overdue: 'Em atraso', today: 'Hoje', upcoming: 'Próximas' };
+  function fail(error) {
+    if ([401, 403].includes(error.status)) {
+      generation++;
+      area.replaceChildren(el('p', 'Acesso à pesquisa encerrado. Abra o módulo novamente.'));
+      return;
+    }
+    report(feedback, error.message, true);
+  }
+  function reviewCard(row) {
+    const entry = el('article', undefined, 'card item research-review');
+    entry.dataset.timing = row.timing;
+    const actionsBar = el('div', undefined, 'actions');
+    actionsBar.append(button('Histórico', () => load(row.protocolId)));
+    if (canWrite)
+      actionsBar.append(
+        button(actions.check, async () => {
+          const current = ++generation;
+          try {
+            const page = await request(
+              'research?' + new URLSearchParams({ protocolId: row.protocolId }),
+            );
+            if (current !== generation || !area.isConnected) return;
+            const latest = page.items[0];
+            if (latest?.id !== row.id || latest.status !== 'approved') {
+              await reviews();
+              report(feedback, 'O protocolo mudou. Confira a agenda atualizada.', true);
+              return;
+            }
+            edit('check', latest);
+          } catch (error) {
+            if (current === generation) fail(error);
+          }
+        }),
+      );
+    entry.append(
+      el('strong', timing[row.timing] + ' · ' + date(row.reviewOn)),
+      el('h3', row.title + ' · ' + row.revision),
+      el('p', row.investigator),
+      actionsBar,
+    );
+    return entry;
+  }
+  async function reviews(after, asOf = today()) {
+    const current = ++generation;
+    const through = addDays(asOf, Number(range.value));
+    const query = new URLSearchParams({ asOf, through });
+    if (after) query.set('after', after);
+    if (!after) {
+      agenda.hidden = false;
+      filters.hidden = true;
+      items.replaceChildren();
+      metrics.replaceChildren();
+      footer.replaceChildren();
+      cutoff.textContent =
+        'Até ' +
+        date(through) +
+        ', incluindo atrasos. Estas datas são internas e não indicam validade do parecer.';
+    }
+    report(feedback, 'Consultando conferências…');
+    try {
+      const page = await request('research/reviews?' + query);
+      if (current !== generation || !area.isConnected) return;
+      metrics.replaceChildren(
+        ...Object.entries(timing).map(([key, label]) => {
+          const tile = el('div');
+          tile.dataset.timing = key;
+          tile.append(el('strong', String(page.totals[key])), el('span', label));
+          return tile;
+        }),
+      );
+      for (const row of page.items) items.append(reviewCard(row));
+      if (!items.childElementCount)
+        items.append(el('p', 'Nenhuma conferência prevista até esta data.'));
+      footer.replaceChildren();
+      if (page.next)
+        footer.append(button('Carregar mais conferências', () => reviews(page.next, asOf)));
+      report(feedback, '');
+    } catch (error) {
+      if (current === generation) fail(error);
+    }
+  }
+  range.addEventListener('change', () => reviews());
   function edit(action, row) {
     if (editor.childElementCount) {
       report(feedback, 'Salve ou feche o formulário atual antes de iniciar outro registro.', true);
@@ -126,11 +236,20 @@ export async function researchBoard(
             delete data[key];
           }
         }
-        await request('research', 'POST', data);
+        try {
+          await request('research', 'POST', data);
+        } catch (error) {
+          if ([401, 403].includes(error.status)) {
+            fail(error);
+            return;
+          }
+          throw error;
+        }
         if (!panel.isConnected) return;
         editor.replaceChildren();
         term.value = state.value = '';
-        await load();
+        if (agenda.hidden) await load();
+        else await reviews();
       },
     );
     for (const [key, , type, max] of specs) {
@@ -144,10 +263,11 @@ export async function researchBoard(
     if (row) day.min = row.event.occurredOn;
     if (['approval', 'check'].includes(action)) {
       const next = node.elements.namedItem('reviewOn');
-      next.min = day.value;
-      day.addEventListener('change', () => {
-        next.min = day.value;
-      });
+      const updateMin = () => {
+        next.min = day.value && action === 'check' ? addDays(day.value, 1) : day.value;
+      };
+      updateMin();
+      day.addEventListener('change', updateMin);
     }
     editor.replaceChildren(panel);
     day.focus();
@@ -233,16 +353,18 @@ export async function researchBoard(
         if (!page.items.length) items.append(el('p', 'Nenhum protocolo encontrado.'));
       }
       for (const row of page.items) items.append(card(row, Boolean(protocolId)));
+      agenda.hidden = true;
       filters.hidden = Boolean(protocolId);
       if (!protocolId) filter();
       footer.replaceChildren();
       if (page.next) footer.append(button('Carregar mais', () => load(protocolId, page.next)));
       report(feedback, '');
     } catch (e) {
-      if (current === generation) report(feedback, e.message, true);
+      if (current === generation) fail(e);
     }
   }
   if (canWrite) toolbar.append(button(actions.register, () => edit('register'), true));
+  toolbar.append(button('Agenda de conferências', () => reviews()));
   toolbar.append(button('Atualizar protocolos', () => load()));
   await load();
 }
