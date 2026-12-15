@@ -56,6 +56,8 @@ export const settingsService = {
   listUsers: (sessionToken: string) => invokeCommand<ManagedUser[]>('list_users', { sessionToken }),
   createUser: (sessionToken: string, input: CreateUserInput) =>
     invokeCommand<ManagedUser>('create_user', { sessionToken, input }),
+  setNursingCategory: (sessionToken: string, userId: string, expected: string, category: string) =>
+    invokeCommand<null>('set_nursing_category', { sessionToken, userId, expected, category }),
   updateUserStatus: (sessionToken: string, userId: string, status: string) =>
     invokeCommand<ManagedUser>('update_user_status', { sessionToken, userId, input: { status } }),
   getSyncConfig: (sessionToken: string) =>

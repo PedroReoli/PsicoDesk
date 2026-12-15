@@ -37,6 +37,11 @@ export function useSettings() {
     const updated = await settingsService.update(session.token, key, value);
     setSettings((current) => [...current.filter((item) => item.key !== key), updated]);
   }
+  async function setNursingCategory(userId: string, expected: string, category: string) {
+    if (!session) throw new Error('Sessão expirada.');
+    await settingsService.setNursingCategory(session.token, userId, expected, category);
+    await load();
+  }
   async function updateUserStatus(userId: string, status: 'active' | 'inactive') {
     if (!session) throw new Error('Sessão expirada.');
     const user = await settingsService.updateUserStatus(session.token, userId, status);
@@ -69,5 +74,6 @@ export function useSettings() {
     restore,
     createUser,
     updateUserStatus,
+    setNursingCategory,
   };
 }

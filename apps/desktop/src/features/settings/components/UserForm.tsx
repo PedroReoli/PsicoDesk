@@ -100,9 +100,11 @@ export function UserForm({ onSubmit }: { onSubmit: (input: CreateUserInput) => P
                 setArea(event.target.value);
               }}
             >
-              {disciplines.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
+              {disciplines
+                .filter((name) => name !== 'Enfermagem')
+                .map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
             </select>
           </label>
           <Input

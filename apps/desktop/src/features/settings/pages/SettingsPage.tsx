@@ -1,3 +1,4 @@
+import { NursingCategory } from '../components/NursingCategory';
 import { useMemo, useState } from 'react';
 import { EmptyState } from '../../../design-system/composites/EmptyState';
 import { PageHeader } from '../../../design-system/composites/PageHeader';
@@ -37,6 +38,7 @@ export default function SettingsPage() {
     restore,
     createUser,
     updateUserStatus,
+    setNursingCategory,
   } = useSettings();
   const [selected, setSelected] = useState<BackupInfo | null>(null);
   const [userPanel, setUserPanel] = useState(false);
@@ -143,6 +145,11 @@ export default function SettingsPage() {
                       <p>
                         @{user.username} · {user.professionalRegistration ?? roleLabel[user.role]}
                       </p>
+                      <NursingCategory
+                        key={user.professionalRegistration}
+                        user={user}
+                        save={setNursingCategory}
+                      />
                     </div>
                     <div className={styles.userActions}>
                       <span>{user.status === 'active' ? 'Ativo' : 'Inativo'}</span>
