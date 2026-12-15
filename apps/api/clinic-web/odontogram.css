@@ -106,3 +106,60 @@ fieldset.hl-teeth {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.hl-tooth-history {
+  background: #f5f7fc;
+  color: #18233d;
+  border: 1px solid #c3d2ff;
+  border-radius: 1rem;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.hl-tooth-history[hidden] {
+  display: none;
+}
+.hl-tooth-history summary {
+  cursor: pointer;
+  color: #293eaa;
+  font-weight: 650;
+}
+.hl-tooth-history label {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+.hl-tooth-history select {
+  font: inherit;
+  max-width: 100%;
+  padding: 0.55rem;
+  border-radius: 0.55rem;
+  color: #18233d;
+  background: white;
+  border: 1px solid #a9b7d0;
+}
+.hl-tooth-history p {
+  white-space: pre-wrap;
+  margin: 0.75rem 0;
+  line-height: 1.55;
+}
+.hl-tooth-history small {
+  display: block;
+  color: #51617e;
+  margin-top: 0.6rem;
+}
+.hl-tooth-history > section > section {
+  margin-top: 0.85rem;
+  padding: 1rem;
+  border: 1px solid #dce3f0;
+  background: white;
+  border-radius: 0.85rem;
+}
+.hl-tooth-history section section section {
+  margin-top: 0.85rem;
+  padding: 0.75rem;
+  border-left: 3px solid #92400e;
+  background: #fff7e6;
+}
+.hl-chart-slot {
+  display: contents;
+}

@@ -154,3 +154,170 @@ export function odontogram(container, label) {
   refresh();
   return output;
 }
+
+// A text match is a reference to a local chart, never a verified structured finding.
+const dentalTitles = new Set([
+  'Exame odontológico',
+  'Plano de tratamento odontológico',
+  'Evolução odontológica',
+]);
+function readChart(record) {
+  const { encounter, body } = record;
+  let title, chart;
+  if (encounter) {
+    title = encounter.template;
+    chart = encounter.fields?.Odontograma;
+  } else {
+    const sections = body.replace(/\r\n/g, '\n').split('\n\n');
+    title = sections[0];
+    if (!dentalTitles.has(title) || !sections[1]?.startsWith('Evento · ')) return;
+    const indices = sections.flatMap((section, i) =>
+      section.startsWith('Odontograma\n') ? [i] : [],
+    );
+    if (indices.length !== 1) return;
+    const position = indices[0];
+    if (
+      !['Local do registro\nDentes', 'Local do registro\nDentes e região bucal'].includes(
+        sections[position - 1],
+      )
+    )
+      return;
+    chart = sections[position].slice('Odontograma\n'.length);
+  }
+  if (!dentalTitles.has(title) || typeof chart !== 'string' || chartIssue(chart)) return;
+  return { title, chart };
+}
+function recorded(record) {
+  return (
+    'Gravado em ' +
+    new Date(record.createdAt).toLocaleString('pt-BR') +
+    ' · ' +
+    (record.authorName || 'Autor não informado')
+  );
+}
+function amendmentsOf(id, children) {
+  const visited = new Set([id]);
+  const pending = [id],
+    result = [];
+  for (const parent of pending) {
+    for (const item of children.get(parent) ?? []) {
+      if (visited.has(item.id)) continue;
+      visited.add(item.id);
+      pending.push(item.id);
+      result.push(item);
+    }
+  }
+  return result.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+}
+export function dentalHistory(container, patientId) {
+  const root = node('details');
+  root.className = 'hl-tooth-history';
+  const toggle = node('summary', 'Histórico por dente');
+  const hint = node('p');
+  const choose = node('select');
+  const label = node('label', 'Dente e quantidade de registros');
+  label.append(choose);
+  const results = node('section');
+  const count = node('small');
+  count.setAttribute('role', 'status');
+  root.append(toggle, hint, label, count, results);
+  container.replaceChildren(root);
+  root.hidden = true;
+  const seen = new Set(),
+    byTooth = new Map(),
+    children = new Map();
+
+  function render() {
+    if (!root.open) {
+      results.replaceChildren();
+      return;
+    }
+    const selected = choose.value;
+    const entries = byTooth.get(selected) ?? [];
+    count.textContent = entries.length
+      ? 'Dente ' +
+        selected +
+        ' · ' +
+        entries.length +
+        ' registro(s) por ordem de gravação, mais recentes primeiro.'
+      : '';
+    results.replaceChildren();
+    for (const { record, title, faces, note } of entries) {
+      const card = node('section');
+      const source = node('details');
+      source.append(
+        node('summary', 'Ver registro de origem'),
+        node('small', 'Registro · ' + record.id),
+        node('p', record.body),
+      );
+      card.append(node('strong', title + ' · ' + faces), node('small', recorded(record)));
+      if (record.encounter)
+        card.append(
+          node(
+            'small',
+            'Evento em ' + new Date(record.encounter.occurredAt).toLocaleString('pt-BR'),
+          ),
+        );
+      else
+        card.append(
+          node(
+            'small',
+            'Identificado no texto. Confira a data e o conteúdo no registro de origem.',
+          ),
+        );
+      card.append(node('p', note), source);
+      for (const child of amendmentsOf(record.id, children)) {
+        const amendment = node('section');
+        amendment.append(
+          node('strong', 'Adendo ao registro'),
+          node('small', recorded(child)),
+          node('p', child.body),
+        );
+        card.append(amendment);
+      }
+      results.append(card);
+    }
+  }
+  root.addEventListener('toggle', render);
+  choose.addEventListener('change', render);
+  return (records, hasMore = false) => {
+    for (const record of records) {
+      if (
+        !patientId ||
+        record.patientId !== patientId ||
+        seen.has(record.id) ||
+        typeof record.body !== 'string'
+      )
+        continue;
+      seen.add(record.id);
+      if (record.amendmentOf) {
+        if (!children.has(record.amendmentOf)) children.set(record.amendmentOf, []);
+        children.get(record.amendmentOf).push(record);
+        continue;
+      }
+      const model = readChart(record);
+      if (!model) continue;
+      for (const line of model.chart.split('\n')) {
+        const [id, faces, note] = line.split(' | ');
+        if (!byTooth.has(id)) byTooth.set(id, []);
+        byTooth.get(id).push({ record, title: model.title, faces, note });
+      }
+    }
+    root.hidden = !byTooth.size;
+    if (root.hidden) return;
+    hint.textContent =
+      (hasMore
+        ? 'Histórico parcial. Carregue registros anteriores para consultar outras datas e adendos. '
+        : '') +
+      'Inclui apenas odontogramas reconhecidos nos registros carregados, independentemente da busca por texto. Os adendos se referem ao registro inteiro. Confira a origem antes de interpretar a evolução.';
+    const previous = choose.value;
+    choose.replaceChildren();
+    for (const id of teeth) {
+      const events = byTooth.get(id);
+      if (!events) continue;
+      choose.add(new Option(id + ' · ' + events.length, id));
+    }
+    if (byTooth.has(previous)) choose.value = previous;
+    render();
+  };
+}

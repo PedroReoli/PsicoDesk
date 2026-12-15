@@ -1,3 +1,4 @@
+import { DentalHistory } from '../components/DentalHistory';
 import { ClinicalSummary } from '../components/ClinicalSummary';
 import { Groups } from '../components/Groups';
 import { Consents } from '../components/Consents';
@@ -269,6 +270,9 @@ function History({
             }}
           />
         </label>
+      )}
+      {patientId && !restricted && !loading && !error && records.length > 0 && (
+        <DentalHistory patientId={patientId} records={records} />
       )}
       {!patientId ? (
         <EmptyState
