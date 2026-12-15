@@ -47,6 +47,7 @@ try {
         if (overflow.length) process.exitCode = 1;
       }
     }
+    if (root.endsWith('clinic-web')) await checkRehabilitation(page);
     assert.deepEqual(errors, []);
     await page.close();
   }
@@ -81,4 +82,69 @@ for (const [fg, bg] of [
   const ratio = (light + 0.05) / (dark + 0.05);
   console.log(fg, bg, ratio.toFixed(2));
   assert.ok(ratio >= 4.5);
+}
+
+async function checkRehabilitation(page) {
+  const patient = '40000000-0000-4000-8000-000000000001';
+  page.setDefaultTimeout(6000);
+  let sent;
+  await page.route('https://healthly.test/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/me')
+      return route.fulfill({
+        json: {
+          id: '40000000-0000-4000-8000-000000000002',
+          name: 'Profissional fictício',
+          clinicName: 'Clínica de teste',
+          roleName: 'Reabilitação',
+          owner: false,
+          discipline: 'Fisioterapia',
+          permissions: { patients: 'read', records: 'write', careReports: 'none' },
+        },
+      });
+    if (path === '/api/care/patients')
+      return route.fulfill({ json: { items: [{ id: patient, name: 'Pessoa fictícia' }] } });
+    if (path === '/api/session/activity') return route.fulfill({ status: 204 });
+    if (path.endsWith('/care-summary')) return route.fulfill({ json: { entry: null } });
+    if (route.request().method() === 'POST') {
+      sent = { path, body: route.request().postDataJSON() };
+      return route.fulfill({ json: { id: sent.body.requestId, version: 1 } });
+    }
+    return route.fulfill({ json: { items: [] } });
+  });
+  await page.reload();
+  const click = (name) => page.getByRole('button', { name, exact: true }).click();
+  await click('Prontuários');
+  await page.locator('select[name=patient]').selectOption(patient);
+  await click('Novo registro');
+  await page.getByLabel('Modelo clínico').selectOption('Sessão de Fisioterapia');
+  await page.getByLabel('Execução da sessão').selectOption('Integral');
+  await page.getByLabel('Técnicas, recursos').fill('Detalhe excluído');
+  await page.getByLabel('Execução da sessão').selectOption('Impedida');
+  await page.getByLabel(/^Intercorrências/).selectOption('Não observadas');
+  await page.getByLabel('Participação de estagiário').selectOption('Não');
+  for (const input of await page.locator('.care textarea:required:enabled').all())
+    await input.fill('Informação sintética');
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    const excess = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    console.log('Prontuário', width, excess);
+    if (excess > 1) process.exitCode = 1;
+  }
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' && response.url().endsWith('/encounters'),
+    ),
+    click('Salvar'),
+  ]);
+  assert.equal(sent.path, '/api/patients/' + patient + '/encounters');
+  assert.equal(sent.body.fields['Execução da sessão'], 'Impedida');
+  assert.equal(JSON.stringify(sent.body).includes('Detalhe excluído'), false);
 }
