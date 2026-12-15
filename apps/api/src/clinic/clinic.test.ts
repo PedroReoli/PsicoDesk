@@ -133,6 +133,49 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     expect(JSON.stringify(events.rows)).not.toContain(patientId);
   }, 15000);
 
+  test('permite escolher apenas horários ofertados ainda livres, mantendo a duração', async () => {
+    const { owner, cookie } = await newClinic();
+    const patientId = (
+      await api('POST', 'entries/patients', cookie, { data: { name: 'Exemplo' } })
+    ).json().id;
+    const data = {
+      patientId,
+      professionalId: owner,
+      status: 'scheduled',
+      kind: 'individual',
+      startsAt: '2035-05-04T12:00:00Z',
+      endsAt: '2035-05-04T13:00:00Z',
+    };
+    const { id } = (await api('POST', 'entries/schedule', cookie, { data })).json();
+    const path = 'schedule/' + id + '/invitation';
+    const alternatives = ['2035-05-05T12:00:00.000Z', '2035-05-06T12:00:00.000Z'];
+    const { invitation } = (
+      await api('POST', path, cookie, { version: 1, action: 'issue', alternatives })
+    ).json();
+    const read = async () =>
+      (await api('POST', 'reservation', undefined, { invitation, action: 'view' })).json();
+    expect((await read()).alternatives).toHaveLength(2);
+    await api('POST', 'entries/schedule', cookie, {
+      data: { ...data, startsAt: alternatives[0], endsAt: '2035-05-05T13:00:00Z' },
+    });
+    expect((await read()).alternatives).toHaveLength(1);
+    for (const choice of [alternatives[0], '2035-05-07T12:00:00Z'])
+      await api('POST', 'reservation', undefined, { invitation, action: 'confirm', choice }, 409);
+    const result = (
+      await api('POST', 'reservation', undefined, {
+        invitation,
+        action: 'confirm',
+        choice: alternatives[1],
+      })
+    ).json();
+    expect(result).toEqual({
+      confirmed: true,
+      startsAt: alternatives[1],
+      endsAt: '2035-05-06T13:00:00.000Z',
+    });
+    await api('POST', 'entries/schedule', cookie, { data });
+  }, 15000);
+
   test('expira por estação, ignora consultas automáticas e audita uma só vez', async () => {
     const { clinicId, cookie, owner } = await newClinic();
     const second = await login(clinicId, 'titular');

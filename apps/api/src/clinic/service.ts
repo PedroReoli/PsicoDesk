@@ -837,11 +837,26 @@ export class ClinicService {
     return { id, version: (previous?.version ?? 0) + 1 };
   }
 
+  private async available(
+    db: PoolClient,
+    clinicId: string,
+    entry: Entry,
+    startsAt: string,
+    endsAt: string,
+  ) {
+    const result = await db.query(
+      `SELECT 1 FROM clinic_entries WHERE clinic_id=$1 AND id<>$2 AND occupies_slot
+    AND (professional_id=$3 OR patient_id=$4) AND starts_at<$6 AND ends_at>$5 LIMIT 1`,
+      [clinicId, entry.id, entry.professional_id, entry.patient_id, startsAt, endsAt],
+    );
+    return !result.rowCount;
+  }
+
   async reservationInvite(
     db: PoolClient,
     actor: Actor,
     id: string,
-    input: { version: number; action: 'issue' | 'revoke' },
+    input: { version: number; action: 'issue' | 'revoke'; alternatives?: string[] | undefined },
   ) {
     requireAccess(actor, 'schedule', 'write');
     const entry = await lookup(db, actor.clinicId, 'schedule', id);
@@ -853,6 +868,23 @@ export class ClinicService {
       throw errors.conflict(
         'Atualize a agenda e selecione um horário futuro ainda não confirmado.',
       );
+    const alternatives: string[] = [];
+    const duration = Date.parse(data.endsAt) - Date.parse(data.startsAt);
+    for (const value of input.alternatives ?? []) {
+      const start = new Date(value).toISOString();
+      const end = new Date(Date.parse(start) + duration).toISOString();
+      if (
+        input.action !== 'issue' ||
+        Date.parse(start) <= Date.now() ||
+        Date.parse(start) === Date.parse(data.startsAt) ||
+        alternatives.includes(start) ||
+        end.length !== 24
+      )
+        throw errors.badRequest('Escolha horários futuros distintos.');
+      if (!(await this.available(db, actor.clinicId, entry, start, end)))
+        throw errors.conflict('Uma das alternativas já está ocupada.');
+      alternatives.push(start);
+    }
     const version = entry.version + 1;
     await db.query('UPDATE clinic_entries SET version=version+1 WHERE clinic_id=$1 AND id=$2', [
       actor.clinicId,
@@ -867,6 +899,7 @@ export class ClinicService {
         clinicId: actor.clinicId,
         id,
         issuer: actor.id,
+        alternatives,
         version,
         expires,
       })
@@ -874,8 +907,19 @@ export class ClinicService {
     return { version, invitation, expiresAt: new Date(expires).toISOString() };
   }
 
-  async reservationResponse(input: { invitation: string; action: 'view' | 'confirm' }) {
-    let claim: { clinicId: string; id: string; issuer: string; version: number; expires: number };
+  async reservationResponse(input: {
+    invitation: string;
+    action: 'view' | 'confirm';
+    choice?: string | undefined;
+  }) {
+    let claim: {
+      clinicId: string;
+      id: string;
+      issuer: string;
+      version: number;
+      expires: number;
+      alternatives?: string[];
+    };
     try {
       const encrypted = Buffer.from(input.invitation, 'base64url');
       if (encrypted.toString('base64url') !== input.invitation) throw errors.notFound();
@@ -904,13 +948,35 @@ export class ClinicService {
       const data = schemas.schedule.parse(raw);
       if (data.status !== 'scheduled' || Date.parse(data.startsAt) <= Date.now())
         throw errors.notFound();
+      const alternatives: { startsAt: string; endsAt: string }[] = [];
+      const duration = Date.parse(data.endsAt) - Date.parse(data.startsAt);
+      for (const startsAt of claim.alternatives ?? []) {
+        const endsAt = new Date(Date.parse(startsAt) + duration).toISOString();
+        if (
+          Date.parse(startsAt) > Date.now() &&
+          (await this.available(db, clinicId, entry, startsAt, endsAt))
+        )
+          alternatives.push({ startsAt, endsAt });
+      }
+      const chosen = input.choice
+        ? alternatives.find((slot) => slot.startsAt === input.choice)
+        : data;
+      if (!chosen || (input.action === 'view' && input.choice))
+        throw errors.conflict('Horário indisponível. Consulte as opções novamente.');
       if (input.action === 'confirm') {
         await db.query(
-          'UPDATE clinic_entries SET ciphertext=$3,version=version+1 WHERE clinic_id=$1 AND id=$2',
+          'UPDATE clinic_entries SET ciphertext=$3,version=version+1,starts_at=$4,ends_at=$5 WHERE clinic_id=$1 AND id=$2',
           [
             clinicId,
             id,
-            this.cipher.seal(prefix(clinicId, id, 'schedule'), { ...raw, status: 'confirmed' }),
+            this.cipher.seal(prefix(clinicId, id, 'schedule'), {
+              ...raw,
+              startsAt: chosen.startsAt,
+              endsAt: chosen.endsAt,
+              status: 'confirmed',
+            }),
+            chosen.startsAt,
+            chosen.endsAt,
           ],
         );
       }
@@ -928,8 +994,9 @@ export class ClinicService {
         ],
       );
       return {
-        startsAt: data.startsAt,
-        endsAt: data.endsAt,
+        startsAt: chosen.startsAt,
+        endsAt: chosen.endsAt,
+        ...(input.action === 'view' && alternatives.length ? { alternatives } : {}),
         confirmed: input.action === 'confirm',
       };
     });

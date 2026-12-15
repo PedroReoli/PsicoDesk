@@ -558,8 +558,10 @@ export const followUpInput = z.discriminatedUnion('action', [
 export const reservationInvite = z.strictObject({
   version: z.number().int().positive(),
   action: z.enum(['issue', 'revoke']),
+  alternatives: z.array(dateTime).max(3).optional(),
 });
 export const reservationResponse = z.strictObject({
   invitation: z.string().regex(/^[A-Za-z0-9_-]{80,1024}$/),
   action: z.enum(['view', 'confirm']),
+  choice: dateTime.optional(),
 });

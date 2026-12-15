@@ -85,15 +85,23 @@ const booking = group('Confirmação de horário');
 booking(
   'POST /schedule/{id}/invitation',
   'Emitir ou revogar convite de confirmação',
-  'Exige edição de agenda e respeita o escopo profissional. Informe a versão lida. Cada ação avança a versão e invalida links anteriores. A emissão vale por até 24 horas ou até o início. Revogação devolve invitation e expiresAt nulos. Releia após 409.',
+  'Exige edição de agenda e respeita o escopo profissional. Informe a versão lida. Cada ação avança a versão e invalida links anteriores. Em alternatives ofereça até três inícios livres, com a duração original. A emissão vale por até 24 horas ou até o início. Revogação devolve invitation e expiresAt nulos. Releia após 409.',
   z.object({ version: num, invitation: str.nullable(), expiresAt: time.nullable() }),
   s.reservationInvite,
 );
 booking(
   'POST /reservation',
   'Consultar ou confirmar horário reservado',
-  'O convite enviado no corpo autoriza apenas esse horário. Use view antes de confirm. A confirmação consome o convite. Convites vencidos, usados ou alterados retornam 404. Não registre o convite em logs. Limite de 12 chamadas por minuto.',
-  z.object({ startsAt: time, endsAt: time, confirmed: bool }),
+  'Use view para consultar a reserva e as alternativas disponíveis. Em confirm, omita choice para manter o horário original ou copie o startsAt de uma alternativa. Conflito de disponibilidade retorna 409 e mantém a reserva. A confirmação consome o convite. Convites vencidos, usados ou alterados retornam 404. Não registre o convite em logs. Limite de 12 chamadas por minuto.',
+  z.object({
+    startsAt: time,
+    endsAt: time,
+    confirmed: bool,
+    alternatives: z
+      .array(z.object({ startsAt: time, endsAt: time }))
+      .max(3)
+      .optional(),
+  }),
   s.reservationResponse,
 );
 const auth = group('Acesso à clínica');
