@@ -1880,6 +1880,7 @@ fn custom_local_roles_limit_shared_access_and_retire_mobile_pairing() {
         .id;
     db.connection.execute("INSERT INTO sync_config(id,endpoint,clinic_id,device_id,trusted_server_public_key,enabled,updated_at,target_device_id,peer_signing_key_fingerprint,key_id,recipient_user_id,recipient_scope) VALUES(1,'url','clinic','desk','key',1,'now','mobile','fingerprint','key-id',?,'scope')",[&first]).unwrap();
     let mut role = LocalRole {
+        departure: None,
         id: None,
         base: Role::Receptionist,
         name: "Consulta da agenda".into(),
@@ -1940,6 +1941,11 @@ fn custom_local_roles_limit_shared_access_and_retire_mobile_pairing() {
     let mut updated = old.clone();
     updated.policy.schedule = Level::Write;
     let removed = updated.members.pop().unwrap();
+    assert!(matches!(
+        db.save_local_role(&owner, updated.clone()),
+        Err(AppError::Validation(_))
+    ));
+    updated.departure = Some(crate::infrastructure::database::local_roles::Departure::Restore);
     db.connection.execute_batch("CREATE TEMP TRIGGER reject_role_audit BEFORE INSERT ON audit_events WHEN NEW.action='local_role.saved' BEGIN SELECT RAISE(ABORT,'test'); END;").unwrap();
     assert!(db.save_local_role(&owner, updated.clone()).is_err());
     assert!(db.local_access(&removed).unwrap().is_some());
@@ -1995,4 +2001,85 @@ fn provisioning_a_restricted_account_is_atomic_and_checks_the_reviewed_version()
     ));
     assert!(db.find_user_credential("segunda").unwrap().is_none());
     assert_eq!(db.list_local_roles(&owner.id).unwrap()[0].version, 2);
+}
+
+#[test]
+fn role_transfer_moves_multiple_accounts_without_restoring_default_access() {
+    use crate::infrastructure::database::local_roles::{Departure, LocalRole};
+    let (_dir, db, _) = test_database();
+    let owner = db
+        .insert_user("Titular", "owner", "hash", &Role::Owner, None)
+        .unwrap()
+        .id;
+    let members: Vec<_> = ["rec1", "rec2", "rec3"]
+        .iter()
+        .map(|login| {
+            db.insert_user("Recepção", login, "hash", &Role::Receptionist, None)
+                .unwrap()
+                .id
+        })
+        .collect();
+    let new_role = |name: &str, base: &str, assigned: &[String]| -> LocalRole {
+        serde_json::from_value(json!({"name":name,"base":base,"version":0,"members":assigned,
+ "policy":{"patients":"none","schedule":if name=="Origem"{"write"}else{"read"},"finance":"none","records":"none","documents":"none"}})).unwrap()
+    };
+    db.save_local_role(&owner, new_role("Origem", "receptionist", &members))
+        .unwrap();
+    db.save_local_role(&owner, new_role("Destino", "receptionist", &[]))
+        .unwrap();
+    db.save_local_role(&owner, new_role("Clínico", "psychologist", &[]))
+        .unwrap();
+    let lookup = |name: &str| {
+        db.list_local_roles(&owner)
+            .unwrap()
+            .into_iter()
+            .find(|r| r.name == name)
+            .unwrap()
+    };
+    let old = lookup("Origem");
+    let dest = lookup("Destino");
+    let mut draft = old.clone();
+    draft.members = vec![members[2].clone()];
+    let transfer = |target: &LocalRole, version: i64| {
+        let mut input = draft.clone();
+        input.departure = Some(Departure::Transfer {
+            id: target.id.clone().unwrap(),
+            version,
+        });
+        db.save_local_role(&owner, input)
+    };
+    for invalid in [&old, &lookup("Clínico")] {
+        assert!(matches!(transfer(invalid, 1), Err(AppError::Conflict(_))));
+    }
+    assert!(matches!(transfer(&dest, 2), Err(AppError::Conflict(_))));
+    db.connection.execute_batch("CREATE TEMP TRIGGER reject_transfer BEFORE INSERT ON audit_events WHEN NEW.action='local_role.transferred' BEGIN SELECT RAISE(ABORT,'test'); END;").unwrap();
+    assert!(matches!(transfer(&dest, 1), Err(AppError::Database(_))));
+    assert_eq!(lookup("Origem").members, old.members);
+    assert_eq!(lookup("Destino").version, 1);
+    db.connection
+        .execute_batch("DROP TRIGGER reject_transfer")
+        .unwrap();
+    let affected = transfer(&dest, 1).unwrap();
+    assert!(members.iter().all(|id| affected.contains(id)));
+    for member in &members[..2] {
+        db.check_local_access(member, "schedule", false).unwrap();
+        assert!(matches!(
+            db.check_local_access(member, "schedule", true),
+            Err(AppError::Forbidden)
+        ));
+        assert!(matches!(
+            db.check_local_access(member, "patients", false),
+            Err(AppError::Forbidden)
+        ));
+    }
+    db.check_local_access(&members[2], "schedule", true)
+        .unwrap();
+    assert_eq!(lookup("Destino").members.len(), 2);
+    assert_eq!(lookup("Origem").version, 2);
+    assert_eq!(lookup("Destino").version, 2);
+    assert!(matches!(
+        db.save_local_role(&owner, dest),
+        Err(AppError::Conflict(_))
+    ));
+    assert_eq!(db.connection.query_row("SELECT count(*) FROM audit_events WHERE action='local_role.transferred' AND json_array_length(metadata_json,'$.members')=2",[],|r|r.get::<_,i64>(0)).unwrap(),1);
 }

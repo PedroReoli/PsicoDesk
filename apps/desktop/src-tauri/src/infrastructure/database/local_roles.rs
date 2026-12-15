@@ -93,6 +93,13 @@ pub struct LocalAccess {
     pub policy: Policy,
 }
 
+#[derive(Clone, Deserialize)]
+#[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Departure {
+    Transfer { id: String, version: i64 },
+    Restore,
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct LocalRole {
@@ -102,6 +109,8 @@ pub struct LocalRole {
     pub name: String,
     pub policy: Policy,
     pub members: Vec<String>,
+    #[serde(skip_serializing)]
+    pub departure: Option<Departure>,
 }
 
 impl Database {
@@ -252,6 +261,7 @@ impl Database {
                 policy: Policy::parse(&row.get::<_, String>(4)?, &base)?,
                 base,
                 members: users,
+                departure: None,
             });
         }
         Ok(roles)
@@ -264,10 +274,8 @@ impl Database {
         let tx = self.connection.unchecked_transaction()?;
         let conflict =
             || AppError::Conflict("Cargo ou equipe alterados. Recarregue os cargos.".into());
-        let previous = self
-            .list_local_roles(user)?
-            .into_iter()
-            .find(|r| r.id == input.id);
+        let roles = self.list_local_roles(user)?;
+        let previous = roles.iter().find(|r| r.id == input.id);
         let id = match (&input.id, &previous) {
             (None, None) if input.version == 0 => Uuid::new_v4().to_string(),
             (Some(id), Some(old)) if old.version == input.version && old.base == input.base => {
@@ -288,6 +296,58 @@ impl Database {
         tx.execute("INSERT INTO local_roles(id,name,base,version,policy_json) VALUES(?,?,?,?,?)
  ON CONFLICT(id) DO UPDATE SET name=excluded.name,version=excluded.version,policy_json=excluded.policy_json",
  params![id,name,input.base.as_str(),version,json!(input.policy).to_string()])?;
+        let retained: std::collections::HashSet<_> = input.members.iter().collect();
+        let removed: Vec<_> = previous
+            .into_iter()
+            .flat_map(|old| old.members.iter())
+            .filter(|member| !retained.contains(member))
+            .collect();
+        match (&input.departure, removed.is_empty()) {
+            (None, true) => {}
+            (Some(Departure::Restore), false) => {
+                self.insert_audit_event(
+                    Some(user),
+                    "local_role.restored",
+                    "local_role",
+                    Some(&id),
+                    "success",
+                    &json!({"members":removed,"version":version,"base":input.base}),
+                )?;
+            }
+            (
+                Some(Departure::Transfer {
+                    id: target,
+                    version: expected,
+                }),
+                false,
+            ) => {
+                let destination = roles
+                    .iter()
+                    .find(|role| {
+                        role.id.as_ref() == Some(target)
+                            && role.base == input.base
+                            && role.version == *expected
+                            && target != &id
+                    })
+                    .ok_or_else(conflict)?;
+                if tx.execute(
+                    "UPDATE local_roles SET version=version+1 WHERE id=? AND version=?",
+                    params![target, expected],
+                )? != 1
+                {
+                    return Err(conflict());
+                }
+                for member in &removed {
+                    if tx.execute("UPDATE local_role_members SET role_id=? WHERE user_id=? AND role_id=? AND EXISTS(SELECT 1 FROM users WHERE id=? AND role=?)",params![target,member,id,member,input.base.as_str()])?!=1{return Err(conflict())}
+                }
+                self.insert_audit_event(Some(user),"local_role.transferred","local_role",Some(target),"success",&json!({"source":id,"sourceVersion":version,"members":removed,"version":destination.version+1,"policy":destination.policy}))?;
+            }
+            _ => {
+                return Err(AppError::Validation(
+                    "Escolha o destino das contas removidas e confirme a mudança.".into(),
+                ))
+            }
+        }
         tx.execute("DELETE FROM local_role_members WHERE role_id=?", [&id])?;
         for member in &input.members {
             if tx.execute("INSERT OR IGNORE INTO local_role_members(user_id,role_id) SELECT id,? FROM users WHERE id=? AND role=?",params![id,member,input.base.as_str()])?!=1{return Err(conflict())}
@@ -304,7 +364,7 @@ impl Database {
         tx.commit()?;
         let mut affected = input.members;
         if let Some(old) = previous {
-            affected.extend(old.members)
+            affected.extend(old.members.iter().cloned())
         }
         affected.sort();
         affected.dedup();
