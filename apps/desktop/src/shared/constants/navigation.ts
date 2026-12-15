@@ -1,3 +1,4 @@
+import type { LocalAccess, LocalModule } from '../../features/auth/types/auth.types';
 import type { IconName } from '../../design-system/primitives/Icon';
 
 export interface NavigationItem {
@@ -66,6 +67,17 @@ const routeRoles: Record<string, NavigationRole[]> = {
   '/configuracoes': ['owner', 'admin'],
 };
 
-export function canViewNavigationItem(role: NavigationRole, path: string) {
-  return routeRoles[path]?.includes(role) ?? false;
+const localModules: Record<string, LocalModule> = {
+  '/pacientes': 'patients',
+  '/agenda': 'schedule',
+  '/prontuario': 'records',
+  '/financeiro': 'finance',
+  '/documentos': 'documents',
+};
+export function canViewNavigationItem(role: NavigationRole, path: string, localRole?: LocalAccess) {
+  if (!routeRoles[path]?.includes(role)) return false;
+  if (!localRole || path === '/dashboard') return true;
+  const module =
+    path === '/relatorios' ? (role === 'finance' ? 'finance' : 'schedule') : localModules[path];
+  return !!module && ['read', 'write'].includes(localRole.policy[module]);
 }

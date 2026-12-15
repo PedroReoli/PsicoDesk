@@ -20,7 +20,7 @@ export function Observations({
     const args = { sessionToken: session.token, patientId };
     observationBoard(root, {
       patientName,
-      canWrite: true,
+      canWrite: !session.localRole || session.localRole.policy.records === 'write',
       list: (before) => invokeCommand('list_observations', { ...args, before }),
       save: (input) => invokeCommand('record_observation', { ...args, input }),
     });

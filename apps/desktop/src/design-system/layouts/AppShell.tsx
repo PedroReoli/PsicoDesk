@@ -1,3 +1,4 @@
+import type { LocalAccess } from '../../features/auth/types/auth.types';
 import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 
@@ -10,10 +11,11 @@ import styles from './AppShell.module.css';
 interface AppShellProps {
   userDisplayName: string;
   userRole: NavigationRole;
+  localRole?: LocalAccess | undefined;
   onLogout: () => Promise<void>;
 }
 
-export function AppShell({ userDisplayName, userRole, onLogout }: AppShellProps) {
+export function AppShell({ localRole, userDisplayName, userRole, onLogout }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
 
   return (
@@ -24,13 +26,19 @@ export function AppShell({ userDisplayName, userRole, onLogout }: AppShellProps)
       <Sidebar
         collapsed={collapsed}
         userDisplayName={userDisplayName}
+        localRole={localRole}
         userRole={userRole}
         onToggle={() => {
           setCollapsed((value) => !value);
         }}
       />
       <div className={styles.workspace}>
-        <AppHeader userRole={userRole} userDisplayName={userDisplayName} onLogout={onLogout} />
+        <AppHeader
+          localRole={localRole}
+          userRole={userRole}
+          userDisplayName={userDisplayName}
+          onLogout={onLogout}
+        />
         <ContentArea>
           <Outlet />
         </ContentArea>

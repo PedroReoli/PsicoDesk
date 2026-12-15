@@ -1,3 +1,4 @@
+import { useAuthSession } from '../../auth/hooks/useAuthSession';
 import { useState } from 'react';
 import { PageHeader } from '../../../design-system/composites/PageHeader';
 import { RightPanel } from '../../../design-system/composites/RightPanel';
@@ -17,6 +18,9 @@ const statusLabel = {
   no_show: 'Faltou',
 } as const;
 export default function SchedulingPage() {
+  const { session } = useAuthSession();
+  const canWrite =
+    !!session && (!session.localRole || session.localRole.policy.schedule === 'write');
   const [reference, setReference] = useState(() => new Date());
   const [panel, setPanel] = useState(false);
   const [selected, setSelected] = useState<Appointment | null>(null);
@@ -36,6 +40,7 @@ export default function SchedulingPage() {
         description="Semana de atendimentos e conflitos validados no banco local."
         actions={
           <Button
+            disabled={!canWrite}
             onClick={() => {
               setPanel(true);
             }}
@@ -78,6 +83,7 @@ export default function SchedulingPage() {
           description="Não há atendimentos neste período."
           action={
             <Button
+              disabled={!canWrite}
               onClick={() => {
                 setPanel(true);
               }}
@@ -93,7 +99,7 @@ export default function SchedulingPage() {
               key={item.id}
               className={styles.slot}
               onClick={() => {
-                setSelected(item);
+                if (canWrite) setSelected(item);
               }}
             >
               <time dateTime={item.startsAt}>

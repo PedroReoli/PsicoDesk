@@ -11,7 +11,8 @@ const money = (value: number) =>
 export default function DashboardPage() {
   const { session } = useAuthSession();
   const role = session?.user.role;
-  const schedule = role !== undefined && role !== 'finance';
+  const schedule =
+    role !== undefined && role !== 'finance' && session?.localRole?.policy.schedule !== 'none';
   const finance = role === 'owner' || role === 'admin' || role === 'finance';
   const { data, loading, error, reload } = useDashboard();
   return (
@@ -26,7 +27,9 @@ export default function DashboardPage() {
         description={
           schedule
             ? 'Acompanhe o mês e os atendimentos de hoje.'
-            : 'Acompanhe as receitas e os valores a receber.'
+            : !finance
+              ? 'Selecione um módulo no menu para começar.'
+              : 'Acompanhe as receitas e os valores a receber.'
         }
       />
       {loading ? (
@@ -43,7 +46,9 @@ export default function DashboardPage() {
           <>
             <div className={styles.metrics}>
               {schedule && <MetricCard label="Sessões no mês" value={data.sessionsThisMonth} />}
-              {schedule && <MetricCard label="Pacientes ativos" value={data.activePatients} />}
+              {schedule && session?.localRole?.policy.patients !== 'none' && (
+                <MetricCard label="Pacientes ativos" value={data.activePatients} />
+              )}
               {finance && (
                 <MetricCard label="Receita no mês" value={money(data.revenueThisMonthMinor)} />
               )}

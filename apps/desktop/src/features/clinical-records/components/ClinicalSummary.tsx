@@ -20,7 +20,7 @@ export function ClinicalSummary({
     const args = { sessionToken: session.token, patientId };
     careSummary(root, {
       patientName,
-      canWrite: true,
+      canWrite: !session.localRole || session.localRole.policy.records === 'write',
       read: (kind, id) => invokeCommand('care_summary', { ...args, kind, id }),
       save: (input) => invokeCommand('review_summary', { ...args, input }),
     });

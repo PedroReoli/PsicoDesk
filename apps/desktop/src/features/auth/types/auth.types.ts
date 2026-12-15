@@ -10,7 +10,15 @@ export interface SessionUser {
   createdAt: string;
 }
 
+export type LocalLevel = 'none' | 'read' | 'write';
+export type LocalModule = 'patients' | 'records' | 'finance' | 'schedule' | 'documents';
+export interface LocalAccess {
+  name: string;
+  policy: Record<LocalModule, LocalLevel>;
+}
+
 export interface Session {
+  localRole?: LocalAccess;
   token: string;
   expiresAt: string;
   user: SessionUser;

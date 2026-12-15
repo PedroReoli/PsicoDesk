@@ -1,3 +1,4 @@
+import { useAuthSession } from '../../auth/hooks/useAuthSession';
 import { useMemo, useState } from 'react';
 import { PageHeader } from '../../../design-system/composites/PageHeader';
 import { RightPanel } from '../../../design-system/composites/RightPanel';
@@ -16,6 +17,9 @@ const labels = {
   cancelled: 'Cancelado',
 } as const;
 export default function FinancePage() {
+  const { session } = useAuthSession();
+  const canWrite =
+    !!session && (!session.localRole || session.localRole.policy.finance === 'write');
   const [filter, setFilter] = useState<ChargeStatus | undefined>();
   const [panel, setPanel] = useState(false);
   const [paymentCharge, setPaymentCharge] = useState<Charge | null>(null);
@@ -32,6 +36,7 @@ export default function FinancePage() {
         description="Cobranças e recebimentos sem acesso ao conteúdo clínico."
         actions={
           <Button
+            disabled={!canWrite}
             onClick={() => {
               setPanel(true);
             }}
@@ -76,6 +81,7 @@ export default function FinancePage() {
           description="Não existem cobranças para o filtro selecionado."
           action={
             <Button
+              disabled={!canWrite}
               onClick={() => {
                 setPanel(true);
               }}
@@ -109,6 +115,7 @@ export default function FinancePage() {
               </Badge>
               {charge.status !== 'paid' && charge.status !== 'cancelled' && (
                 <Button
+                  disabled={!canWrite}
                   variant="ghost"
                   onClick={() => {
                     setPaymentCharge(charge);

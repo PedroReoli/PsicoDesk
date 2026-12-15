@@ -1,3 +1,4 @@
+import { useAuthSession } from '../../auth/hooks/useAuthSession';
 import { DentalHistory } from '../components/DentalHistory';
 import { ClinicalSummary } from '../components/ClinicalSummary';
 import { Groups } from '../components/Groups';
@@ -128,6 +129,9 @@ function History({
   switchView: () => void;
   selectPatient: (value: string) => void;
 }) {
+  const { session } = useAuthSession();
+  const canWrite =
+    !!session && (!session.localRole || session.localRole.policy.records === 'write');
   const [query, setQuery] = useState('');
   const [panel, setPanel] = useState<'new' | 'amend' | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -163,7 +167,7 @@ function History({
         }
         actions={
           <Button
-            disabled={!patientId}
+            disabled={!patientId || !canWrite}
             onClick={() => {
               setPanel('new');
             }}
@@ -296,6 +300,7 @@ function History({
           }
           action={
             <Button
+              disabled={!canWrite}
               onClick={() => {
                 setPanel('new');
               }}
@@ -322,6 +327,7 @@ function History({
               <footer>
                 <span>Integridade: {record.contentHash.slice(0, 12)}…</span>
                 <Button
+                  disabled={!canWrite}
                   variant="ghost"
                   onClick={() => {
                     setSelected(record.id);

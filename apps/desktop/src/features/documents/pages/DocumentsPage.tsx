@@ -1,3 +1,4 @@
+import { useAuthSession } from '../../auth/hooks/useAuthSession';
 import { useState } from 'react';
 import { PageHeader } from '../../../design-system/composites/PageHeader';
 import { RightPanel } from '../../../design-system/composites/RightPanel';
@@ -17,6 +18,9 @@ const typeLabel = {
   other: 'Outro',
 } as const;
 export default function DocumentsPage() {
+  const { session } = useAuthSession();
+  const canWrite =
+    !!session && (!session.localRole || session.localRole.policy.documents === 'write');
   const [patientId, setPatientId] = useState('');
   const [panel, setPanel] = useState(false);
   const [exported, setExported] = useState('');
@@ -31,6 +35,7 @@ export default function DocumentsPage() {
         description="Geração local, versões identificadas e integridade verificável."
         actions={
           <Button
+            disabled={!canWrite}
             onClick={() => {
               setPanel(true);
             }}
@@ -63,6 +68,7 @@ export default function DocumentsPage() {
           description="Gere um documento para que ele apareça nesta área."
           action={
             <Button
+              disabled={!canWrite}
               onClick={() => {
                 setPanel(true);
               }}
@@ -88,10 +94,10 @@ export default function DocumentsPage() {
               {pendingExport === document.id ? (
                 <div>
                   <p>
-                    Esta cópia .txt ficará legível fora do cofre, em
-                    Documentos/Healthly/Documentos.
+                    Esta cópia .txt ficará legível fora do cofre, em Documentos/Healthly/Documentos.
                   </p>
                   <Button
+                    disabled={!canWrite}
                     onClick={() =>
                       void exportDocument(document.id).then((path) => {
                         setExported(path);
@@ -112,6 +118,7 @@ export default function DocumentsPage() {
                 </div>
               ) : (
                 <Button
+                  disabled={!canWrite}
                   variant="ghost"
                   onClick={() => {
                     setPendingExport(document.id);

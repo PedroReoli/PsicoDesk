@@ -14,7 +14,7 @@ export function Groups({ patients }: { patients: { id: string; displayName: stri
     const args = { sessionToken: session.token };
     groupBoard(root, {
       patients: patients.map((p) => [p.id, p.displayName + ' · ' + p.id.slice(0, 8)]),
-      canWrite: true,
+      canWrite: !session.localRole || session.localRole.policy.records === 'write',
       list: (before) => invokeCommand('list_groups', { ...args, before }),
       amendments: (sessionId, before) =>
         invokeCommand('list_group_amendments', { ...args, sessionId, before }),

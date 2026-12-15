@@ -7,6 +7,7 @@ export function AuthenticatedAppShell() {
   return (
     <AppShell
       userDisplayName={session?.user.displayName ?? 'Profissional'}
+      localRole={session?.localRole}
       userRole={session?.user.role ?? 'psychologist'}
       onLogout={logout}
     />

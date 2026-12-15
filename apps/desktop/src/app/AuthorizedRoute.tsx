@@ -12,7 +12,7 @@ interface AuthorizedRouteProps {
 export function AuthorizedRoute({ path, children }: AuthorizedRouteProps) {
   const { session } = useAuthSession();
 
-  if (!session || !canViewNavigationItem(session.user.role, path)) {
+  if (!session || !canViewNavigationItem(session.user.role, path, session.localRole)) {
     return <Navigate to="/dashboard" replace />;
   }
 

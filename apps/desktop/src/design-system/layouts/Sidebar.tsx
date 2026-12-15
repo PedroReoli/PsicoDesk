@@ -1,3 +1,4 @@
+import type { LocalAccess } from '../../features/auth/types/auth.types';
 import { NavLink } from 'react-router-dom';
 
 import {
@@ -17,6 +18,7 @@ interface SidebarProps {
   collapsed: boolean;
   userDisplayName: string;
   userRole: NavigationRole;
+  localRole?: LocalAccess | undefined;
   onToggle: () => void;
 }
 
@@ -34,11 +36,17 @@ function NavigationLink({ item, collapsed }: { item: NavigationItem; collapsed: 
   );
 }
 
-export function Sidebar({ collapsed, userDisplayName, userRole, onToggle }: SidebarProps) {
+export function Sidebar({
+  localRole,
+  collapsed,
+  userDisplayName,
+  userRole,
+  onToggle,
+}: SidebarProps) {
   const visibleNavigation = primaryNavigation.filter((item) =>
-    canViewNavigationItem(userRole, item.path),
+    canViewNavigationItem(userRole, item.path, localRole),
   );
-  const canViewSettings = canViewNavigationItem(userRole, settingsNavigation.path);
+  const canViewSettings = canViewNavigationItem(userRole, settingsNavigation.path, localRole);
 
   return (
     <aside className={classNames(styles.sidebar, collapsed && styles.collapsed)}>
@@ -74,15 +82,14 @@ export function Sidebar({ collapsed, userDisplayName, userRole, onToggle }: Side
             <span>
               <strong>{userDisplayName}</strong>
               <small>
-                {
+                {localRole?.name ??
                   {
                     owner: 'Titular',
                     admin: 'Administração',
                     psychologist: 'Equipe clínica',
                     receptionist: 'Recepção',
                     finance: 'Financeiro',
-                  }[userRole]
-                }
+                  }[userRole]}
               </small>
             </span>
           )}

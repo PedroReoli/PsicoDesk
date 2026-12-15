@@ -14,6 +14,8 @@ import styles from '../styles/patients.module.css';
 
 export default function PatientsPage() {
   const { session } = useAuthSession();
+  const canWrite =
+    !!session && (!session.localRole || session.localRole.policy.patients === 'write');
   const [team, setTeam] = useState<Patient | null>(null);
   const [query, setQuery] = useState('');
   const [panelOpen, setPanelOpen] = useState(false);
@@ -28,6 +30,7 @@ export default function PatientsPage() {
         description="Dados de identificação e contato, separados dos registros clínicos."
         actions={
           <Button
+            disabled={!canWrite}
             onClick={() => {
               setPanelOpen(true);
             }}
@@ -68,6 +71,7 @@ export default function PatientsPage() {
           action={
             !query && (
               <Button
+                disabled={!canWrite}
                 onClick={() => {
                   setPanelOpen(true);
                 }}
@@ -110,6 +114,7 @@ export default function PatientsPage() {
                   </Button>
                 )}
                 <Button
+                  disabled={!canWrite}
                   variant="ghost"
                   onClick={() => {
                     setEditing(patient);

@@ -16,7 +16,7 @@ export function CareReports({ patientId }: { patientId: string }) {
     const discipline = registration.includes(' · ') ? registration.split(' · ')[0] : 'Psicologia';
     reportWorkspace(root, {
       discipline: discipline ?? null,
-      canWrite: true,
+      canWrite: !session.localRole || session.localRole.policy.records === 'write',
       consents: (before) => invokeCommand('list_consents', { ...args, before }),
       list: (before) => invokeCommand('list_care_reports', { ...args, before }),
       save: (input) => invokeCommand('change_care_report', { ...args, input }),

@@ -14,7 +14,7 @@ export function Consents({ patientId, patientName }: { patientId: string; patien
     const args = { sessionToken: session.token, patientId };
     consentBoard(root, {
       patientName,
-      canWrite: true,
+      canWrite: !session.localRole || session.localRole.policy.records === 'write',
       list: (before) => invokeCommand('list_consents', { ...args, before }),
       save: (input) => invokeCommand('record_consent', { ...args, input }),
     });

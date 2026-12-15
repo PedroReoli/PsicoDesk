@@ -1,3 +1,4 @@
+import type { LocalAccess } from '../../features/auth/types/auth.types';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 
@@ -15,11 +16,12 @@ import styles from './AppHeader.module.css';
 
 interface AppHeaderProps {
   userRole: NavigationRole;
+  localRole?: LocalAccess | undefined;
   userDisplayName: string;
   onLogout: () => Promise<void>;
 }
 
-export function AppHeader({ userRole, userDisplayName, onLogout }: AppHeaderProps) {
+export function AppHeader({ localRole, userRole, userDisplayName, onLogout }: AppHeaderProps) {
   const [search, setSearch] = useState('');
   const [show, setShow] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -32,7 +34,7 @@ export function AppHeader({ userRole, userDisplayName, onLogout }: AppHeaderProp
       .toLocaleLowerCase('pt-BR');
   const matches = [...primaryNavigation, settingsNavigation].filter(
     (item) =>
-      canViewNavigationItem(userRole, item.path) &&
+      canViewNavigationItem(userRole, item.path, localRole) &&
       normalize(item.label + ' ' + item.description).includes(normalize(search.trim())),
   );
   function close() {

@@ -23,7 +23,7 @@ export function FollowUps({
     followUpBoard(root, {
       ...(patientId ? { patientId, patientName } : {}),
       userId: session.user.id,
-      canWrite: true,
+      canWrite: !session.localRole || session.localRole.policy.records === 'write',
       list: (query) => invokeCommand('list_follow_ups', { sessionToken, query }),
       team: (id) => invokeCommand('follow_up_team', { sessionToken, patientId: id }),
       save: (id, input) =>
