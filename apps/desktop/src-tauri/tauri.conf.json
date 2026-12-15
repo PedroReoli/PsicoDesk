@@ -31,7 +31,7 @@
     "targets": ["msi", "nsis"],
     "icon": ["icons/icon.ico"],
     "category": "Business",
-    "shortDescription": "Gestão clínica local para psicólogos",
+    "shortDescription": "Gestão local para clínicas multiprofissionais",
     "longDescription": "Sistema desktop offline-first para gestão segura de clínicas multiprofissionais de saúde.",
     "copyright": "Copyright Healthly contributors"
   }
