@@ -48,7 +48,14 @@ try {
       }
     }
     if (root.endsWith('clinic-web')) {
-      for (const area of ['Fisioterapia', 'Odontologia']) await checkVisit(page, area);
+      for (const area of [
+        'Fisioterapia',
+        'Odontologia',
+        'Enfermagem (enfermeiro)',
+        'Enfermagem (técnico)',
+        'Enfermagem (auxiliar)',
+      ])
+        await checkVisit(page, area);
     }
     assert.deepEqual(errors, []);
     await page.close();
@@ -138,7 +145,20 @@ async function checkVisit(page, discipline) {
   await page.locator('select[name=patient]').selectOption(patient);
   await click('Novo registro');
   const dental = discipline === 'Odontologia';
-  if (dental) {
+  const nurse = discipline === 'Enfermagem (enfermeiro)';
+  const supervised = discipline.startsWith('Enfermagem') && !nurse;
+  if (nurse) {
+    await page.getByLabel('Modelo clínico').selectOption('Consulta de enfermagem');
+    await page.getByLabel(/^Implementação nesta consulta/).selectOption('Programada');
+  } else if (supervised) {
+    const select = page.getByLabel('Modelo clínico');
+    assert.ok(!(await select.innerText()).includes('Consulta de enfermagem'));
+    await select.selectOption('Checagem de cuidados sob supervisão');
+    await page.getByLabel(/^Execução do cuidado/).selectOption('Realizado');
+    await page.getByLabel(/^Horário, cuidado/).fill('Detalhe excluído');
+    await page.getByLabel(/^Execução do cuidado/).selectOption('Recusado');
+    await page.getByLabel(/^Intercorrências/).selectOption('Não observadas');
+  } else if (dental) {
     await page.getByLabel('Modelo clínico').selectOption('Evolução odontológica');
     await page.getByLabel(/^Local do registro/).selectOption('Dentes');
     await click('Dente 16');
@@ -188,7 +208,12 @@ async function checkVisit(page, discipline) {
       sent.body.fields.Odontograma,
       '16 | Oclusal | Exemplo permanente\n81 | Incisal | Exemplo decíduo',
     );
-  else assert.equal(sent.body.fields['Execução da sessão'], 'Impedida');
+  else if (nurse) assert.ok(sent.body.fields['Pendências, responsáveis e prazo']);
+  else if (supervised) {
+    assert.ok(sent.body.fields['Enfermeiro supervisor e referência da orientação']);
+    assert.equal(sent.body.fields['Execução do cuidado'], 'Recusado');
+    assert.ok(!('Horário, cuidado executado e resposta' in sent.body.fields));
+  } else assert.equal(sent.body.fields['Execução da sessão'], 'Impedida');
   assert.equal(JSON.stringify(sent.body).includes('Detalhe excluído'), false);
   if (dental) {
     await click('Carregar todo o prontuário para consultar dentes');
