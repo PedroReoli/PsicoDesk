@@ -25,6 +25,7 @@
     "dev:desktop:web": "npm run dev --workspace @healthly/desktop",
     "openapi": "npm run build:packages && npm run build --workspace @healthly/api && node scripts/openapi.mjs",
     "ops": "node scripts/ops.mjs",
+    "comercial": "node scripts/commercial/cli.mjs",
     "doctor": "node scripts/ops.mjs doctor"
   },
   "devDependencies": {
