@@ -61,6 +61,7 @@ try {
       await checkResearch(page);
       await checkRoles(page);
       await checkInvitation(page);
+      await checkPatient(page);
     }
     assert.deepEqual(errors, []);
     await page.close();
@@ -842,4 +843,54 @@ async function checkInvitation(page) {
   const room = page.getByRole('link', { name: /Entrar na teleconsulta/ });
   assert.equal(await room.getAttribute('href'), 'https://meet.google.com/abc-defg-hij');
   assert.equal(await room.getAttribute('rel'), 'noopener noreferrer');
+}
+
+async function checkPatient(page) {
+  const messages = [];
+  await page.route('https://healthly.test/api/patient/*', async (route) => {
+    const req = route.request(),
+      body = req.postDataJSON();
+    assert.equal(req.headers()['x-healthly-clinic'], '1');
+    if (req.url().endsWith('/login')) return route.fulfill({ json: { session: 'fake' } });
+    assert.equal(req.headers().authorization, 'Bearer fake');
+    if (body.action === 'message')
+      messages.unshift({ at: '2026-01-01T00:00:00Z', team: false, text: body.text });
+    if (body.action === 'history')
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              status: 'scheduled',
+              professional: 'Profissional de teste',
+              startsAt: '2035-01-01T00:00:00Z',
+            },
+          ],
+        },
+      });
+    return route.fulfill({
+      json: { name: 'Paciente fictício', clinic: 'Clínica sintética', reports: [], messages },
+    });
+  });
+  await page.goto('https://healthly.test/patient.html');
+  await page.locator('[name=account]').fill('demo');
+  await page.locator('[name=password]').fill('apenas-sintetico');
+  const click = (name) => page.getByRole('button', { name, exact: true }).click();
+  await click('Entrar');
+  await page.getByText('Paciente fictício', { exact: true }).waitFor();
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await resize(page, width);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  }
+  await click('Agenda');
+  await click('Pedir alteração');
+  const input = page.getByRole('textbox', { name: 'Pedido à clínica' });
+  assert.match(await input.inputValue(), /alterar a consulta/);
+  await input.fill('<img src=x>');
+  await click('Enviar à clínica');
+  await page.getByText('<img src=x>', { exact: true }).waitFor();
+  assert.equal(await page.locator('img').count(), 0);
+  await click('Sair');
+  await page.getByRole('button', { name: 'Entrar' }).waitFor();
+  assert.equal(await page.locator('article').count(), 0);
+  console.log('Portal do paciente, pedido de alteração e encerramento da sessão');
 }

@@ -17,13 +17,14 @@ const password = 'somente-uma-senha-de-teste';
 describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
   let db: PostgresDatabase;
   let app: FastifyInstance;
+  const pins: Record<string, string> = {};
 
   beforeEach(async () => {
     db = new PostgresDatabase(url!);
     ({ app } = await buildDeterministicTestApp({
       production: true,
       clinic: {
-        service: new ClinicService(db, key, 'https://meet.google.com'),
+        service: new ClinicService(db, key, 'https://meet.google.com', pins),
         importer: new ClinicImport(db, key),
       },
     }));
@@ -76,6 +77,75 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     return { clinicId, owner, cookie: await login(clinicId, 'titular', code) };
   }
 
+  test('portal limita a conta ao paciente, confirma agenda e invalida a sessão', async () => {
+    const { owner, cookie } = await newClinic();
+    const create = async (name: string) =>
+      (await api('POST', 'entries/patients', cookie, { data: { name, notes: 'restrito' } })).json()
+        .id;
+    const p = await create('Pessoa titular'),
+      other = await create('Outra pessoa');
+    const path = 'patients/' + p + '/portal';
+    const charge = (
+      await api('POST', 'entries/billing', cookie, {
+        data: { patientId: p, amount: 1099, dueDate: '2030-01-01', description: 'Consulta' },
+      })
+    ).json();
+    const { tissExample } = await import('./tiss.js');
+    const guide = 'billing/' + charge.id + '/tiss';
+    expect((await api('POST', guide, cookie, tissExample)).json().xml).toContain('>10.99<');
+    await api('POST', guide, cookie, { ...tissExample, version: 2 }, 409);
+    const account = (await api('POST', path, cookie, { action: 'issue' })).json();
+    const login = { ...account, password };
+    const initial = (await api('POST', 'patient/login', undefined, login)).json().session;
+    const session = (
+      await api('POST', 'patient/login', undefined, { account: account.account, password })
+    ).json().session;
+    await api('POST', 'patient/session', undefined, { action: 'home' }, 401, 'Bearer ' + initial);
+    await api('POST', 'patient/session', cookie, { action: 'home' }, 401);
+    await api('POST', 'patient/login', undefined, login, 401);
+    const call = async (body: object, status = 200) =>
+      (await api('POST', 'patient/session', undefined, body, status, 'Bearer ' + session)).json();
+    const home = await call({ action: 'home' });
+    expect(home.name).toBe('Pessoa titular');
+    expect((await call({ action: 'history', section: 'billing' })).items[0]).toEqual({
+      amount: 1099,
+      dueDate: '2030-01-01',
+      paid: 0,
+      status: 'pending',
+    });
+    expect(JSON.stringify(home)).not.toContain('restrito');
+    const slot = async (patientId: string, h: string) =>
+      (
+        await api('POST', 'entries/schedule', cookie, {
+          data: {
+            patientId,
+            professionalId: owner,
+            status: 'scheduled',
+            kind: 'individual',
+            startsAt: '2035-05-04T' + h + ':00:00Z',
+            endsAt: '2035-05-04T' + h + ':30:00Z',
+          },
+        })
+      ).json().id;
+    const mine = await slot(p, '10'),
+      theirs = await slot(other, '12');
+    expect(
+      (await call({ action: 'history', section: 'schedule' })).items.map(
+        (i: { id: string }) => i.id,
+      ),
+    ).toEqual([mine]);
+    await call({ action: 'confirm', id: theirs, version: 1 }, 409);
+    await call({ action: 'confirm', id: mine, version: 1 });
+    await call({ action: 'confirm', id: mine, version: 1 }, 409);
+    await call({ action: 'message', text: 'Alterar horário' });
+    expect((await api('GET', 'patient/inbox', cookie)).json().items[0].id).toBe(p);
+    const reply = await api('POST', path, cookie, { action: 'reply', text: 'Em análise' });
+    expect(reply.json().messages).toHaveLength(2);
+    expect((await api('GET', 'patient/inbox', cookie)).json().items).toHaveLength(0);
+    await call({ action: 'download', id: randomUUID() }, 404);
+    await api('POST', path, cookie, { action: 'revoke' });
+    await call({ action: 'home' }, 401);
+  });
   test('convite expõe só o horário, permite revogar e confirma uma única vez', async () => {
     const { clinicId, owner, cookie } = await newClinic();
     const patientId = (
@@ -1977,6 +2047,106 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     expect((await api('GET', path, pc2)).json().items).toEqual([]);
   }, 20000);
 
+  test('relatório CMS liberado pelo autor e retirado do portal', async () => {
+    const { cookie, pc2, person, role, psychology, profileUrl } = await linkedTeam();
+    const p = (
+      await api('POST', 'entries/patients', cookie, { data: { name: 'Pessoa fictícia' } })
+    ).json().id;
+    const base = 'patients/' + p;
+    await api('PUT', base + '/links', cookie, [person.id]);
+    await api('PUT', profileUrl, cookie, {
+      discipline: 'Psicologia',
+      registration: 'CRP fictício',
+    });
+    await api('PUT', 'roles/' + role.id, cookie, {
+      ...psychology,
+      version: 1,
+      permissions: { ...psychology.permissions, careReports: 'write' },
+    });
+    const path = base + '/care-reports';
+    const draft = {
+      title: 'Laudo psicológico',
+      requester: 'Pessoa fictícia',
+      recipient: 'Pessoa fictícia',
+      purpose: 'Exemplo sintético',
+      place: 'Teste',
+      body: 'Somente para validar a assinatura.',
+      validity: 'Prazo de teste',
+    };
+    const previousId = randomUUID(),
+      id = randomUUID();
+    await api('POST', path, pc2, { action: 'draft', requestId: previousId, draft });
+    await api('POST', path, pc2, { action: 'review', requestId: id, previousId, confirmed: true });
+    const endpoint = path + '/' + id + '/signature';
+    const { document } = (await api('POST', endpoint, pc2, { action: 'prepare' })).json();
+    const { execFileSync } = await import('node:child_process');
+    const { mkdtempSync, rmSync } = await import('node:fs');
+    const { X509Certificate } = await import('node:crypto');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const cwd = mkdtempSync(join(tmpdir(), 'hl-test-'));
+    try {
+      execFileSync(
+        'openssl',
+        [
+          'req',
+          '-new',
+          '-x509',
+          '-nodes',
+          '-newkey',
+          'ec',
+          '-pkeyopt',
+          'ec_paramgen_curve:P-256',
+          '-addext',
+          'basicConstraints=CA:FALSE',
+          '-subj',
+          '/CN=Teste',
+          '-keyout',
+          'key',
+          '-out',
+          'cert',
+        ],
+        { cwd, stdio: 'ignore' },
+      );
+      const signature = execFileSync(
+        'openssl',
+        [
+          'cms',
+          '-sign',
+          '-binary',
+          '-signer',
+          'cert',
+          '-inkey',
+          'key',
+          '-outform',
+          'DER',
+          '-md',
+          'sha256',
+        ],
+        { cwd, input: document },
+      ).toString('base64');
+      const publish = { action: 'publish', signature, confirmRecipient: true };
+      await api('POST', endpoint, pc2, publish, 409);
+      pins[JSON.parse(document).clinic + '/' + person.id] = new X509Certificate(
+        readFileSync(join(cwd, 'cert')),
+      ).fingerprint256
+        .replaceAll(':', '')
+        .toLowerCase();
+      await api('POST', endpoint, pc2, publish);
+      const account = (await api('POST', base + '/portal', cookie, { action: 'issue' })).json();
+      const auth =
+        'Bearer ' +
+        (await api('POST', 'patient/login', undefined, { ...account, password })).json().session;
+      const download = { action: 'download', id };
+      expect(
+        (await api('POST', 'patient/session', undefined, download, 200, auth)).json(),
+      ).toMatchObject({ document, signature });
+      await api('POST', endpoint, pc2, { action: 'withdraw' });
+      await api('POST', 'patient/session', undefined, download, 404, auth);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
   test('avaliação e entrevista de entrega preservam o limite entre prontuário da equipe e documento do autor', async () => {
     const { cookie, pc2, person, role, psychology, profileUrl } = await linkedTeam();
     const owner = (await api('GET', 'me', cookie)).json().id;
