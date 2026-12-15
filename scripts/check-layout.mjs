@@ -47,7 +47,10 @@ try {
         if (overflow.length) process.exitCode = 1;
       }
     }
-    if (root.endsWith('dist')) await checkDesktopRole(page);
+    if (root.endsWith('dist')) {
+      await checkDesktopRole(page);
+      await checkDesktopHistory(page);
+    }
     if (root.endsWith('clinic-web')) {
       for (const area of [
         'Nutrição',
@@ -485,7 +488,31 @@ async function checkDesktopRole(page) {
   await page.addInitScript(() => {
     window.unexpectedCommands = [];
     window.__TAURI_INTERNALS__ = {
-      async invoke(command) {
+      async invoke(command, args) {
+        const record = {
+          patientId: 'p1',
+          id: 'first',
+          authorName: 'Cláudia',
+          createdAt: '2026-01-21T12:00:00Z',
+          contentHash: 'abc123',
+          body: 'Entrevista inicial',
+        };
+        if (command === 'login' && args.input.username === 'clinical')
+          return {
+            token: 'test',
+            expiresAt: new Date(Date.now() + 600000).toISOString(),
+            user: { id: 'clinical', role: 'psychologist', displayName: 'Cláudia' },
+            localRole: {
+              name: 'Consulta clínica',
+              policy: {
+                patients: 'none',
+                records: 'read',
+                finance: 'none',
+                schedule: 'none',
+                documents: 'none',
+              },
+            },
+          };
         switch (command) {
           case 'needs_bootstrap':
             return false;
@@ -509,6 +536,23 @@ async function checkDesktopRole(page) {
             return null;
           case 'get_dashboard_report':
             return { appointmentsToday: [], sessionsThisMonth: 2, occupancyPercent: 25 };
+          case 'list_patient_options':
+            return [{ id: 'p1', displayName: 'Paciente de teste' }];
+          case 'care_summary':
+            return { entry: null };
+          case 'list_clinical_records':
+            return [
+              record,
+              {
+                ...record,
+                id: 'second',
+                amendmentOf: 'first',
+                body: 'Complemento da avaliação',
+                createdAt: '2026-01-22T12:00:00Z',
+              },
+            ];
+          case 'list_restricted_notes':
+            return [{ ...record, body: 'Nota individual' }];
           case 'list_appointments':
             return [];
           default:
@@ -538,4 +582,35 @@ async function checkDesktopRole(page) {
   await page.getByText('Agenda livre hoje').waitFor();
   assert.deepEqual(await page.evaluate(() => window.unexpectedCommands), []);
   console.log('Desktop com leitura da agenda e acesso direto bloqueado');
+}
+
+async function checkDesktopHistory(page) {
+  await page.reload();
+  await page.locator('input').first().fill('clinical');
+  await page.locator('input[type=password]').fill('senha-ficticia');
+  await page.locator('button[type=submit]').click();
+  await page.getByRole('link', { name: 'Prontuário', exact: true }).click();
+  await page.getByRole('radio', { name: 'Paciente de teste' }).click();
+  await page.getByText('Entrevista inicial', { exact: true }).waitFor();
+  await page.getByLabel('Profissional responsável').fill('claudia');
+  await page.getByLabel('Tipo de lançamento').selectOption('amendment');
+  await page.getByLabel('Registrado a partir de').fill('2026-01-22');
+  await page.getByLabel('Registrado até').fill('2026-01-22');
+  await page.getByText('1 resultado(s) em todo o histórico selecionado').waitFor();
+  assert.equal(await page.getByText('Entrevista inicial', { exact: true }).count(), 0);
+  assert.ok(await page.getByRole('button', { name: 'Adicionar adendo' }).isDisabled());
+  await page.getByLabel('Registrado até').fill('2026-01-20');
+  await page.getByText(/A data inicial deve ser anterior/).waitFor();
+  await page.getByRole('button', { name: 'Limpar filtros' }).click();
+  await page.getByText('Entrevista inicial', { exact: true }).waitFor();
+  await page.getByLabel('Pesquisar por profissional', { exact: false }).fill('avaliacao');
+  await page.getByRole('button', { name: 'Minhas anotações restritas' }).click();
+  await page.getByText('Nota individual', { exact: true }).waitFor();
+  assert.equal(
+    await page.getByLabel('Pesquisar por profissional', { exact: false }).inputValue(),
+    '',
+  );
+  assert.equal(await page.getByText('Complemento da avaliação').count(), 0);
+  assert.deepEqual(await page.evaluate(() => window.unexpectedCommands), []);
+  console.log('Desktop com filtros combinados e histórico restrito independente');
 }
