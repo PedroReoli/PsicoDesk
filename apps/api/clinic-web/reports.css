@@ -1,0 +1,137 @@
+.hl-reports,
+.hl-reports section,
+.hl-reports form,
+.hl-reports article,
+.hl-reports label {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hl-reports [hidden] {
+  display: none;
+}
+.hl-reports form,
+.hl-reports section > article,
+.hl-sheet {
+  background: white;
+  color: #1a3832;
+  border: 1px solid #cadbd6;
+  border-radius: 14px;
+  padding: 1.2rem;
+}
+.hl-reports div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.hl-reports button,
+.hl-reports input,
+.hl-reports textarea,
+.hl-reports select {
+  border: 1px solid #a6bfb8;
+  background: white;
+  color: #184d43;
+  border-radius: 8px;
+  padding: 0.7rem;
+  font: inherit;
+  min-width: 0;
+}
+.hl-reports button,
+.hl-reports summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.hl-reports button:first-child {
+  background: #165849;
+  color: white;
+}
+.hl-reports input[type='checkbox'] {
+  width: 1.2rem;
+  height: 1.2rem;
+  grid-row: 1;
+  grid-column: 1;
+}
+.hl-reports label:has(input[type='checkbox']) {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+}
+.hl-reports [role='status']:empty {
+  display: none;
+}
+.hl-reports [role='status'] {
+  color: #a23125;
+}
+.hl-reports[aria-busy='true'] {
+  opacity: 0.75;
+  pointer-events: none;
+}
+.hl-reports summary {
+  padding: 0.4rem 0;
+}
+.hl-sheet {
+  margin: 0.8rem 0;
+}
+.hl-sheet section {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  margin: 1rem 0;
+}
+.hl-print {
+  display: none;
+  --hl-isolated: ready;
+}
+@media print {
+  .hl-reports,
+  body.hl-printing > :not(.hl-print) {
+    display: none !important;
+  }
+  body.hl-printing,
+  html:has(.hl-print) {
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+    background: white !important;
+  }
+  body > .hl-print {
+    display: block !important;
+    border: none;
+    color: black;
+    font: 11pt/1.5 serif;
+    overflow-wrap: anywhere;
+  }
+  .hl-print small,
+  .hl-print strong {
+    display: block;
+    margin: 1em 0;
+  }
+  .hl-print h2 {
+    font-size: 17pt;
+  }
+}
+
+.hl-reports .hl-plan:not([hidden]),
+.hl-plan fieldset:not([hidden]) {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  border: 1px solid #cadbd6;
+  border-radius: 12px;
+  padding: 1rem;
+}
+.hl-plan legend {
+  font-weight: 600;
+  padding: 0 0.4rem;
+}
+.hl-plan button {
+  justify-self: start;
+}
+.hl-sheet .hl-meal {
+  border-top: 1px solid #cadbd6;
+  padding-top: 0.6rem;
+  break-inside: avoid;
+}
+.hl-sheet .hl-meal p {
+  margin: 0.2rem 0;
+}

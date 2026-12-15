@@ -1,0 +1,856 @@
+// Both clients persist the same readable representation in the encrypted record body.
+export const disciplines = [
+  'Psicologia',
+  'Medicina',
+  'Psiquiatria',
+  'Fonoaudiologia',
+  'Psicoterapia',
+  'Nutrição',
+  'Enfermagem',
+  'Fisioterapia',
+  'Terapia ocupacional',
+  'Odontologia',
+  'Farmácia',
+  'Serviço social',
+  'Educação física',
+  'Biomedicina',
+  'Outra área',
+];
+const medical = ['Medicina', 'Psiquiatria'];
+const therapy = ['Psicologia', 'Psicoterapia', ...medical];
+const psychology = ['Psicologia'];
+const speech = ['Fonoaudiologia'];
+const plan = ['Objetivos e conduta', 'Orientações e encaminhamentos', 'Retorno e pendências'];
+const destination = ['Identificação do atendido', 'Solicitante, destinatário e finalidade'];
+const history = [
+  'Motivo e fonte das informações',
+  'História e evolução da queixa',
+  'Antecedentes pessoais e familiares',
+  'Medicamentos em uso, alergias e reações',
+];
+const findings = [
+  'Procedimentos e fontes',
+  'Resultados e interpretação',
+  'Conclusão e limites',
+  'Referências',
+];
+// A single source for the editor and the server-side validation of guided visits.
+const required = (label) => ({ label, required: true });
+const choice = (label, options) => ({ label, required: true, options });
+const conditional = (label, field, ...values) => ({
+  label,
+  required: true,
+  when: { field, values },
+});
+const platform = conditional('Plataforma utilizada', 'modality', 'Remoto');
+const home = conditional(
+  'Cuidador, contatos de referência e orientações para intercorrências',
+  'modality',
+  'Domiciliar',
+);
+const assessment = [
+  choice('Situação da avaliação', ['Em andamento', 'Inconclusiva', 'Concluída']),
+  conditional(
+    'Pendências, exames complementares e plano de reavaliação',
+    'Situação da avaliação',
+    'Em andamento',
+    'Inconclusiva',
+  ),
+  conditional('Conclusão e referência do laudo', 'Situação da avaliação', 'Concluída'),
+];
+const instructions = required('Orientações ao paciente, responsável ou cuidador');
+function guided(title, descriptors) {
+  const fields = descriptors.map((f) => (typeof f === 'string' ? f : f.label));
+  const rules = Object.fromEntries(
+    descriptors.filter((f) => typeof f !== 'string').map(({ label, ...rule }) => [label, rule]),
+  );
+  return { title, fields, rules };
+}
+const speechVisits = [
+  guided('Avaliação fonoaudiológica', [
+    platform,
+    home,
+    required('Demanda, anamnese e informante'),
+    'Desenvolvimento e comunicação funcional',
+    'Linguagem, fala, fluência e voz',
+    'Audição, motricidade orofacial e deglutição',
+    'Testes, exames e devolução de originais',
+    'Protocolos, recursos e resultados',
+    ...assessment,
+    'Diagnóstico fonoaudiológico e prognóstico',
+    'Encaminhamentos, retornos e documentos recebidos',
+    'Recomendações à equipe',
+    required('Objetivos e conduta'),
+    instructions,
+    'Orientações e encaminhamentos',
+    'Retorno e pendências',
+  ]),
+  guided('Terapia fonoaudiológica', [
+    platform,
+    home,
+    required('Condições do paciente e acompanhante'),
+    choice('Execução da sessão', ['Integral', 'Parcial', 'Impedida']),
+    conditional('Impedimentos e providências', 'Execução da sessão', 'Parcial', 'Impedida'),
+    conditional('Alvos terapêuticos e procedimentos', 'Execução da sessão', 'Integral', 'Parcial'),
+    conditional('Desempenho, apoios e evolução', 'Execução da sessão', 'Integral', 'Parcial'),
+    'Atrasos e repercussão na sessão',
+    'Contatos com a equipe e decisões conjuntas',
+    'Testes, resultados e referência do laudo',
+    'Intercorrências e orientações',
+    required('Reavaliação ou continuidade'),
+  ]),
+  guided('Triagem fonoaudiológica', [
+    platform,
+    home,
+    required('Demanda e contexto'),
+    required('Área e procedimento de triagem'),
+    required('Achados e limitações'),
+    required('Conduta e encaminhamentos'),
+    instructions,
+  ]),
+  guided('Exame fonoaudiológico', [
+    platform,
+    home,
+    choice('Área avaliada', [
+      'Audição',
+      'Equilíbrio',
+      'Linguagem',
+      'Fala',
+      'Fluência',
+      'Voz',
+      'Motricidade orofacial',
+      'Deglutição',
+      'Outra',
+    ]),
+    required('Exame, protocolo e instrumentos'),
+    'Condições de realização e limitações',
+    required('Resultados e interpretação profissional'),
+    ...assessment,
+    'Encaminhamentos e comunicação à equipe',
+    instructions,
+  ]),
+  guided('Ausência ou atraso em Fonoaudiologia', [
+    choice('Ocorrência', ['Falta', 'Atraso']),
+    conditional('Duração do atraso e impacto no atendimento', 'Ocorrência', 'Atraso'),
+    'Justificativa comunicada',
+    required('Contato, providências e continuidade'),
+  ]),
+  guided('Encerramento fonoaudiológico', [
+    choice('Motivo do encerramento', [
+      'Alta',
+      'Suspensão',
+      'Interrupção justificada',
+      'Abandono',
+      'Óbito',
+    ]),
+    required('Circunstâncias e fundamento do registro'),
+    required('Síntese da evolução e situação final'),
+    'Comunicações ao paciente, responsável e equipe',
+    conditional(
+      'Continuidade, orientações e encaminhamentos',
+      'Motivo do encerramento',
+      'Alta',
+      'Suspensão',
+      'Interrupção justificada',
+      'Abandono',
+    ),
+    'Documentos entregues e pendências',
+  ]),
+];
+const psychologyVisits = [
+  guided('Planejamento da avaliação psicológica', [
+    required('Demanda, contexto e finalidade'),
+    required('Questões a esclarecer e limites do processo'),
+    required('Fontes fundamentais e procedimentos previstos'),
+    'Fontes complementares e justificativa',
+    'Acessibilidade, adaptações e condições de participação',
+    required('Acordos, comunicação de resultados e próximos passos'),
+  ]),
+  guided('Avaliação psicológica', [
+    required('Demanda e contexto'),
+    choice('Etapa da avaliação', ['Coleta', 'Integração', 'Conclusão', 'Interrupção']),
+    required('Fontes e procedimentos utilizados'),
+    'Condições, adaptações e limitações',
+    conditional(
+      'Síntese dos achados pertinentes à equipe',
+      'Etapa da avaliação',
+      'Integração',
+      'Conclusão',
+    ),
+    conditional('Pendências e plano de continuidade', 'Etapa da avaliação', 'Coleta', 'Integração'),
+    conditional('Motivo e providências', 'Etapa da avaliação', 'Interrupção'),
+    conditional('Devolutiva e limites da avaliação', 'Etapa da avaliação', 'Conclusão'),
+    ...plan,
+  ]),
+  guided('Devolutiva psicológica', [
+    choice('Situação da devolutiva', ['Realizada', 'Reagendada', 'Não realizada']),
+    required('Finalidade e destinatário por vínculo'),
+    conditional('Síntese comunicada e orientações', 'Situação da devolutiva', 'Realizada'),
+    conditional(
+      'Impedimento e providências',
+      'Situação da devolutiva',
+      'Reagendada',
+      'Não realizada',
+    ),
+    'Dúvidas e encaminhamentos',
+    required('Acordos e continuidade'),
+  ]),
+];
+export function psychologicalReport(title) {
+  return title === 'Relatório psicológico' || title === 'Laudo psicológico';
+}
+const clinicalExam = [
+  choice('Exame físico', ['Realizado', 'Limitado', 'Não realizado']),
+  conditional('Exame físico e sinais vitais', 'Exame físico', 'Realizado', 'Limitado'),
+  conditional('Limitações e providências', 'Exame físico', 'Limitado', 'Não realizado'),
+  'Exames e resultados',
+];
+const carePlan = [
+  'Diagnóstico e classificação quando estabelecidos',
+  'Prognóstico quando pertinente',
+  required('Objetivos e conduta'),
+  required('Orientações e encaminhamentos'),
+  required('Retorno e pendências'),
+];
+const mentalExam = [
+  required('Exame do estado mental'),
+  'Apresentação, consciência, orientação e atenção',
+  'Memória, percepção, linguagem e pensamento',
+  'Humor, afeto, psicomotricidade e vontade',
+  'Juízo crítico, discernimento e funcionamento',
+  required('Riscos, proteção e medidas adotadas'),
+];
+const medicalVisits = [
+  guided('Consulta médica', [
+    platform,
+    ...history.map(required),
+    'Hábitos e contexto social',
+    'Revisão por sistemas',
+    ...clinicalExam,
+    required('Hipóteses e avaliação clínica'),
+    ...carePlan,
+  ]),
+  guided('Retorno médico', [
+    platform,
+    required('Motivo do retorno e evolução'),
+    required('Resposta ao tratamento, adesão e eventos adversos'),
+    'Mudanças em medicamentos e alergias',
+    ...clinicalExam,
+    required('Reavaliação clínica'),
+    ...carePlan,
+  ]),
+];
+const psychiatryVisits = [
+  guided('Avaliação psiquiátrica', [
+    platform,
+    ...history.map(required),
+    'História do desenvolvimento e contexto psicossocial',
+    'Sono e uso de substâncias',
+    'Internações e tratamentos prévios',
+    'Rede de apoio e informações de terceiros',
+    ...mentalExam,
+    'Exame físico e exames complementares',
+    required('Formulação e hipóteses clínicas'),
+    ...carePlan,
+  ]),
+  guided('Retorno psiquiátrico', [
+    platform,
+    required('Evolução desde a última consulta'),
+    'Sono, substâncias, rotina e suporte',
+    required('Tratamentos, adesão, resposta e efeitos adversos'),
+    ...mentalExam,
+    'Achados físicos e monitoramento complementar',
+    required('Reavaliação da formulação clínica'),
+    ...carePlan,
+  ]),
+];
+export const medicalReportTitle = 'Relatório médico circunstanciado';
+const rulesByTitle = new Map(
+  [...speechVisits, ...psychologyVisits, ...medicalVisits, ...psychiatryVisits].map(
+    ({ title, rules }) => [title, rules],
+  ),
+);
+function applies(rule, modality, fields) {
+  const condition = rule?.when;
+  return (
+    !condition ||
+    condition.values.includes(condition.field === 'modality' ? modality : fields[condition.field])
+  );
+}
+export function encounterIssue(title, modality, fields) {
+  const rules = rulesByTitle.get(title);
+  if (!rules) return;
+  for (const [key, rule] of Object.entries(rules)) {
+    const value = fields[key]?.trim();
+    if (!applies(rule, modality, fields)) {
+      if (value) return 'Campo incompatível com a opção selecionada · ' + key;
+      continue;
+    }
+    if (rule.required && !value) return 'Preencha o campo · ' + key;
+    if (rule.options && !rule.options.includes(value)) return 'Escolha uma opção válida · ' + key;
+  }
+}
+const templates = [
+  ['Evolução livre', [], []],
+  [
+    'Evolução SOAP',
+    [],
+    ['Subjetivo e motivo', 'Objetivo e achados', 'Avaliação profissional', 'Plano e seguimento'],
+  ],
+  [
+    'Alergias e reações',
+    [],
+    [
+      'Substância e fonte da informação',
+      'Manifestação, gravidade e data',
+      'Confirmação ou suspeita',
+      'Providências e comunicação à equipe',
+    ],
+  ],
+  [
+    'Exame e resultado',
+    [],
+    [
+      'Indicação e solicitante',
+      'Exame, método e data de coleta',
+      'Resultado, unidade e referência',
+      'Revisão, comunicação e pendências',
+    ],
+  ],
+  [
+    'Procedimento e intercorrências',
+    [],
+    [
+      'Indicação e consentimento',
+      'Local, técnica e materiais',
+      'Equipe, lote e rastreabilidade',
+      'Resposta e intercorrências',
+      'Orientações e seguimento',
+    ],
+  ],
+  [
+    'Alta ou transferência',
+    [],
+    [
+      ...destination,
+      'Período e motivo do encerramento',
+      'Intervenções e resultados',
+      'Condições na alta',
+      'Pendências e continuidade do cuidado',
+    ],
+  ],
+  [
+    'Atendimento remoto',
+    [],
+    [
+      'Identificação, localização e canal',
+      'Adequação, privacidade e consentimento',
+      'Rede local e contingência',
+      'Atendimento, limitações e interrupções',
+      ...plan,
+    ],
+  ],
+  [
+    'Avaliação nutricional',
+    ['Nutrição'],
+    [
+      'Triagem de risco e nível de assistência',
+      ...history,
+      'História alimentar, rotina, acesso e preferências',
+      'Restrições, intolerâncias e sintomas digestivos',
+      'Antropometria, método, data e unidades',
+      'Dados clínicos, físicos e bioquímicos',
+      'Diagnóstico nutricional e critérios',
+      'Necessidades e prescrição dietética do nutricionista',
+      ...plan,
+    ],
+  ],
+  [
+    'Plano alimentar',
+    ['Nutrição'],
+    [
+      'Objetivos e necessidades nutricionais',
+      'Valor energético total e unidade',
+      'Via e consistência da alimentação',
+      'Macronutrientes e micronutrientes relevantes',
+      'Fracionamento, volumes e gramaturas',
+      'Refeições, horários, porções e substituições',
+      'Hidratação, restrições e orientações',
+      'Metas pactuadas e revisão',
+    ],
+  ],
+  [
+    'Relatório nutricional',
+    ['Nutrição'],
+    [
+      ...destination,
+      'Período e motivo do acompanhamento',
+      'Métodos e indicadores avaliados',
+      'Diagnóstico nutricional e referência utilizada',
+      'Intervenções e resposta observada',
+      'Reavaliação e continuidade do cuidado',
+    ],
+  ],
+  [
+    'Retorno nutricional',
+    ['Nutrição'],
+    [
+      'Mudanças alimentares e adesão',
+      'Evolução antropométrica, clínica e laboratorial',
+      'Tolerância e dificuldades',
+      'Reavaliação do diagnóstico e do plano',
+      'Orientações e retorno',
+    ],
+  ],
+  [
+    'Processo de enfermagem',
+    ['Enfermagem'],
+    [
+      'Avaliação de enfermagem',
+      'Diagnósticos do enfermeiro',
+      'Planejamento, resultados esperados e prescrição do enfermeiro',
+      'Implementação, checagem e responsáveis',
+      'Evolução e revisão',
+    ],
+  ],
+  [
+    'Anotação de enfermagem',
+    ['Enfermagem'],
+    [
+      'Observações e sinais vitais com unidades',
+      'Cuidados executados e checagem',
+      'Resposta e intercorrências',
+      'Comunicação ao enfermeiro responsável',
+    ],
+  ],
+  [
+    'Avaliação fisioterapêutica',
+    ['Fisioterapia'],
+    [
+      ...history,
+      'Exames e avaliação físico-funcional',
+      'Diagnóstico e prognóstico fisioterapêuticos',
+      'Plano, frequência e recursos',
+      'Evolução, resposta e intercorrências',
+      ...plan,
+    ],
+  ],
+  [
+    'Perfil ocupacional',
+    ['Terapia ocupacional'],
+    [
+      ...history,
+      'Rotina, ocupações e participação',
+      'Desempenho funcional, ambiente e barreiras',
+      'Diagnóstico e prognóstico terapêutico ocupacional',
+      'Adaptações, recursos e evolução',
+      ...plan,
+    ],
+  ],
+  [
+    'Atendimento odontológico',
+    ['Odontologia'],
+    [
+      ...history,
+      'Exame, elemento, face e referência ao odontograma',
+      'Diagnóstico e exames complementares',
+      'Alternativas, plano e consentimento',
+      'Procedimentos e intercorrências',
+      ...plan,
+    ],
+  ],
+  [
+    'Conciliação de medicamentos',
+    ['Farmácia', ...medical, 'Enfermagem'],
+    [
+      'Fontes e transição do cuidado',
+      'Medicamentos, doses, vias e horários informados',
+      'Alergias, discrepâncias e adesão',
+      'Intervenções e contato com prescritor',
+      'Pendências e monitoramento',
+    ],
+  ],
+  [
+    'Acompanhamento social',
+    ['Serviço social'],
+    [
+      'Demanda compartilhável e rede de suporte',
+      'Barreiras de acesso e direitos',
+      'Articulação com serviços e devolutiva',
+      ...plan,
+    ],
+  ],
+  [
+    'Acompanhamento de atividade física',
+    ['Educação física'],
+    [
+      'Objetivos e histórico de atividade',
+      'Avaliação funcional e restrições informadas',
+      'Atividade realizada e resposta',
+      'Intercorrências e reavaliação',
+    ],
+  ],
+  [
+    'Registro laboratorial',
+    ['Biomedicina'],
+    [
+      'Requisição e referência da amostra',
+      'Exame, método e rastreabilidade',
+      'Resultado, unidade e referência',
+      'Limitações, revisão e comunicação',
+    ],
+  ],
+  [
+    'Relatório de acompanhamento',
+    [],
+    [
+      ...destination,
+      'Período e demanda',
+      'Procedimentos realizados',
+      'Evolução, resultados e limitações',
+      'Conclusão e continuidade',
+    ],
+  ],
+
+  [
+    'Acolhimento e triagem',
+    [],
+    [
+      'Demanda e expectativas',
+      'Responsável e condições de consentimento',
+      'Comunicação, acessibilidade e suporte',
+      'Urgência observada e providências',
+      ...plan,
+    ],
+  ],
+  [
+    'Plano terapêutico compartilhado',
+    [],
+    [
+      'Necessidades e prioridades da pessoa',
+      'Metas e indicadores de progresso',
+      'Intervenções e responsáveis',
+      'Participação da família e da rede',
+      'Prazo de revisão',
+    ],
+  ],
+  [
+    'Discussão de caso',
+    [],
+    [
+      'Equipe participante',
+      'Finalidade da discussão',
+      'Síntese necessária à equipe',
+      'Decisões, responsáveis e prazo',
+    ],
+  ],
+  ...psychologyVisits.map(({ title, fields }) => [title, psychology, fields]),
+  [
+    'Sessão de psicoterapia',
+    therapy,
+    [
+      'Objetivos acordados',
+      'Evolução e funcionamento',
+      'Intervenções e resposta',
+      'Acordos e próximos passos',
+    ],
+  ],
+  ...medicalVisits.map(({ title, fields }) => [title, medical, fields]),
+  ...psychiatryVisits.map(({ title, fields }) => [title, ['Psiquiatria'], fields]),
+  [
+    'Seguimento medicamentoso',
+    medical,
+    [
+      'Tratamento e indicação registrados',
+      'Resposta, adesão e tolerabilidade',
+      'Reações adversas e monitoramento',
+      'Decisões do profissional e retorno',
+    ],
+  ],
+  ...speechVisits.map(({ title, fields }) => [title, speech, fields]),
+  [
+    'Medida de acompanhamento',
+    [],
+    [
+      'Instrumento, versão e domínio',
+      'Fonte, contexto e condições de aplicação',
+      'Resultado, unidade e faixa da medida',
+      'Comparação com a linha de base',
+      'Interpretação profissional e reavaliação',
+    ],
+  ],
+  [
+    'Consentimento e comunicação',
+    [],
+    [
+      'Responsável, vínculo e representação',
+      'Finalidade, destinatários e limites',
+      'Decisão, assentimento ou revogação',
+      'Versão e localização do termo',
+      'Data e providências',
+    ],
+  ],
+  [
+    'Encaminhamento e contrarreferência',
+    [],
+    [
+      ...destination,
+      'Pergunta clínica e motivo',
+      'Síntese autorizada para continuidade',
+      'Retorno recebido e pendências',
+    ],
+  ],
+  [
+    'Alta ou interrupção',
+    [],
+    [
+      'Período e motivo do encerramento',
+      'Síntese da evolução e objetivos atingidos',
+      'Orientações, encaminhamentos e continuidade',
+    ],
+  ],
+  [
+    'Relatório multiprofissional',
+    [],
+    [
+      ...destination,
+      'Demanda',
+      'Profissionais e contribuições individuais',
+      'Procedimentos',
+      'Análise por área',
+      'Conclusão conjunta e seguimento',
+    ],
+  ],
+  [
+    'Relatório psicológico',
+    psychology,
+    [
+      ...destination,
+      'Descrição da demanda',
+      'Procedimentos',
+      'Análise',
+      'Conclusão e encaminhamentos',
+    ],
+  ],
+  [
+    'Laudo psicológico',
+    psychology,
+    [
+      ...destination,
+      'Descrição da demanda',
+      'Procedimentos',
+      'Análise',
+      'Conclusão',
+      'Referências',
+    ],
+  ],
+  [
+    'Parecer psicológico',
+    psychology,
+    [...destination, 'Questão técnica', 'Análise fundamentada', 'Conclusão', 'Referências'],
+  ],
+  [
+    medicalReportTitle,
+    medical,
+    [
+      ...destination,
+      'Início do acompanhamento',
+      'Evolução, remissão e recidivas',
+      'Terapêutica empregada ou indicada',
+      'Prognóstico',
+    ],
+  ],
+  [
+    'Relatório fonoaudiológico',
+    speech,
+    [
+      ...destination,
+      'Período, demanda e acompanhamento',
+      'Avaliações e evolução',
+      'Diagnóstico, prognóstico e orientações',
+    ],
+  ],
+  ['Laudo fonoaudiológico', speech, [...destination, 'Exame e data', ...findings]],
+  ['Parecer fonoaudiológico', speech, [...destination, 'Questão técnica', ...findings]],
+  [
+    'Entrega e devolutiva',
+    [],
+    [
+      'Documento e versão',
+      'Destinatário e autorização',
+      'Data, meio e comprovante da entrega',
+      'Devolutiva, orientações e pendências',
+    ],
+  ],
+];
+
+export function catalog(discipline) {
+  return templates
+    .filter(([, areas]) => !areas.length || areas.includes(discipline))
+    .map(([title, , fields]) => {
+      const rules = rulesByTitle.get(title);
+      return rules ? { title, fields, rules } : { title, fields };
+    });
+}
+
+export function reportModels(discipline) {
+  return catalog(discipline)
+    .filter(
+      ({ title }) =>
+        title === 'Plano alimentar' ||
+        /^(Relatório |Laudo |Parecer |Encaminhamento e )/.test(title),
+    )
+    .map(({ title, fields }) => ({
+      title,
+      fields: fields.filter((field) => !destination.includes(field)),
+    }));
+}
+
+export function careEditor(container, discipline, author) {
+  const select = document.createElement('select');
+  const mode = document.createElement('select');
+  const when = document.createElement('input');
+  when.type = 'datetime-local';
+  const now = new Date();
+  when.value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  when.required = true;
+  for (const name of [
+    'Presencial',
+    'Remoto',
+    'Domiciliar',
+    'Grupo',
+    'Contato com a rede',
+    'Registro documental',
+  ])
+    mode.add(new Option(name));
+  const available = templates.filter(([, areas]) => !areas.length || areas.includes(discipline));
+  for (const [title] of available) select.add(new Option(title));
+  function labeled(parent, title, control) {
+    const label = document.createElement('label');
+    label.append(title, control);
+    parent.append(label);
+  }
+  const sections = document.createElement('div');
+  const help = document.createElement('small');
+  const header = document.createElement('div');
+  labeled(header, 'Modelo clínico', select);
+  labeled(header, 'Data e hora do atendimento ou evento', when);
+  labeled(header, 'Modalidade', mode);
+  container.replaceChildren(header, help, sections);
+  const drafts = new Map();
+  function show() {
+    const [title, , labels] = available[select.selectedIndex];
+    help.textContent = reportModels(discipline).some((model) => model.title === title)
+      ? 'Este texto ficará no prontuário compartilhado. Para preparar uma via restrita ao autor, revisar e registrar a entrega, use Meus relatórios clínicos.'
+      : 'Registre somente o necessário para a equipe vinculada. Guarde protocolos restritos em ambiente próprio.';
+    const rules = rulesByTitle.get(title);
+    if (rules)
+      help.textContent +=
+        ' Preencha os campos com *. As opções selecionadas podem revelar outros campos obrigatórios.';
+    if (psychologyVisits.some((item) => item.title === title))
+      help.textContent +=
+        ' Não transcreva itens, respostas, protocolos de testes ou dados privativos. O registro de entrega da via assinada fica em Meus relatórios clínicos.';
+    if (!drafts.has(title)) {
+      const fields = document.createElement('div');
+      const controls = new Map();
+      for (const name of labels) {
+        const rule = rules?.[name];
+        const input = document.createElement(rule?.options ? 'select' : 'textarea');
+        if (rule?.options) {
+          input.add(new Option('Selecione', ''));
+          for (const option of rule.options) input.add(new Option(option, option));
+          input.addEventListener('change', update);
+        } else {
+          input.rows = 3;
+          input.maxLength = 10000;
+        }
+        labeled(fields, name + (rule?.required ? ' *' : ''), input);
+        controls.set(name, input);
+      }
+      drafts.set(title, { fields, controls });
+    }
+    sections.replaceChildren(drafts.get(title).fields);
+    update();
+  }
+  function currentValues(title) {
+    return Object.fromEntries(
+      [...drafts.get(title).controls].map(([key, input]) => [key, input.value.trim()]),
+    );
+  }
+  function update() {
+    const title = select.value;
+    const rules = rulesByTitle.get(title);
+    if (!rules) return;
+    const values = currentValues(title);
+    for (const [key, control] of drafts.get(title).controls) {
+      const rule = rules[key];
+      const visible = applies(rule, mode.value, values);
+      control.disabled = !visible;
+      control.required = visible && Boolean(rule?.required);
+      control.parentElement.hidden = !visible;
+    }
+  }
+  select.addEventListener('change', show);
+  mode.addEventListener('change', update);
+  show();
+  return (body, structured = false) => {
+    const [title, , labels] = available[select.selectedIndex];
+    const fields = currentValues(title);
+    for (const [key, rule] of Object.entries(rulesByTitle.get(title) ?? {})) {
+      if (!applies(rule, mode.value, fields)) delete fields[key];
+    }
+    const issue = encounterIssue(title, mode.value, fields);
+    if (issue) throw new Error(issue);
+    const values = labels.map((key) => fields[key] ?? '');
+    if ([...values, body.trim()].join('').length < 10)
+      throw new Error('Descreva o atendimento em pelo menos 10 caracteres.');
+    const event = new Date(when.value);
+    if (!Number.isFinite(event.getTime())) throw new Error('Informe a data e hora do evento.');
+    if (structured)
+      return {
+        template: title,
+        occurredAt: event.toISOString(),
+        modality: mode.value,
+        fields: Object.fromEntries(
+          labels.map((label, i) => [label, values[i]]).filter(([, value]) => value),
+        ),
+        notes: body.trim(),
+      };
+    const content = [
+      title,
+      'Evento · ' + event.toLocaleString('pt-BR', { timeZoneName: 'short' }) + ' · ' + mode.value,
+      author,
+    ];
+    values.forEach((value, i) => {
+      if (value) content.push(labels[i] + '\n' + value);
+    });
+    if (body.trim()) content.push(body.trim());
+    const result = content.filter(Boolean).join('\n\n');
+    if (result.length > 20000) throw new Error('O registro completo excede 20.000 caracteres.');
+    return result;
+  };
+}
+
+// Newest registration first. For the same decision date the first row wins.
+export function diagnosisGrant(history, recipient, purpose) {
+  const today = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+  let latest;
+  const revoked = new Set();
+  for (const item of history) {
+    if (item.action === 'revoke') revoked.add(item.revokes);
+    if (
+      item.purpose === 'diagnosis' &&
+      item.recipient === recipient &&
+      item.scope === purpose &&
+      (!latest || item.decidedOn > latest.decidedOn)
+    )
+      latest = item;
+  }
+  if (
+    latest?.action === 'grant' &&
+    !revoked.has(latest.id) &&
+    latest.decidedOn <= today &&
+    (!latest.expiresOn || latest.expiresOn >= today)
+  )
+    return latest;
+}

@@ -1,0 +1,120 @@
+.hl-follow,
+.hl-follow section,
+.hl-follow article,
+.hl-follow form,
+.hl-follow label {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hl-follow [hidden],
+.hl-follow [role='status']:empty,
+.hl-follow section:empty {
+  display: none;
+}
+.hl-follow article,
+.hl-follow form {
+  padding: 1rem;
+  border: 1px solid #cadbd6;
+  border-radius: 14px;
+  background: white;
+  color: #183d34;
+}
+.hl-follow-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 1rem;
+}
+.hl-follow-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.hl-follow button,
+.hl-follow select,
+.hl-follow textarea,
+.hl-follow input {
+  background: white;
+  color: #174539;
+  border: 1px solid #afc6bd;
+  border-radius: 8px;
+  padding: 0.65rem;
+  font: inherit;
+  min-width: 0;
+}
+.hl-follow button {
+  cursor: pointer;
+  font-weight: 600;
+}
+.hl-follow button[type='submit'],
+.hl-follow > .hl-follow-bar button:first-child {
+  background: #165849;
+  color: white;
+}
+.hl-follow article p {
+  white-space: pre-wrap;
+  margin: 0;
+}
+.hl-follow .hl-late,
+.hl-follow [role='status'] {
+  color: #942e1d;
+}
+.hl-follow span.hl-late,
+.hl-follow span.hl-due {
+  background: #edf6f1;
+  padding: 0.4rem 0.7rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+.hl-follow span.hl-late {
+  background: #ffefeb;
+}
+.hl-follow[aria-busy='true'] {
+  pointer-events: none;
+  opacity: 0.7;
+}
+@media print {
+  .hl-follow {
+    display: none !important;
+  }
+}
+
+.hl-follow button[aria-pressed='true'] {
+  color: white;
+  background: #165849;
+}
+
+.hl-goal-history {
+  overflow-x: auto;
+  border: 1px solid #cadbd6;
+  border-radius: 12px;
+  background: white;
+  color: #183d34;
+}
+.hl-goal-history table {
+  width: 100%;
+  min-width: 42rem;
+  border-collapse: collapse;
+}
+.hl-goal-history caption,
+.hl-goal-history th,
+.hl-goal-history td {
+  padding: 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hl-goal-history caption,
+.hl-goal-history thead {
+  background: #edf6f1;
+  font-weight: 600;
+}
+.hl-goal-history tr + tr {
+  border-top: 1px solid #cadbd6;
+}
+.hl-goal-history tbody th {
+  white-space: nowrap;
+}

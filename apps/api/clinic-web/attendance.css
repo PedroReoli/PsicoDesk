@@ -1,0 +1,93 @@
+.hl-attendance {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1.2rem;
+  background: white;
+  color: #173b32;
+  border: 1px solid #c9ded6;
+  border-radius: 16px;
+}
+.hl-attendance [hidden] {
+  display: none;
+}
+.hl-attendance p {
+  font-size: 0.9rem;
+  line-height: 1.45;
+  margin: 0;
+}
+.hl-attendance p:empty {
+  display: none;
+}
+.hl-attendance form,
+.hl-attendance > div,
+.hl-attendance > section > div {
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  align-items: end;
+}
+.hl-attendance label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  min-width: 0;
+}
+.hl-attendance input,
+.hl-attendance select,
+.hl-attendance button {
+  padding: 0.7rem;
+  min-width: 0;
+  font: inherit;
+  border: 1px solid #9aaea8;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+}
+.hl-attendance button {
+  background: #175b49;
+  color: white;
+  cursor: pointer;
+}
+.hl-attendance section {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+}
+.hl-attendance section > div > div {
+  padding: 0.9rem;
+  background: #ecf6f2;
+  border-radius: 10px;
+  font-size: 0.88rem;
+}
+.hl-attendance strong {
+  display: block;
+  font-size: 1.55rem;
+}
+.hl-attendance section > section {
+  display: block;
+  overflow-x: auto;
+}
+.hl-attendance table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.85rem;
+}
+.hl-attendance caption {
+  text-align: left;
+  padding: 0.6rem 0;
+  font-weight: 600;
+}
+.hl-attendance :is(td, th) {
+  padding: 0.65rem;
+  text-align: right;
+  border-bottom: 1px solid #dbe8e3;
+  white-space: nowrap;
+}
+.hl-attendance th:first-child {
+  text-align: left;
+}
+.hl-attendance tfoot {
+  font-weight: 700;
+  background: #ecf6f2;
+}
