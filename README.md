@@ -20,7 +20,7 @@ O portal processa conteúdo clínico no servidor e cifra o corpo dos registros n
 
 ## Clínica Multi-PC
 
-O portal opcional em `/clinic/` permite trabalhar na mesma base em vários computadores. Cada clínica configura cargos e convida a própria equipe. O desktop Windows continua disponível para uso offline, com migração inicial para o portal quando necessário. [Publicar na VPS](.docs/vps-clinica.md) · [Migração e homologação](.docs/clinica-multipc.md)
+O portal opcional em `/clinic/` permite trabalhar na mesma base em vários computadores. Cada clínica configura cargos e convida a própria equipe. O desktop Windows permite [cargos personalizados offline](.docs/cuidado-multiprofissional.md#cargos-no-desktop-offline), com migração inicial para o portal quando necessário. [Publicar na VPS](.docs/vps-clinica.md) · [Migração e homologação](.docs/clinica-multipc.md)
 
 ## Segurança e privacidade
 

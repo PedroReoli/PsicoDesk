@@ -6,9 +6,26 @@ Referências consultadas em dezembro de 2026. A unidade de trabalho é a pessoa 
 
 1. O titular cria cargos em **Equipe e cargos**. Para recepção, libere cadastro e agenda conforme a função. Separe cobrança, documentos e prontuários. Para um profissional, conceda leitura de pacientes, escrita em prontuários e o escopo de vinculados. Revise a permissão de documentos separadamente. O titular pode administrar os vínculos e se vincular. A clínica deve revisar esses atos.
 2. Convide cada pessoa com conta individual. Em **Identificação profissional**, registre área, conselho, UF, número e especialidade aplicável. Confira habilitação e supervisão fora do sistema. O cargo concede acesso e a área filtra modelos. Psicoterapia descreve a atividade e não comprova a formação de origem.
-3. Em **Pacientes**, cadastre nome social, nascimento e responsável quando aplicável. Use **Vínculos clínicos** no portal ou **Equipe de cuidado** no desktop. Confirme identidade por mais de um dado, principalmente em homônimos. No desktop, crie um usuário clínico na área adequada. As contas clínicas locais antigas usam os modelos de psicologia por padrão. Os cargos locais continuam predefinidos.
+3. Em **Pacientes**, cadastre nome social, nascimento e responsável quando aplicável. Use **Vínculos clínicos** no portal ou **Equipe de cuidado** no desktop. Confirme identidade por mais de um dado, principalmente em homônimos. No desktop, crie um usuário clínico na área adequada. As contas clínicas locais antigas usam os modelos de psicologia por padrão. O proprietário pode restringir o perfil de origem com um [cargo local personalizado](#cargos-no-desktop-offline).
 4. Abra **Prontuários**, escolha o paciente e o modelo. Registre data do evento, modalidade, achados, decisões e retorno. A data de gravação é independente. Um adendo preserva o original. A busca textual filtra as páginas carregadas. No portal, escolha **Pesquisar em todo o histórico** para incluir as páginas anteriores do paciente na área selecionada. A consulta pode ser interrompida e retomada. O termo permanece no navegador. Ao trocar de modelo, o formulário guarda os campos em memória só enquanto estiver aberto.
 5. Use o plano compartilhado para registrar metas, responsáveis e revisão. Documente encaminhamento, devolutiva, entrega, alta ou transferência. O registro de uma pendência não envia avisos. Ao desligar um usuário, desative o acesso e revise vínculos, cópias e dispositivos já sincronizados. Uma revogação no servidor não recolhe dados offline.
+
+## Cargos no desktop offline
+
+Em **Configurações → Cargos locais → Gerenciar cargos**, entre como proprietário, escolha **Criar cargo**, dê um nome e selecione o perfil de origem. Comece com os módulos bloqueados, libere ao menos um e marque as contas que vão compartilhar o acesso. O mesmo cargo vale para todos os integrantes. A base local tem sua própria lista de cargos, independente do portal e de outras instalações.
+
+| Perfil de origem | Módulos configuráveis |
+| --- | --- |
+| Recepção | Pacientes, agenda e documentos |
+| Profissional clínico | Pacientes, agenda, documentos e prontuário, respeitando os vínculos existentes |
+| Financeiro | Financeiro |
+
+Por exemplo, crie **Consulta da agenda** para recepção, com **Só leitura** em Agenda e **Sem acesso** nos demais módulos. A pessoa pode consultar os horários e nomes dos agendamentos, sem abrir a lista de pacientes nem remarcar. A escrita na agenda ou no financeiro e a consulta de documentos ou prontuários permitem escolher pacientes por nome dentro do escopo do perfil. A leitura de documentos permite consultar o catálogo. A exportação e a impressão de relatórios clínicos exigem escrita nos respectivos módulos.
+
+- No cadastro pelo proprietário, escolha o cargo conforme o perfil. Se houver cargos compatíveis, confirme explicitamente o cargo ou o acesso integral do perfil. Administradores continuam podendo criar contas com o perfil padrão. Só o proprietário gerencia cargos.
+- Cada conta pode integrar um cargo. Ao alterá-lo, as sessões dos integrantes afetados são revogadas. Em caso de conflito, recarregue e revise os membros. O registro de auditoria inclui mudanças de permissões e identificadores das contas.
+- Remover uma conta do cargo restaura o perfil integral. Para trocar de cargo, desative a conta, remova o vínculo anterior, atribua o novo e confira o acesso antes de reativar. Para desligamento, mantenha a conta desativada.
+- A atribuição encerra o pareamento móvel. Os dados que já chegaram ao celular permanecem nele. Não é possível parear a conta de novo enquanto ela tiver um cargo personalizado. Ao migrar para o portal, configure e confira os cargos da clínica antes de convidar os usuários.
 
 ## Protocolos de pesquisa no portal
 
