@@ -1,3 +1,4 @@
+import { dentalHistory } from './odontogram.js';
 import { researchBoard } from './research.js';
 import { attendanceReport } from './attendance.js';
 import { careSummary } from './summary.js';
@@ -565,13 +566,15 @@ async function recordsPage(area, key, patientId, restricted = false) {
   let scanning = false;
   let cancelled = false;
   const scanLabel = 'Pesquisar em todo o histórico';
+  const dentalScan =
+    key === 'records' && patientId && !restricted && me.discipline === 'Odontologia';
   const scan = button(scanLabel, async () => {
     if (scanning) {
       cancelled = true;
       scan.disabled = true;
       return;
     }
-    if (!query.value.trim()) {
+    if (!query.value.trim() && !dentalScan) {
       query.focus();
       return;
     }
@@ -610,7 +613,10 @@ async function recordsPage(area, key, patientId, restricted = false) {
       item.hidden = !normalize(item.textContent).includes(term);
       if (!item.hidden) count++;
     }
-    scan.hidden = !scanning && (!term || !cursor);
+    scan.hidden = !scanning && ((!term && !dentalScan) || !cursor);
+    if (!scanning)
+      scan.textContent =
+        term || !dentalScan ? scanLabel : 'Carregar todo o prontuário para consultar dentes';
     matches.textContent = term
       ? count +
         (byPatient && !cursor
@@ -831,7 +837,12 @@ async function recordsPage(area, key, patientId, restricted = false) {
       ),
     );
   header.append(button('Atualizar', refresh));
-  area.append(feedback, edit, filters, matches, list);
+  const dental = el('div');
+  dental.className = 'hl-chart-slot';
+  const addCharts = byPatient && !restricted ? dentalHistory(dental, patientId) : null;
+  area.append(feedback, edit);
+  if (addCharts) area.append(dental);
+  area.append(filters, matches, list);
   const lookups = [];
   if (!byPatient && key !== 'patients' && has('patients'))
     lookups.push(
@@ -857,10 +868,33 @@ async function recordsPage(area, key, patientId, restricted = false) {
         ? 'patients/' + patientId + (restricted ? '/restricted-notes' : '/encounters')
         : 'entries/' + key) + (before ? '?before=' + encodeURIComponent(before) : ''),
     );
-    const [{ items, next }] = await Promise.all([page, ...lookups]);
+    const [{ items, next }] = await Promise.all([page, ...lookups]).catch((error) => {
+      if (byPatient && before && activeView === revision && error.status === 403)
+        area.replaceChildren();
+      throw error;
+    });
     if (activeView !== revision) return;
+    // A clinical cursor is issued only when at least one older record exists.
+    // An empty continuation may indicate that the patient's link was revoked.
+    if (byPatient && before && !items.length) {
+      area.replaceChildren();
+      await openSection('records');
+      return;
+    }
     if (next && next === before) throw new Error('Não foi possível avançar no histórico.');
     cursor = next;
+    addCharts?.(
+      items.map(({ id, createdAt, data }) => ({
+        id,
+        createdAt,
+        authorName: data.author,
+        body: data.body,
+        patientId: data.patientId,
+        amendmentOf: data.amendmentOf,
+        encounter: data.encounter,
+      })),
+      Boolean(next),
+    );
     if (!before) list.replaceChildren();
     list.querySelector('.more')?.remove();
     if (!before && !items.length) list.append(el('p', 'Nenhum registro encontrado.', 'muted'));
