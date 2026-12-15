@@ -33,8 +33,8 @@ Consulte [prontidão de produção](production-readiness.md) e [limites dos docu
 - [x] Guia de manutenção, build e deploy para agentes em [AI.md](../AI.md).
 - [x] Gestão comercial independente do banco clínico, mensalidades com baixa manual, painel exportável e licença de serviço assinada para ativação offline.
 - [x] Painel comercial interativo no terminal com confirmação de ações.
-- [x] Stripe Checkout para assinatura mensal e conciliação por consulta, com testes simulados.
-- [ ] Homologar o checkout e a renovação na Stripe, tratar estornos e gerenciar benefícios contratados.
+- [x] Stripe Checkout mensal com criação, reuso e expiração validados na Stripe em modo de teste. Conciliação de faturas com respostas simuladas.
+- [ ] Homologar o pagamento e a renovação na Stripe, tratar estornos e gerenciar benefícios contratados.
 - [x] Confirmação online pelo paciente com escolha entre horários autorizados, proteção contra conflitos e revogação.
 - [x] Preferência de WhatsApp, prévia com envio manual e teleconsulta com sala externa do Google Meet.
 - [ ] Portal longitudinal do paciente, consulta aberta de disponibilidade, envio automático por provedor e homologação de vídeo com a clínica.
