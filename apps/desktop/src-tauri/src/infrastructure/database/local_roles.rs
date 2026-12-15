@@ -1,0 +1,254 @@
+use super::Database;
+use crate::{
+    application::{
+        authorization::{permits, Permission},
+        validation,
+    },
+    domain::models::Role,
+    error::AppError,
+};
+use rusqlite::{params, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use uuid::Uuid;
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Level {
+    None,
+    Read,
+    Write,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Policy {
+    pub patients: Level,
+    pub schedule: Level,
+    pub records: Level,
+    pub documents: Level,
+    pub finance: Level,
+}
+
+impl Policy {
+    fn validate(&self, base: &Role) -> Result<(), AppError> {
+        use Permission::*;
+        let entries = [
+            (self.patients, ManagePatients),
+            (self.schedule, ManageSchedule),
+            (self.documents, ManageDocuments),
+            (self.finance, ManageFinance),
+            (
+                self.records,
+                if self.records == Level::Write {
+                    WriteClinicalRecords
+                } else {
+                    ReadClinicalRecords
+                },
+            ),
+        ];
+        if matches!(base, Role::Admin | Role::Owner)
+            || entries
+                .iter()
+                .any(|(l, p)| *l != Level::None && !permits(base, *p))
+        {
+            return Err(AppError::Forbidden);
+        }
+        if entries.iter().all(|(l, _)| *l == Level::None) {
+            return Err(AppError::Validation("Libere pelo menos um módulo.".into()));
+        }
+        Ok(())
+    }
+    fn parse(raw: &str, base: &Role) -> Result<Self, AppError> {
+        let policy: Self = serde_json::from_str(raw).map_err(|_| AppError::Forbidden)?;
+        policy.validate(base)?;
+        Ok(policy)
+    }
+    pub fn allows(&self, module: &str, write: bool) -> bool {
+        let level = match module {
+            "patients" => self.patients,
+            "schedule" => self.schedule,
+            "records" => self.records,
+            "finance" => self.finance,
+            "documents" => self.documents,
+            // Only expose the patient picker when a permitted workflow uses it.
+            "directory" => {
+                return !write
+                    && (self.patients != Level::None
+                        || self.records != Level::None
+                        || self.documents != Level::None
+                        || self.schedule == Level::Write
+                        || self.finance == Level::Write)
+            }
+            "dashboard" => return !write,
+            _ => return false,
+        };
+        level == Level::Write || (!write && level == Level::Read)
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LocalAccess {
+    pub name: String,
+    pub policy: Policy,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct LocalRole {
+    pub id: Option<String>,
+    pub version: i64,
+    pub base: Role,
+    pub name: String,
+    pub policy: Policy,
+    pub members: Vec<String>,
+}
+
+impl Database {
+    pub fn local_access(&self, user: &str) -> Result<Option<LocalAccess>, AppError> {
+        let (role, assigned, base, name, raw): (
+            String,
+            bool,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+        ) = self
+            .connection
+            .query_row(
+                "SELECT u.role,m.user_id IS NOT NULL,r.base,r.name,r.policy_json FROM users u
+ LEFT JOIN local_role_members m ON m.user_id=u.id LEFT JOIN local_roles r ON r.id=m.role_id
+ WHERE u.id=?1 AND u.status='active'",
+                [user],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )
+            .optional()?
+            .ok_or(AppError::InvalidSession)?;
+        if !assigned {
+            return Ok(None);
+        }
+        if base.as_ref() != Some(&role) {
+            return Err(AppError::Forbidden);
+        }
+        Ok(Some(LocalAccess {
+            name: name.ok_or(AppError::Forbidden)?,
+            policy: Policy::parse(
+                &raw.ok_or(AppError::Forbidden)?,
+                &Role::parse(&role).ok_or(AppError::Forbidden)?,
+            )?,
+        }))
+    }
+
+    pub fn check_local_access(
+        &self,
+        user: &str,
+        module: &str,
+        write: bool,
+    ) -> Result<(), AppError> {
+        if self
+            .local_access(user)?
+            .is_some_and(|r| !r.policy.allows(module, write))
+        {
+            return self.deny_resource(
+                user,
+                if write {
+                    "local_role.write"
+                } else {
+                    "local_role.read"
+                },
+                module,
+            );
+        }
+        Ok(())
+    }
+    fn require_role_owner(&self, user: &str) -> Result<(), AppError> {
+        if !self.connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM users WHERE id=? AND role='owner' AND status='active')",
+            [user],
+            |r| r.get::<_, bool>(0),
+        )? {
+            return self.deny_resource(user, "local_role.manage", "local_role");
+        }
+        Ok(())
+    }
+    pub fn list_local_roles(&self, user: &str) -> Result<Vec<LocalRole>, AppError> {
+        self.require_role_owner(user)?;
+        let mut stmt = self
+            .connection
+            .prepare("SELECT id,name,base,version,policy_json FROM local_roles ORDER BY name")?;
+        let mut members = self
+            .connection
+            .prepare("SELECT user_id FROM local_role_members WHERE role_id=? ORDER BY user_id")?;
+        let mut rows = stmt.query([])?;
+        let mut roles = vec![];
+        while let Some(row) = rows.next()? {
+            let id: String = row.get(0)?;
+            let base = Role::parse(&row.get::<_, String>(2)?).ok_or(AppError::Forbidden)?;
+            let users = members
+                .query_map([&id], |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
+            roles.push(LocalRole {
+                id: Some(id),
+                name: row.get(1)?,
+                version: row.get(3)?,
+                policy: Policy::parse(&row.get::<_, String>(4)?, &base)?,
+                base,
+                members: users,
+            });
+        }
+        Ok(roles)
+    }
+
+    pub fn save_local_role(&self, user: &str, input: LocalRole) -> Result<Vec<String>, AppError> {
+        self.require_role_owner(user)?;
+        input.policy.validate(&input.base)?;
+        let name = validation::required_text(&input.name, "Cargo", 2, 80)?;
+        let tx = self.connection.unchecked_transaction()?;
+        let conflict =
+            || AppError::Conflict("Cargo ou equipe alterados. Recarregue os cargos.".into());
+        let previous = self
+            .list_local_roles(user)?
+            .into_iter()
+            .find(|r| r.id == input.id);
+        let id = match (&input.id, &previous) {
+            (None, None) if input.version == 0 => Uuid::new_v4().to_string(),
+            (Some(id), Some(old)) if old.version == input.version && old.base == input.base => {
+                id.clone()
+            }
+            _ => return Err(conflict()),
+        };
+        if tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM local_roles WHERE name=? AND id<>?)",
+            params![name, id],
+            |r| r.get::<_, bool>(0),
+        )? {
+            return Err(AppError::Conflict(
+                "Já existe um cargo com esse nome.".into(),
+            ));
+        }
+        let version = input.version + 1;
+        tx.execute("INSERT INTO local_roles(id,name,base,version,policy_json) VALUES(?,?,?,?,?)
+ ON CONFLICT(id) DO UPDATE SET name=excluded.name,version=excluded.version,policy_json=excluded.policy_json",
+ params![id,name,input.base.as_str(),version,json!(input.policy).to_string()])?;
+        tx.execute("DELETE FROM local_role_members WHERE role_id=?", [&id])?;
+        for member in &input.members {
+            if tx.execute("INSERT OR IGNORE INTO local_role_members(user_id,role_id) SELECT id,? FROM users WHERE id=? AND role=?",params![id,member,input.base.as_str()])?!=1{return Err(conflict())}
+        }
+        if tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_config')",
+            [],
+            |r| r.get::<_, bool>(0),
+        )? {
+            tx.execute("UPDATE sync_config SET enabled=0,recipient_scope=NULL WHERE recipient_scope IS NOT NULL AND recipient_user_id IN(SELECT user_id FROM local_role_members WHERE role_id=?)",[&id])?;
+        }
+        self.insert_audit_event(Some(user),"local_role.saved","local_role",Some(&id),"success",
+ &json!({"base":input.base,"version":version,"before":previous.as_ref().map(|r|json!({"policy":r.policy,"members":r.members})),"policy":input.policy,"members":input.members}))?;
+        tx.commit()?;
+        let mut affected = input.members;
+        if let Some(old) = previous {
+            affected.extend(old.members)
+        }
+        affected.sort();
+        affected.dedup();
+        Ok(affected)
+    }
+}

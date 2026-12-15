@@ -9,13 +9,13 @@ pub fn recipient_scope(
 ) -> Result<(String, String), SyncError> {
     let role: String = connection
         .query_row(
-            "SELECT role FROM users WHERE id=?1 AND status='active'",
+            "SELECT role FROM users WHERE id=?1 AND status='active' AND NOT EXISTS(SELECT 1 FROM local_role_members WHERE user_id=?1)",
             [user_id],
             |row| row.get(0),
         )
         .optional()?
         .ok_or_else(|| {
-            SyncError::InvalidConfig("Selecione um usuário local ativo para o celular.".into())
+            SyncError::InvalidConfig("Selecione uma conta ativa sem cargo personalizado para o celular.".into())
         })?;
     let mut hash = Sha256::new();
     hash.update(b"psicodesk-mobile-scope-v1\0");

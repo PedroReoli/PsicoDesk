@@ -55,8 +55,14 @@ impl Database {
         Ok(json!({"items":items}))
     }
     pub fn dashboard_report(&self, actor: &Principal) -> Result<DashboardReport, AppError> {
-        let include_finance = permits(&actor.role, Permission::ManageFinance);
-        let schedule = permits(&actor.role, Permission::ManageSchedule);
+        let access = self.local_access(&actor.user_id)?;
+        let visible = |module: &str| {
+            access
+                .as_ref()
+                .is_none_or(|a| a.policy.allows(module, false))
+        };
+        let include_finance = visible("finance") && permits(&actor.role, Permission::ManageFinance);
+        let schedule = visible("schedule") && permits(&actor.role, Permission::ManageSchedule);
         let professional_id = (actor.role == Role::Psychologist).then_some(actor.user_id.as_str());
         let local_now = Local::now();
         let month_start_local = Local
@@ -151,7 +157,11 @@ impl Database {
         )?;
         Ok(DashboardReport {
             sessions_this_month,
-            active_patients,
+            active_patients: if visible("patients") {
+                active_patients
+            } else {
+                0
+            },
             revenue_this_month_minor,
             occupancy_percent,
             pending_amount_minor,

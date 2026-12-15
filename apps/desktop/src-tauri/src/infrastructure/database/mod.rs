@@ -6,6 +6,7 @@ mod documents;
 mod finance;
 pub mod follow_ups;
 pub mod groups;
+pub mod local_roles;
 mod nursing;
 pub mod observations;
 mod patients;
@@ -70,6 +71,7 @@ impl Database {
         connection.execute_batch(include_str!(
             "../../../migrations/0014_group_amendments.sql"
         ))?;
+        connection.execute_batch(include_str!("../../../migrations/0015_local_roles.sql"))?;
         Ok(Self { connection })
     }
 

@@ -56,6 +56,7 @@ pub fn initialize_connection(connection: &Connection) -> Result<(), SyncError> {
     connection.execute_batch(include_str!("../../migrations/0012_consents.sql"))?;
     connection.execute_batch(include_str!("../../migrations/0013_group_sessions.sql"))?;
     connection.execute_batch(include_str!("../../migrations/0014_group_amendments.sql"))?;
+    connection.execute_batch(include_str!("../../migrations/0015_local_roles.sql"))?;
     connection.execute_batch(include_str!("../../migrations/0002_sync.sql"))?;
     ensure_config_column(connection, "target_device_id", "TEXT NOT NULL DEFAULT ''")?;
     ensure_config_column(connection, "key_id", "TEXT NOT NULL DEFAULT ''")?;

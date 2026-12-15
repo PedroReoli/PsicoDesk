@@ -1860,3 +1860,94 @@ fn nursing_category_rolls_back_when_auditing_fails() {
         .unwrap();
     assert_eq!(current.professional_registration.as_deref(), Some(original));
 }
+
+#[test]
+fn custom_local_roles_limit_shared_access_and_retire_mobile_pairing() {
+    use crate::infrastructure::database::local_roles::{Level, LocalRole, Policy};
+    let (_dir, db, _) = test_database();
+    crate::sync::initialize_connection(&db.connection).unwrap();
+    let owner = db
+        .insert_user("Titular", "owner", "hash", &Role::Owner, None)
+        .unwrap()
+        .id;
+    let first = db
+        .insert_user("Recepção A", "rec_a", "hash", &Role::Receptionist, None)
+        .unwrap()
+        .id;
+    let second = db
+        .insert_user("Recepção B", "rec_b", "hash", &Role::Receptionist, None)
+        .unwrap()
+        .id;
+    db.connection.execute("INSERT INTO sync_config(id,endpoint,clinic_id,device_id,trusted_server_public_key,enabled,updated_at,target_device_id,peer_signing_key_fingerprint,key_id,recipient_user_id,recipient_scope) VALUES(1,'url','clinic','desk','key',1,'now','mobile','fingerprint','key-id',?,'scope')",[&first]).unwrap();
+    let mut role = LocalRole {
+        id: None,
+        base: Role::Receptionist,
+        name: "Consulta da agenda".into(),
+        version: 0,
+        policy: Policy {
+            patients: Level::None,
+            schedule: Level::Read,
+            finance: Level::None,
+            records: Level::None,
+            documents: Level::None,
+        },
+        members: vec![first.clone(), second.clone()],
+    };
+    assert!(matches!(
+        db.save_local_role(&first, role.clone()),
+        Err(AppError::Forbidden)
+    ));
+    role.policy.records = Level::Read;
+    assert!(matches!(
+        db.save_local_role(&owner, role.clone()),
+        Err(AppError::Forbidden)
+    ));
+    role.policy.records = Level::None;
+    role.members.push(owner.clone());
+    assert!(db.save_local_role(&owner, role.clone()).is_err());
+    assert!(db.list_local_roles(&owner).unwrap().is_empty());
+    role.members.pop();
+    assert_eq!(db.save_local_role(&owner, role.clone()).unwrap().len(), 2);
+    assert_eq!(
+        db.connection
+            .query_row(
+                "SELECT count(*) FROM retired_sync_pairs WHERE target='mobile'",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+        1
+    );
+    role.name = "Outra equipe".into();
+    assert!(db.save_local_role(&owner, role).is_err());
+    for user in [&first, &second] {
+        db.check_local_access(user, "schedule", false).unwrap();
+        for (module, write) in [
+            ("schedule", true),
+            ("patients", false),
+            ("documents", false),
+            ("records", false),
+            ("other", false),
+            ("directory", false),
+        ] {
+            assert!(matches!(
+                db.check_local_access(user, module, write),
+                Err(AppError::Forbidden)
+            ));
+        }
+    }
+    let old = db.list_local_roles(&owner).unwrap().remove(0);
+    let mut updated = old.clone();
+    updated.policy.schedule = Level::Write;
+    updated.members.pop();
+    db.save_local_role(&owner, updated.clone()).unwrap();
+    assert!(matches!(
+        db.save_local_role(&owner, old),
+        Err(AppError::Conflict(_))
+    ));
+    db.check_local_access(&updated.members[0], "schedule", true)
+        .unwrap();
+    assert_eq!(db.connection.query_row("SELECT count(*) FROM audit_events WHERE action='local_role.saved' AND metadata_json NOT LIKE '%Consulta da agenda%'",[],|r|r.get::<_,i64>(0)).unwrap(),2);
+    db.update_user_status(&first, "inactive").unwrap();
+    assert!(db.check_local_access(&first, "schedule", false).is_err());
+}
