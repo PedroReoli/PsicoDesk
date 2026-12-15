@@ -129,6 +129,8 @@ Nos modelos guiados de Odontologia, `GET /care/templates` identifica o campo esp
 
 São aceitos quadrantes 1 a 4 com elementos 1 a 8 e quadrantes 5 a 8 com elementos 1 a 5. Use `Elemento inteiro` sozinho ou combine nomes sem repetição. As opções são Mesial, Distal, Vestibular, Palatina nos superiores ou Lingual nos inferiores e Incisal nos elementos 1 a 3 ou Oclusal nos demais. Cada descrição tem até 500 caracteres sem barra vertical ou quebra de linha. O campo inteiro tem até 10.000 caracteres. O serviço rejeita números duplicados e faces incompatíveis. Se o local for apenas região bucal, omita o odontograma. O histórico permanece em `data.encounter.fields.Odontograma` e no texto legível. Os registros anteriores de texto livre não são convertidos.
 
+A consulta por dente usa as páginas já autorizadas de `GET /patients/:id/encounters`. Para continuar, passe `next` no parâmetro `before` mantendo o mesmo paciente. O painel agrupa os elementos em memória e vincula os adendos por `data.amendmentOf`, inclusive quando o documento original aparece em página posterior. A seleção do dente não é um parâmetro enviado ao servidor. As leituras são auditadas por página, sem um evento específico para a escolha do dente. Se uma página de continuação do prontuário ficar vazia, o portal limpa a visualização e retorna à seleção de paciente. Essa verificação acontece durante a consulta e não apaga cópias fora da aplicação.
+
 Exemplo de sessão impedida em `POST /patients/:id/encounters`
 
 ```json

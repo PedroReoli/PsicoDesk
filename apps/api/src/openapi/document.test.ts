@@ -112,3 +112,24 @@ it('confere todas as regras do catálogo e as opções clínicas do Swagger', as
     expect(encounterIssue(template, modality, fields)).toBeUndefined();
   }
 });
+
+it('descreve separadamente versões, adendos e anotações privadas', async () => {
+  const doc = await generateDocument();
+  const base = '/clinic/api/patients/{id}/';
+  const row = (path: string) =>
+    doc.paths[base + path].get.responses[200].content['application/json'].schema.properties.items
+      .items;
+  const shared = row('encounters');
+  expect(shared.required).toEqual(
+    expect.arrayContaining(['id', 'createdAt', 'version', 'professionalId', 'data']),
+  );
+  expect(shared.properties.data.required).toEqual(expect.arrayContaining(['patientId', 'body']));
+  expect(shared.properties.data.required).not.toContain('encounter');
+  expect(shared.properties.data.properties.amendmentOf.format).toBe('uuid');
+  expect(
+    shared.properties.data.properties.encounter.properties.fields.additionalProperties.type,
+  ).toBe('string');
+  const restricted = row('restricted-notes').properties.data;
+  expect(restricted.properties.encounter).toBeUndefined();
+  expect(restricted.required).toEqual(expect.arrayContaining(['author', 'body']));
+});

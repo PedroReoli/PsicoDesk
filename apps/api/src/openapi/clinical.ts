@@ -16,6 +16,22 @@ const page = (row: z.ZodType, cursor: z.ZodType = id) =>
   z.object({ items: z.array(row), next: cursor.nullable().optional() });
 const item = z.looseObject({ id, createdAt: time });
 const record = item.extend({ data: obj });
+const encounterRow = item.extend({
+  version: num,
+  professionalId: id.nullable(),
+  data: s.schemas.records.extend({
+    author: str.optional().describe('Identificação gravada no atendimento, quando disponível.'),
+    encounter: s.encounterInput
+      .omit({ requestId: true, appointmentId: true })
+      .optional()
+      .describe(
+        'Dados estruturados dos modelos guiados. Registros de texto e adendos podem conter apenas body e referências.',
+      ),
+  }),
+});
+const privateRow = item.extend({
+  data: s.restrictedInput.omit({ requestId: true }).extend({ author: str }),
+});
 const before = s.listInput.pick({ before: true });
 const changed = z.object({ ok: z.literal(true) });
 const code = z.object({ code: str });
@@ -311,8 +327,8 @@ care(
 care(
   'GET /patients/{id}/encounters',
   'Ler histórico assistencial',
-  'Leitura de prontuários. Sem vínculo o conjunto é vazio. Até 100 por página.',
-  page(record),
+  'Leitura de prontuários. Sem vínculo o conjunto é vazio. Até 100 por página em ordem decrescente de gravação. Passe next em before. Um adendo pode chegar antes do original. Relacione data.amendmentOf ao id do registro no mesmo paciente. Para odontogramas estruturados, consulte data.encounter.fields.Odontograma. O horário clínico é occurredAt e o de gravação é createdAt.',
+  page(encounterRow),
   before,
 );
 care(
@@ -326,8 +342,8 @@ care(
 care(
   'GET /patients/{id}/restricted-notes',
   'Listar anotações restritas',
-  'Leitura de prontuários e vínculo. Apenas anotações da própria conta. Até 50 por página.',
-  page(record),
+  'Leitura de prontuários e vínculo. Apenas anotações da própria conta. Até 50 por página. Mantenha este histórico separado do prontuário compartilhado.',
+  page(privateRow),
   before,
 );
 care(
