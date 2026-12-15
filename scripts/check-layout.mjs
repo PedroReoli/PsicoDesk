@@ -49,6 +49,7 @@ try {
     }
     if (root.endsWith('clinic-web')) {
       for (const area of [
+        'Psicoterapia',
         'Farmácia',
         'Fisioterapia',
         'Odontologia',
@@ -149,7 +150,18 @@ async function checkVisit(page, discipline) {
   const nurse = discipline === 'Enfermagem (enfermeiro)';
   const supervised = discipline.startsWith('Enfermagem') && !nurse;
   const pharmacy = discipline === 'Farmácia';
-  if (pharmacy) {
+  const therapy = discipline === 'Psicoterapia';
+  if (therapy) {
+    const select = page.getByLabel('Modelo clínico');
+    assert.ok(!(await select.innerText()).includes('Laudo psicológico'));
+    await select.selectOption('Evolução em psicoterapia');
+    await page.getByLabel(/^Modalidade/).selectOption('Remoto');
+    await page.getByLabel(/^Andamento da sessão/).selectOption('Interrompida');
+    const network = page.getByLabel(/^Articulação com a rede/);
+    await network.selectOption('Realizada');
+    await page.getByLabel(/^Destinatário, finalidade/).fill('Detalhe excluído');
+    await network.selectOption('Pendente');
+  } else if (pharmacy) {
     await page.getByLabel('Modelo clínico').selectOption('Conciliação farmacêutica');
     const result = page.getByLabel(/^Resultado da conferência/);
     await result.selectOption('Divergências esclarecidas');
@@ -187,6 +199,21 @@ async function checkVisit(page, discipline) {
   }
   for (const input of await page.locator('.care textarea:required:enabled').all())
     await input.fill('Informação sintética');
+  const preview = page.locator('.record-preview');
+  if (therapy) {
+    const notes = page.getByLabel('Texto livre ou complemento');
+    await notes.fill('Primeira síntese');
+    await preview.locator('summary').click();
+    await preview.getByText(/Primeira síntese/).waitFor();
+    await notes.fill('<img src=x> ' + 'X'.repeat(250));
+    assert.equal(await preview.locator('p').textContent(), '');
+    assert.equal(await preview.locator('details[open]').count(), 0);
+  }
+  await preview.locator('summary').click();
+  await preview.getByText(/Informação sintética/).waitFor({ timeout: 4000 });
+  assert.ok(!(await preview.textContent()).includes('Detalhe excluído'));
+  assert.equal(await preview.locator('img').count(), 0);
+  assert.ok(!sent);
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 720 });
     await page.evaluate(
@@ -216,7 +243,12 @@ async function checkVisit(page, discipline) {
       sent.body.fields.Odontograma,
       '16 | Oclusal | Exemplo permanente\n81 | Incisal | Exemplo decíduo',
     );
-  else if (pharmacy) {
+  else if (therapy) {
+    assert.equal(sent.body.modality, 'Remoto');
+    assert.ok(sent.body.fields['Circunstâncias e providências de contato']);
+    assert.ok(sent.body.fields['Ação combinada, responsável e prazo']);
+    assert.ok(!('Destinatário, finalidade e síntese comunicada' in sent.body.fields));
+  } else if (pharmacy) {
     assert.equal(sent.body.fields['Resultado da conferência'], 'Pendências');
     assert.ok(sent.body.fields['Próxima ação, responsável e prazo']);
     assert.ok(!('Esclarecimentos e decisão documentada' in sent.body.fields));

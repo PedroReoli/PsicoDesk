@@ -14,6 +14,7 @@ import {
   catalog,
   reportModels,
   encounterIssue,
+  encounterText,
   psychologicalReport,
   medicalReportTitle,
   diagnosisGrant,
@@ -1848,16 +1849,14 @@ export class ClinicService {
     if (issue) throw errors.badRequest(issue);
     if (Object.values(input.fields).join('').length + (input.notes?.length ?? 0) < 10)
       throw errors.badRequest('Descreva o atendimento em pelo menos 10 caracteres.');
-    const body = [
+    const body = encounterText(
       template.title,
-      'Evento · ' + input.occurredAt + ' · ' + input.modality,
-      ...template.fields
-        .filter((key) => input.fields[key])
-        .map((key) => key + '\n' + input.fields[key]),
+      input.occurredAt,
+      input.modality,
+      template.fields,
+      input.fields,
       input.notes,
-    ]
-      .filter(Boolean)
-      .join('\n\n');
+    );
     if (body.length > 20000)
       throw errors.badRequest('O registro completo excede 20.000 caracteres.');
     return this.save(

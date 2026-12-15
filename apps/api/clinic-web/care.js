@@ -1274,18 +1274,72 @@ export function careEditor(container, discipline, author) {
         ),
         notes: body.trim(),
       };
-    const content = [
+    const result = encounterText(
       title,
-      'Evento · ' + event.toLocaleString('pt-BR', { timeZoneName: 'short' }) + ' · ' + mode.value,
+      event.toLocaleString('pt-BR', { timeZoneName: 'short' }),
+      mode.value,
+      labels,
+      fields,
+      body.trim(),
       author,
-    ];
-    values.forEach((value, i) => {
-      if (value) content.push(labels[i] + '\n' + value);
-    });
-    if (body.trim()) content.push(body.trim());
-    const result = content.filter(Boolean).join('\n\n');
+    );
     if (result.length > 20000) throw new Error('O registro completo excede 20.000 caracteres.');
     return result;
+  };
+}
+
+export function encounterText(title, occurredAt, modality, labels, fields, notes, author = '') {
+  const result = [
+    title,
+    'Evento · ' + occurredAt + ' · ' + modality,
+    author,
+    ...labels.filter((key) => fields[key]).map((key) => key + '\n' + fields[key]),
+    notes,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  return result;
+}
+
+// Keep the preview in memory only and discard it as soon as the form changes.
+export function sharedPreview(host, readText) {
+  const form = host.closest('form');
+  const details = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = 'Conferir texto compartilhado';
+  const hint = document.createElement('small');
+  hint.textContent =
+    'Prévia para a equipe vinculada com acesso ao prontuário. Confira os dados antes de salvar.';
+  const content = document.createElement('p');
+  details.append(summary, hint, content);
+  host.replaceChildren(details);
+  function clear(event) {
+    if (details.contains(event.target)) return;
+    details.open = false;
+    content.textContent = '';
+  }
+  details.addEventListener('toggle', () => {
+    content.textContent = '';
+    if (!details.open) return;
+    try {
+      const text = readText();
+      if (text.length > 20000) throw new Error('O registro completo excede 20.000 caracteres.');
+      content.textContent = text;
+    } catch (error) {
+      content.textContent = error.message || 'Revise o preenchimento.';
+    }
+  });
+  const invalidateClick = (event) => {
+    if (event.target.closest('.hl-teeth, button[type=button]')) clear(event);
+  };
+  form.addEventListener('input', clear, true);
+  form.addEventListener('change', clear, true);
+  form.addEventListener('click', invalidateClick, true);
+  return () => {
+    form.removeEventListener('input', clear, true);
+    form.removeEventListener('change', clear, true);
+    form.removeEventListener('click', invalidateClick, true);
+    host.replaceChildren();
   };
 }
 

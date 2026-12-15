@@ -7,7 +7,7 @@ import { consentBoard } from './consents.js';
 import { observationBoard } from './observations.js';
 import { followUpBoard } from './follow-ups.js';
 import { reportWorkspace } from './reports.js';
-import { careEditor, disciplines } from './care.js';
+import { careEditor, disciplines, sharedPreview, encounterText } from './care.js';
 const app = document.querySelector('#app');
 const permissions = {
   patients: 'Pacientes',
@@ -532,6 +532,19 @@ async function editor(section, key, record, afterSave, fixed = {}, fixedName = '
       entryForm.firstChild.after(guide);
       guide.after(body.parentElement);
       composeNote = careEditor(guide, me.discipline, '');
+      const preview = el('section', undefined, 'record-preview');
+      body.parentElement.after(preview);
+      sharedPreview(preview, () => {
+        const entry = composeNote(body.value, true);
+        return encounterText(
+          entry.template,
+          entry.occurredAt,
+          entry.modality,
+          Object.keys(entry.fields),
+          entry.fields,
+          entry.notes,
+        );
+      });
     }
   }
   section.replaceChildren(panel);

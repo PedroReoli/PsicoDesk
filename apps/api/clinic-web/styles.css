@@ -459,3 +459,44 @@ label:focus-within {
     transform: translateY(4px);
   }
 }
+
+.record-preview {
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.record-preview summary {
+  padding: 0.85rem;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+.record-preview small {
+  display: block;
+  margin: 0 0.85rem;
+  line-height: 1.5;
+}
+.record-preview p {
+  white-space: pre-wrap;
+  line-height: 1.55;
+  margin: 0.85rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.85rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .record-preview details[open] p {
+    animation: preview-enter 120ms ease-out;
+  }
+  @keyframes preview-enter {
+    from {
+      opacity: 0;
+      transform: translateY(-3px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

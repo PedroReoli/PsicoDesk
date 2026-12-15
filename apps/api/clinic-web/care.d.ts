@@ -30,6 +30,16 @@ export function catalog(
   discipline: string | null,
 ): (Model & { rules?: Record<string, EncounterRule> })[];
 export function reportModels(discipline: string | null): Model[];
+export function sharedPreview(host: HTMLElement, readText: () => string): () => void;
+export function encounterText(
+  title: string,
+  occurredAt: string,
+  modality: string,
+  labels: string[],
+  fields: Record<string, string>,
+  notes?: string,
+  author?: string,
+): string;
 export function encounterIssue(
   title: string,
   modality: string,
