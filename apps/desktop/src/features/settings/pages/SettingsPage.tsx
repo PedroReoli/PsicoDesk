@@ -1,3 +1,4 @@
+import { DesktopUpdates } from '../components/DesktopUpdates';
 import { Subscription } from '../components/Subscription';
 import { LocalRoles } from '../components/LocalRoles';
 import { NursingCategory } from '../components/NursingCategory';
@@ -114,6 +115,7 @@ export default function SettingsPage() {
             </div>
           </section>
           {session?.user.role === 'owner' && <Subscription />}
+          {session?.user.role === 'owner' && <DesktopUpdates sessionToken={session.token} />}
           <SyncSettingsPanel />
           <RecoveryBackupSettings />
           {session?.user.role === 'owner' && (

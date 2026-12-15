@@ -1,3 +1,4 @@
+import { UpdateNotice } from '../../settings/components/DesktopUpdates';
 import { WorkGuide } from '../components/WorkGuide';
 import { canViewNavigationItem } from '../../../shared/constants/navigation';
 import { useAuthSession } from '../../auth/hooks/useAuthSession';
@@ -35,6 +36,7 @@ export default function DashboardPage() {
               : 'Acompanhe as receitas e os valores a receber.'
         }
       />
+      {session?.user.role === 'owner' && <UpdateNotice sessionToken={session.token} />}
       {loading ? (
         <div role="status" className={styles.state}>
           Preparando visão da clínica…
