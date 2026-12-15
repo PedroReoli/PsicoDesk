@@ -47,6 +47,7 @@ try {
         if (overflow.length) process.exitCode = 1;
       }
     }
+    if (root.endsWith('dist')) await checkDesktopRole(page);
     if (root.endsWith('clinic-web')) {
       for (const area of [
         'Nutrição',
@@ -476,4 +477,65 @@ async function checkRoles(page) {
   await page.getByText(/Versão 1 ·/).waitFor();
   await page.setViewportSize({ width: 320, height: 720 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+}
+
+// Exercise the compiled desktop UI with a simulated Tauri session. Rust tests
+// independently cover the database policy and the pairing revocation.
+async function checkDesktopRole(page) {
+  await page.addInitScript(() => {
+    window.unexpectedCommands = [];
+    window.__TAURI_INTERNALS__ = {
+      async invoke(command) {
+        switch (command) {
+          case 'needs_bootstrap':
+            return false;
+          case 'login':
+            return {
+              token: 'test',
+              expiresAt: new Date(Date.now() + 600000).toISOString(),
+              user: { id: 'reader', role: 'receptionist', displayName: 'Conta de teste' },
+              localRole: {
+                name: 'Consulta da agenda',
+                policy: {
+                  patients: 'none',
+                  schedule: 'read',
+                  documents: 'none',
+                  records: 'none',
+                  finance: 'none',
+                },
+              },
+            };
+          case 'get_session_policy':
+            return null;
+          case 'get_dashboard_report':
+            return { appointmentsToday: [], sessionsThisMonth: 2, occupancyPercent: 25 };
+          case 'list_appointments':
+            return [];
+          default:
+            window.unexpectedCommands.push(command);
+            throw new Error('Comando inesperado');
+        }
+      },
+    };
+  });
+  page.setDefaultTimeout(6000);
+  await page.reload();
+  await page.locator('input').first().fill('reader');
+  await page.locator('input[type=password]').fill('senha-ficticia');
+  await page.locator('button[type=submit]').click();
+  await page.getByText('Agenda livre hoje').waitFor();
+  assert.equal(await page.getByText('Pacientes ativos').count(), 0);
+  assert.deepEqual(await page.locator('nav a').allTextContents(), ['Visão geral', 'Agenda']);
+  await page.getByRole('link', { name: 'Agenda', exact: true }).click();
+  const create = page.getByRole('button', { name: 'Novo agendamento' });
+  await create.waitFor();
+  assert.ok(await create.isDisabled());
+  assert.ok(await page.getByRole('button', { name: 'Agendar atendimento' }).isDisabled());
+  await page.evaluate(() => {
+    location.hash = '/pacientes';
+  });
+  await page.waitForURL('**/#/dashboard');
+  await page.getByText('Agenda livre hoje').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.unexpectedCommands), []);
+  console.log('Desktop com leitura da agenda e acesso direto bloqueado');
 }
