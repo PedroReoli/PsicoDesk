@@ -647,6 +647,31 @@ async function recordsPage(area, key, patientId, restricted = false) {
     '',
   ).lastChild;
   filters.append(query.parentElement);
+  if (key === 'patients' && me.owner)
+    filters.append(
+      button('Pedidos sem resposta', async () => {
+        try {
+          const result = await request('patient/inbox');
+          edit.replaceChildren(
+            el('h2', 'Pedidos do portal'),
+            el(
+              'p',
+              result.items.length
+                ? 'Até 100 conversas, começando pelas mais antigas.'
+                : 'Nenhum pedido aguardando resposta.',
+            ),
+          );
+          for (const r of result.items)
+            edit.append(
+              button(r.name + ' · ' + datetime.format(new Date(r.at)), () =>
+                patientAccess(edit, { id: r.id, data: { name: r.name } }),
+              ),
+            );
+        } catch (e) {
+          report(feedback, e.message, true);
+        }
+      }),
+    );
   const normalize = (value) =>
     value
       .normalize('NFD')
@@ -960,6 +985,7 @@ async function recordsPage(area, key, patientId, restricted = false) {
             list: (before) =>
               request(path + (before ? '?before=' + encodeURIComponent(before) : '')),
             save: (input) => request(path, 'POST', input),
+            sign: (id, input) => request(path + '/' + id + '/signature', 'POST', input),
             print: (id) => request(path + '/' + id + '/print', 'POST', {}),
           });
         }),
@@ -1112,6 +1138,10 @@ async function recordsPage(area, key, patientId, restricted = false) {
         );
       }
       const actions = el('div', undefined, 'actions');
+      if (key === 'billing' && has('billing', 'write') && data.status !== 'cancelled')
+        actions.append(
+          button('Guia TISS', () => tissForm(edit, record, names.get(data.patientId))),
+        );
       if (has(key, 'write') && !appendOnlyModules.has(key))
         actions.append(button('Editar', () => openEditor(record)));
       if (
@@ -1275,6 +1305,7 @@ async function recordsPage(area, key, patientId, restricted = false) {
         );
       if (key === 'patients' && me.owner)
         actions.append(
+          button('Portal do paciente', () => patientAccess(edit, record)),
           button('Vínculos clínicos', async () => {
             try {
               await editLinks(edit, record, refresh);
@@ -1340,6 +1371,133 @@ async function recordsPage(area, key, patientId, restricted = false) {
       }
     }, 45_000);
   }
+}
+function tissForm(target, record, name) {
+  const panel = el('section');
+  target.replaceChildren(panel);
+  panel.append(
+    el('h2', 'Guia de consulta · TISS 4.03.00'),
+    el(
+      'p',
+      [name, record.data.description, money.format(record.data.amount / 100)]
+        .filter(Boolean)
+        .join(' · '),
+    ),
+    el(
+      'p',
+      'Confira o beneficiário e use os códigos da tabela da operadora. O lote contém uma consulta. O download não transmite o arquivo.',
+    ),
+  );
+  const fields = {
+    registroANS: 'Registro ANS (6 dígitos)',
+    codigoPrestadorNaOperadora: 'Prestador na operadora',
+    CNES: 'CNES (7 dígitos)',
+    numeroLote: 'Lote',
+    sequencialTransacao: 'Sequencial da transação',
+    numeroGuiaPrestador: 'Guia do prestador',
+    numeroCarteira: 'Carteira do beneficiário',
+    atendimentoRN: 'Atendimento a recém-nascido (S ou N)',
+    conselhoProfissional: 'Código do conselho',
+    numeroConselhoProfissional: 'Registro profissional',
+    UF: 'Código da UF',
+    CBOS: 'Código de ocupação',
+    indicacaoAcidente: 'Indicador de acidente (0, 1, 2 ou 9)',
+    regimeAtendimento: 'Regime (01 a 05)',
+    dataAtendimento: 'Data da consulta',
+    tipoConsulta: 'Tipo de consulta (1 a 4)',
+    codigoTabela: 'Tabela',
+    codigoProcedimento: 'Procedimento',
+  };
+  form(
+    panel,
+    Object.entries(fields).map(([key, label]) => ({
+      key,
+      label,
+      required: true,
+      type: key === 'dataAtendimento' ? 'date' : 'text',
+    })),
+    {},
+    'Gerar XML para conferência',
+    async (values, message) => {
+      const result = await request('billing/' + record.id + '/tiss', 'POST', {
+        ...values,
+        version: record.version,
+      });
+      const link = el('a');
+      link.download = 'consulta-tiss.xml';
+      link.href = URL.createObjectURL(new Blob([result.xml], { type: 'application/xml' }));
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      report(message, 'Confira o XML no validador da operadora. SHA-256 · ' + result.sha256);
+    },
+  );
+  panel.append(button('Fechar guia', () => panel.remove()));
+  panel.scrollIntoView();
+}
+async function patientAccess(target, patient) {
+  const panel = el('section'),
+    feedback = status();
+  target.replaceChildren(panel);
+  panel.append(el('h2', patient.data.name), feedback);
+  async function run(action, text) {
+    try {
+      if (
+        ['issue', 'revoke'].includes(action) &&
+        !confirm(
+          'Confirme a identidade de ' + patient.data.name + '. O acesso anterior será encerrado.',
+        )
+      )
+        return;
+      const d = await request('patients/' + patient.id + '/portal', 'POST', { action, text });
+      panel.replaceChildren(el('h2', 'Portal · ' + patient.data.name), feedback);
+      if (d.activation) {
+        panel.append(
+          el(
+            'p',
+            'Envie o endereço e o identificador por um canal verificado. Entregue o código por outro canal. Ele vale por 24 horas e aparece uma única vez.',
+          ),
+          el('p', location.origin + '/clinic/paciente'),
+          el('p', 'Identificador · ' + d.account),
+          el('p', 'Código · ' + d.activation),
+          button('Ocultar código', () => run('view')),
+        );
+        setTimeout(() => {
+          if (panel.isConnected && panel.textContent.includes(d.activation))
+            panel.replaceChildren();
+        }, 120000);
+        return;
+      }
+      panel.append(
+        el('p', d.active ? 'Conta ativa' : d.account ? 'Aguardando ativação' : 'Sem acesso'),
+        button(d.account ? 'Reemitir acesso' : 'Ativar portal', () => run('issue')),
+      );
+      if (d.account) panel.append(button('Revogar acesso', () => run('revoke')));
+      if (d.active) {
+        const msg = el('textarea');
+        msg.maxLength = 1500;
+        msg.setAttribute('aria-label', 'Resposta ao paciente');
+        panel.append(
+          msg,
+          button('Responder ao paciente', () => run('reply', msg.value)),
+          button('Atualizar mensagens', () => run('view')),
+        );
+      }
+      for (const m of d.messages ?? [])
+        panel.append(
+          el(
+            'p',
+            (m.team ? 'Equipe' : 'Paciente') +
+              ' · ' +
+              datetime.format(new Date(m.at)) +
+              ' · ' +
+              m.text,
+          ),
+        );
+    } catch (e) {
+      report(feedback, e.message, true);
+    }
+  }
+  await run('view');
 }
 async function editLinks(target, patient, refresh) {
   const [people, linked] = await Promise.all([

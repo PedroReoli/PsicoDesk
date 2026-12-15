@@ -99,7 +99,7 @@ function printSheet(row) {
   }
 }
 
-export function reportWorkspace(root, { discipline, canWrite, list, save, print, consents }) {
+export function reportWorkspace(root, { discipline, canWrite, list, save, print, consents, sign }) {
   const templates = reportModels(discipline);
   root.classList.add('hl-reports');
   const toolbar = node('div'),
@@ -111,7 +111,9 @@ export function reportWorkspace(root, { discipline, canWrite, list, save, print,
     node('h2', 'Meus relatórios clínicos'),
     node(
       'p',
-      'Área do autor. Confira a identificação, a finalidade e o sigilo antes da revisão. A assinatura e a entrega são externas ao Healthly.',
+      sign
+        ? 'Área do autor. Confira o destinatário, a finalidade e o sigilo. Assine no seu dispositivo e confira a assinatura antes de liberar ao paciente.'
+        : 'Área do autor. Confira a identificação, a finalidade e o sigilo antes da revisão. A assinatura e a entrega são externas ao Healthly.',
     ),
     toolbar,
     editor,
@@ -675,6 +677,57 @@ export function reportWorkspace(root, { discipline, canWrite, list, save, print,
             }),
             button('Registrar entrega', () => deliver(row)),
           );
+        if (sign && row.action === 'review') {
+          const file = node('input');
+          file.type = 'file';
+          file.accept = '.p7s';
+          file.setAttribute('aria-label', 'Assinatura destacada CMS');
+          const note = node(
+            'p',
+            'Baixe o original, confira todos os campos e assine no seu dispositivo. Selecione o .p7s para liberar ao paciente.',
+          );
+          actions.append(
+            note,
+            button('Baixar original para assinatura', async () => {
+              const result = await sign(row.id, { action: 'prepare' });
+              const a = node('a');
+              a.download = 'relatorio.json';
+              a.href = URL.createObjectURL(
+                new Blob([result.document], { type: 'application/json' }),
+              );
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+              note.textContent = 'Confira o SHA-256 · ' + result.sha256;
+            }),
+            file,
+            button('Conferir assinatura e liberar', async () => {
+              const f = file.files[0];
+              if (!f || f.size > 72000) throw Error('Selecione uma assinatura .p7s de até 72 KB.');
+              if (
+                !confirm(
+                  'Confirmo que o paciente é o destinatário autorizado deste documento e autorizo o acesso no portal.',
+                )
+              )
+                return;
+              const bytes = new Uint8Array(await f.arrayBuffer());
+              let raw = '';
+              for (const b of bytes) raw += String.fromCharCode(b);
+              await sign(row.id, {
+                action: 'publish',
+                signature: btoa(raw),
+                confirmRecipient: true,
+              });
+              note.textContent = 'Assinatura conferida. Documento liberado no portal.';
+              file.value = '';
+            }),
+            button('Retirar do portal', async () => {
+              if (confirm('Retirar o acesso a esta versão?')) {
+                await sign(row.id, { action: 'withdraw' });
+                note.textContent = 'Acesso retirado.';
+              }
+            }),
+          );
+        }
         actions.append(button('Criar nova versão', () => draft(row)));
         card.append(actions);
       }
