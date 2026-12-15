@@ -1,5 +1,5 @@
 import '../../../../../api/clinic-web/odontogram.css';
-import { careEditor } from '../../../../../api/clinic-web/care.js';
+import { careEditor, sharedPreview } from '../../../../../api/clinic-web/care.js';
 import { useAuthSession } from '../../auth/hooks/useAuthSession';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { Button } from '../../../design-system/primitives/Button';
@@ -18,12 +18,21 @@ export function ClinicalRecordForm({
 }) {
   const { session } = useAuthSession();
   const editor = useRef<HTMLDivElement>(null);
+  const preview = useRef<HTMLElement>(null);
+  const text = useRef<HTMLTextAreaElement>(null);
   const compose = useRef<((body: string) => string) | null>(null);
   const registration = session?.user.professionalRegistration ?? '';
   useEffect(() => {
     if (editor.current && !amendment && !restricted) {
       const area = registration.includes(' · ') ? registration.split(' · ')[0] : 'Psicologia';
-      compose.current = careEditor(editor.current, area ?? '', registration);
+      const read = careEditor(editor.current, area ?? '', registration);
+      compose.current = read;
+      const dispose =
+        preview.current && sharedPreview(preview.current, () => read(text.current?.value ?? ''));
+      return () => {
+        dispose?.();
+        compose.current = null;
+      };
     }
   }, [registration, amendment, restricted]);
   const [body, setBody] = useState('');
@@ -64,6 +73,7 @@ export function ClinicalRecordForm({
             ? 'Texto do adendo'
             : 'Texto livre ou complemento'}
         <textarea
+          ref={text}
           value={body}
           onChange={(event) => {
             setBody(event.target.value);
@@ -74,6 +84,7 @@ export function ClinicalRecordForm({
           aria-describedby="record-help"
         />
       </label>
+      {!amendment && !restricted && <section className={styles.preview} ref={preview} />}
       <p id="record-help" className={styles.help}>
         Depois de salvo, este conteúdo não poderá ser editado. Correções são registradas como
         adendos.
