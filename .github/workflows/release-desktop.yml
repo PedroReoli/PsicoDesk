@@ -28,6 +28,10 @@ jobs:
       - name: Assinar e verificar MSI e NSIS
         shell: pwsh
         env:
+          HEALTHLY_UPDATE_MANIFEST: ${{ vars.HEALTHLY_UPDATE_MANIFEST }}
+          HEALTHLY_UPDATE_PUBKEY: ${{ vars.HEALTHLY_UPDATE_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           VITE_HEALTHLY_ISSUER_SPKI: ${{ vars.HEALTHLY_ISSUER_SPKI }}
           DESKTOP_SIGNING_PFX: ${{ secrets.DESKTOP_SIGNING_PFX }}
           DESKTOP_SIGNING_PASSWORD: ${{ secrets.DESKTOP_SIGNING_PASSWORD }}
@@ -49,21 +53,41 @@ jobs:
               Where-Object HasPrivateKey |
               Select-Object -First 1
             if (!$certificate) { throw "O certificado precisa conter uma chave privada de assinatura." }
-            @{
+            $settings = @{
               bundle = @{ windows = @{
                 certificateThumbprint = $certificate.Thumbprint
                 digestAlgorithm = "sha256"
                 timestampUrl = "http://timestamp.digicert.com"
                 tsp = $true
               } }
-            } | ConvertTo-Json -Depth 6 | Set-Content -Path $config
+            }
+            $features = @()
+            if ($env:HEALTHLY_UPDATE_MANIFEST -or $env:HEALTHLY_UPDATE_PUBKEY -or $env:TAURI_SIGNING_PRIVATE_KEY) {
+              if (!$env:HEALTHLY_UPDATE_MANIFEST -or !$env:HEALTHLY_UPDATE_PUBKEY -or !$env:TAURI_SIGNING_PRIVATE_KEY) {
+                throw "Configuração incompleta do canal de atualizações."
+              }
+              $url = [Uri]$env:HEALTHLY_UPDATE_MANIFEST
+              if (!$url.IsAbsoluteUri -or $url.Scheme -ne 'https' -or $url.UserInfo -or $url.Query -or $url.Fragment) {
+                throw "Informe uma URL HTTPS pública para o manifesto."
+              }
+              $settings.bundle.createUpdaterArtifacts = $true
+              $settings.plugins = @{ updater = @{ endpoints = @($url.AbsoluteUri); pubkey = $env:HEALTHLY_UPDATE_PUBKEY; requireSignedVersion = $true } }
+              $env:VITE_HEALTHLY_UPDATER = '1'
+              $features = @('--features','tauri-plugin-updater')
+            }
+            $settings | ConvertTo-Json -Depth 6 | Set-Content -Path $config
             Remove-Item Env:DESKTOP_SIGNING_PFX, Env:DESKTOP_SIGNING_PASSWORD
-            npm run tauri -- build --config $config
+            npm run tauri --workspace @healthly/desktop -- build --config $config @features
             if ($LASTEXITCODE) { throw "Falha no build Tauri." }
+            Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY, Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD -ErrorAction SilentlyContinue
             $bundle = "apps/desktop/src-tauri/target/release/bundle"
             $msi = @(Get-ChildItem "$bundle/msi/*.msi")
             $nsis = @(Get-ChildItem "$bundle/nsis/*.exe")
             if (!$msi -or !$nsis) { throw "MSI ou NSIS ausente." }
+            if ($env:HEALTHLY_UPDATE_MANIFEST) {
+              node scripts/update-manifest.mjs $bundle
+              if ($LASTEXITCODE) { throw "Falha ao gerar manifesto." }
+            }
             foreach ($installer in ($msi + $nsis)) {
               if ((Get-AuthenticodeSignature $installer.FullName).Status -ne "Valid") {
                 throw "Assinatura inválida em $($installer.Name)."
@@ -108,3 +132,5 @@ jobs:
           path: |
             apps/desktop/src-tauri/target/release/bundle/msi/*.msi
             apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe.sig
+            apps/desktop/src-tauri/target/release/bundle/latest.json

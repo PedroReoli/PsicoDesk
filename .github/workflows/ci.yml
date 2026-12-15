@@ -40,6 +40,9 @@ jobs:
       - name: Conferir catálogo clínico por profissão
         run: npm run ops -- check-catalog
 
+      - name: Ensaiar manifesto com chave temporária
+        run: bash scripts/test-update-manifest.sh
+
       - name: Validar contratos comerciais offline
         run: node --test scripts/commercial/ledger.test.mjs
 
@@ -93,7 +96,7 @@ jobs:
 
       - name: Validar backend desktop
         working-directory: apps/desktop/src-tauri
-        run: cargo check --locked
+        run: cargo check --locked --features tauri-plugin-updater
 
       - name: Executar testes Rust
         working-directory: apps/desktop/src-tauri

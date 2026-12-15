@@ -1,0 +1,13 @@
+# Canal de atualização do desktop Windows
+
+A distribuição offline padrão permanece independente da rede. Para oferecer atualizações ao titular, use o workflow **Empacotar desktop Windows assinado** e o ambiente GitHub `desktop-signing`. A compilação com o canal habilitado acrescenta **Configurações → Atualização do Healthly**. A consulta automática é opcional e ocorre na visão geral do proprietário, com intervalo de 24 horas durante a execução. Um novo processo pode consultar novamente. A instalação exige confirmação.
+
+## Preparação
+
+1. Prepare o certificado Authenticode em `DESKTOP_SIGNING_PFX` e `DESKTOP_SIGNING_PASSWORD`. Para assinar as atualizações, gere um segundo par de chaves em uma máquina protegida com `npm run tauri -- signer generate -w CAMINHO_PRIVADO_FORA_DO_REPOSITORIO`. Guarde a chave privada e a senha no cofre.
+2. No ambiente de assinatura, defina as variáveis `HEALTHLY_UPDATE_PUBKEY` com o conteúdo da chave pública do Tauri e `HEALTHLY_UPDATE_MANIFEST` com a URL HTTPS pública terminada em `/latest.json`. Configure os segredos `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. O emissor de licenças comerciais usa outro par de chaves.
+3. Aumente a versão do aplicativo em `apps/desktop/src-tauri/tauri.conf.json`, confira os testes e gere os instaladores. O canal de atualização deste workflow atende Windows x64 com NSIS. Para instalações MSI gerenciadas pela organização, distribua o MSI pelo canal próprio e mantenha o atualizador interno desabilitado.
+4. Em ambiente de homologação, publique o executável NSIS assinado ao lado da URL do manifesto. Preserve o nome do arquivo. Confira a assinatura Authenticode e a disponibilidade do executável antes de publicar `latest.json` por último. O workflow produz os arquivos como artefatos privados e não os publica sozinho. Nunca publique suas chaves ou o certificado privado.
+5. Em uma instalação de teste anterior com o mesmo canal, confira a recuperação de um backup portátil, consulte a versão, faça a atualização e teste a abertura da base, o login e as permissões. Teste ainda a indisponibilidade do canal e a rejeição de um artefato modificado antes de liberar aos clientes.
+
+O comando nativo confere a sessão do titular antes da consulta e novamente após o download. A instalação pede a mesma versão exibida na confirmação e usa a verificação do [atualizador oficial do Tauri](https://v2.tauri.app/plugin/updater/). O gerador local confere a presença da versão no comentário assinado. O teste `bash scripts/test-update-manifest.sh` cria material temporário e ensaia uma versão divergente. O teste do manifesto não substitui o ensaio com um instalador real.
