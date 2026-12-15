@@ -18,6 +18,10 @@ O portal processa conteúdo clínico no servidor e cifra o corpo dos registros n
 - `packages/contracts`: contratos tipados entre a interface e os comandos Tauri.
 - `packages/sync-protocol`: schemas compartilhados do protocolo de sincronização.
 
+## Operação comercial
+
+[Gestão de planos, mensalidades e licenças offline](.docs/comercial.md) · `npm run comercial -- ajuda`
+
 ## Clínica Multi-PC
 
 O portal opcional em `/clinic/` permite trabalhar na mesma base em vários computadores. Cada clínica configura cargos e convida a própria equipe. O desktop Windows permite [cargos personalizados offline](.docs/cuidado-multiprofissional.md#cargos-no-desktop-offline), com migração inicial para o portal quando necessário. [Publicar na VPS](.docs/vps-clinica.md) · [Migração e homologação](.docs/clinica-multipc.md)

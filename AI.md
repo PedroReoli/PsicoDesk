@@ -32,6 +32,10 @@ O diagnóstico lista ferramentas opcionais. A execução do desktop offline disp
 
 O portal lê conteúdo clínico no servidor. O transporte de lotes cifrados em `/v1` tem outro contrato. Preserve a separação, o funcionamento local sem rede e as restrições por vínculo e autor. Use dados sintéticos em testes. Nunca grave dados de pacientes, fatores de autenticação ou chaves em logs, snapshots ou commits.
 
+## Operação comercial
+
+O emissor de licenças fica em `scripts/commercial`. Consulte [o roteiro de operação](.docs/comercial.md). Use `node --test scripts/commercial/ledger.test.mjs` para conferir o emissor e o verificador do desktop. Nunca use a chave de produção em testes.
+
 ## Verificação e build
 
 ```sh
