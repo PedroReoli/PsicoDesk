@@ -1353,6 +1353,7 @@ export class ClinicService {
     await this.linkedRecordAccess(db, actor, q.patientId, false);
     const { rows } = await db.query<FollowUpRow & { patient_cipher: Buffer; available: boolean }>(
       `
+      WITH queue AS (
       SELECT f.*,to_char(f.due_date,'YYYY-MM-DD') AS due,p.ciphertext AS patient_cipher,
       EXISTS(SELECT 1 FROM clinic_patient_links k JOIN clinic_staff s
         ON (k.clinic_id,k.staff_id)=(s.clinic_id,s.id) LEFT JOIN clinic_roles r
@@ -1368,7 +1369,11 @@ export class ClinicService {
       AND ($7::uuid IS NULL OR (f.due_date,f.id)>(SELECT c.due_date,c.id FROM clinic_follow_ups c
         JOIN clinic_patient_links cl ON cl.clinic_id=c.clinic_id AND cl.patient_id=c.patient_id AND cl.staff_id=$2
         WHERE c.clinic_id=$1 AND c.id=$7))
-      ORDER BY f.due_date,f.id LIMIT 51`,
+      AND ($8::date IS NULL OR f.due_date >= $8)
+      AND ($9::date IS NULL OR f.due_date <= $9)
+      )
+      SELECT * FROM queue WHERE NOT $10::boolean OR NOT available
+      ORDER BY due_date,id LIMIT 51`,
       [
         actor.clinicId,
         actor.id,
@@ -1377,6 +1382,9 @@ export class ClinicService {
         q.state === 'open',
         q.mine === 'true',
         q.after ?? null,
+        q.dueFrom ?? null,
+        q.dueTo ?? null,
+        q.unavailable === 'true',
       ],
     );
     const items = rows.slice(0, 50).map((row) => {

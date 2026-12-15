@@ -1394,6 +1394,21 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     await api('POST', path, cookie, task);
     await api('POST', path, cookie, { ...task, description: 'Outra descrição' }, 409);
     expect((await api('GET', queue + '?mine=true', cookie)).json().items).toEqual([]);
+    const filtered = async (params: string) =>
+      (await api('GET', queue + '?' + params, cookie)).json().items;
+    expect(await filtered('dueFrom=2030-03-08&dueTo=2030-03-08')).toHaveLength(1);
+    expect(await filtered('dueFrom=2030-03-09')).toEqual([]);
+    expect(await filtered('dueTo=2030-03-07')).toEqual([]);
+    expect(await filtered('unavailable=true')).toEqual([]);
+    for (const invalid of [
+      'dueFrom=2030-02-30',
+      'dueTo=0000-01-01',
+      'dueFrom=2030-03-09&dueTo=2030-03-08',
+      'unavailable=true&state=closed',
+      'patientId=' + patient + '&taskId=' + task.requestId + '&dueTo=2030-03-08',
+    ]) {
+      await api('GET', queue + '?' + invalid, cookie, undefined, 400);
+    }
     const tasks = (await api('GET', queue + '?mine=true', pc2)).json().items;
     expect(tasks).toHaveLength(1);
     expect(tasks[0]).toMatchObject({
@@ -1415,6 +1430,9 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     await api('PUT', links, cookie, [owner]);
     expect((await api('GET', queue, pc2)).json().items).toEqual([]);
     expect((await api('GET', queue, cookie)).json().items[0].available).toBe(false);
+    expect(await filtered('unavailable=true&dueTo=2030-03-08')).toHaveLength(1);
+    expect((await api('GET', queue + '?unavailable=true', pc2)).json().items).toEqual([]);
+    expect(await filtered('unavailable=true&dueTo=2030-03-07')).toEqual([]);
     await api('POST', path, pc2, done, 403);
     const update = {
       action: 'update',
@@ -1426,6 +1444,8 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     };
     await api('POST', path, cookie, update);
     await api('POST', path, cookie, { ...update, requestId: randomUUID() }, 409);
+    expect(await filtered('unavailable=true')).toEqual([]);
+    expect(await filtered('dueFrom=2030-03-08')).toEqual([]);
     await api('POST', path, cookie, { ...done, previousId: update.requestId });
     await api(
       'POST',

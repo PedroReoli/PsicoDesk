@@ -404,10 +404,25 @@ export const followUpQuery = z
     patientId: id.optional(),
     taskId: id.optional(),
     after: id.optional(),
+    dueFrom: date
+      .refine((value) => !value.startsWith('0000'))
+      .optional()
+      .describe('Primeiro vencimento incluído (AAAA-MM-DD).'),
+    dueTo: date
+      .refine((value) => !value.startsWith('0000'))
+      .optional()
+      .describe('Último vencimento incluído (AAAA-MM-DD).'),
+    unavailable: z
+      .literal('true')
+      .optional()
+      .describe('Somente pendências abertas cujo responsável não pode mais atualizar o caso.'),
     state: z.enum(['open', 'closed']).default('open'),
     mine: z.enum(['true', 'false']).default('false'),
   })
-  .refine((q) => !q.taskId || Boolean(q.patientId));
+  .refine((q) => !q.taskId || Boolean(q.patientId))
+  .refine((q) => !q.dueFrom || !q.dueTo || q.dueFrom <= q.dueTo)
+  .refine((q) => !q.taskId || (!q.dueFrom && !q.dueTo && !q.unavailable))
+  .refine((q) => !q.unavailable || q.state === 'open');
 const eventDate = date.refine(
   (d) => d >= '0001-01-01' && d <= new Date(Date.now() + 14 * 3600000).toISOString().slice(0, 10),
 );
