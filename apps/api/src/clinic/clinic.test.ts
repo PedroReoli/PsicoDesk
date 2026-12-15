@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { PostgresDatabase } from '../repositories/postgres/database.js';
 import { buildDeterministicTestApp } from '../testing/test-app.js';
-import { digest, token } from './crypto.js';
+import { nextResearch } from './research.js';
+import { ClinicCipher, digest, token } from './crypto.js';
 import { ClinicImport } from './import.js';
 import { ClinicService } from './service.js';
 
@@ -194,6 +195,8 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     const first = { action: 'register', occurredOn, requestId: randomUUID(), plan };
     const post = (data: object, status = 200, pc = pc2) =>
       api('POST', 'research', pc, data, status);
+    const agenda = 'research/reviews?asOf=2025-03-01&through=2025-03-08';
+    await api('GET', agenda, pc2, undefined, 403);
     await api('GET', 'research', pc2, undefined, 403);
     await post(first, 403);
     await grant(1, 'read');
@@ -224,6 +227,23 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     await post({ ...approval, occurredOn: '2024-12-01' }, 400);
     await post({ ...change('suspend', first.requestId), reason: 'Teste' }, 409);
     await post(approval);
+    const today = (await api('GET', agenda, pc2)).json();
+    expect(today).toEqual({
+      totals: { overdue: 0, today: 1, upcoming: 0 },
+      items: [
+        {
+          id: approval.requestId,
+          protocolId: first.requestId,
+          title: plan.title,
+          revision: plan.revision,
+          investigator: plan.investigator,
+          reviewOn: approval.reviewOn,
+          timing: 'today',
+        },
+      ],
+      next: null,
+    });
+    expect((await api('GET', agenda, other.cookie)).json().items).toEqual([]);
     await post({ ...approval, requestId: randomUUID() }, 409);
     const check = {
       ...change('check', approval.requestId),
@@ -232,6 +252,13 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     };
     await post({ ...check, reviewOn: occurredOn }, 400);
     await post(check);
+    expect((await api('GET', agenda, pc2)).json().totals).toEqual({
+      overdue: 0,
+      today: 0,
+      upcoming: 1,
+    });
+    await api('GET', agenda + '&after=invalid', pc2, undefined, 400);
+    await api('GET', 'research/reviews?asOf=2025-03-01&through=2025-06-01', pc2, undefined, 400);
     const suspend = { ...change('suspend', check.requestId), reason: 'Revisar escopo' };
     const amend = {
       ...change('amend', suspend.requestId),
@@ -240,6 +267,7 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     };
     await post({ ...amend, previousId: approval.requestId }, 409);
     await post(suspend);
+    expect((await api('GET', agenda, pc2)).json().items).toEqual([]);
     await post({ ...amend, plan }, 400);
     await post(amend);
     const current = (await api('GET', 'research', cookie)).json().items;
@@ -261,6 +289,10 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     await post(close);
     await post({ ...amend, previousId: close.requestId, requestId: randomUUID() }, 409);
     await grant(3, 'read');
+    expect((await api('GET', agenda, pc2)).json().items).toEqual([]);
+    const reviewsLog = (await api('GET', 'audit', cookie)).body;
+    expect(reviewsLog).toContain('clinic.research.reviews');
+    expect(reviewsLog).not.toContain(plan.title);
     await post(first, 403);
     const rows = (await api('GET', history, pc2)).json().items;
     expect(rows.map((r: { status: string }) => r.status)).toEqual([
@@ -288,6 +320,75 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
       db.query('DELETE FROM clinic_research WHERE clinic_id=$1', [clinicId]),
     ).rejects.toThrow();
   }, 20000);
+
+  test('agenda classifica a clínica inteira e pagina datas repetidas sem omitir protocolos', async () => {
+    const { clinicId, owner, cookie } = await newClinic();
+    const cipher = new ClinicCipher(key);
+    const expected: string[] = [];
+    const occurredOn = '2024-01-01';
+    for (let i = 0; i < 103; i++) {
+      const protocolId = randomUUID();
+      const reviewOn =
+        i === 0 ? '2024-03-02' : i === 1 ? '2024-02-29' : i === 2 ? '2024-03-01' : '2024-02-28';
+      const plan = {
+        title: 'Estudo ' + i,
+        revision: 'v1',
+        investigator: 'Equipe',
+        institution: 'Centro',
+        purpose: 'Exemplo',
+        dataPlan: 'Restrito',
+        consentPlan: 'Documentado',
+      };
+      const initial = nextResearch(
+        {
+          action: 'register',
+          requestId: protocolId,
+          occurredOn,
+          plan,
+        },
+        'Titular',
+      );
+      const current = nextResearch(
+        {
+          action: 'approval',
+          requestId: randomUUID(),
+          previousId: protocolId,
+          occurredOn,
+          committee: 'CEP de teste',
+          reference: 'Parecer de teste',
+          reviewOn,
+        },
+        'Titular',
+        initial,
+      );
+      const decisionId = current.event.requestId;
+      await db.query(
+        `INSERT INTO clinic_research(clinic_id,id,protocol_id,previous_id,author_id,ciphertext)
+        VALUES ($1,$2,$2,NULL,$3,$4),($1,$5,$2,$2,$3,$6)`,
+        [
+          clinicId,
+          protocolId,
+          owner,
+          cipher.seal([clinicId, 'research', protocolId, protocolId].join('/'), initial),
+          decisionId,
+          cipher.seal([clinicId, 'research', protocolId, decisionId].join('/'), current),
+        ],
+      );
+      if (i !== 0) expected.push(reviewOn + '_' + protocolId);
+    }
+    const path = 'research/reviews?asOf=2024-02-29&through=2024-03-01';
+    const seen: string[] = [];
+    let after = '';
+    for (const size of [50, 50, 2]) {
+      const page = (await api('GET', path + after, cookie)).json();
+      expect(page.totals).toEqual({ overdue: 100, today: 1, upcoming: 1 });
+      expect(page.items).toHaveLength(size);
+      for (const row of page.items) seen.push(row.reviewOn + '_' + row.protocolId);
+      expect(page.next).toBe(size === 50 ? seen.at(-1) : null);
+      after = '&after=' + page.next;
+    }
+    expect(seen).toEqual(expected.sort());
+  }, 30000);
 
   test('segundo fator vincula a configuração à sessão e impede reuso concorrente', async () => {
     const { clinicId, cookie, owner } = await newClinic();
