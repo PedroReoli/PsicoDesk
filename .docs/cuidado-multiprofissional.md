@@ -328,8 +328,10 @@ O [guia do Ministério da Saúde sobre projeto terapêutico singular](https://bv
 
 1. Em **Prontuário**, selecione o paciente e abra **Acompanhamento deste paciente**. Registre o objetivo, o prazo e quem vai acompanhar o retorno, exame, encaminhamento, devolutiva ou revisão.
 2. Abra **Pendências da equipe** para consultar os pacientes vinculados. Use **Minhas pendências** para ver as suas. A data de referência é a do dispositivo. Atualize a lista para ver mudanças de outros PCs.
-3. Registre o andamento e justifique mudanças de prazo ou responsável. Antes de remover o último vínculo, redistribua as tarefas. Sem profissionais vinculados, ninguém verá a pendência até que o acesso seja restabelecido.
-4. Quem assumiu a tarefa registra o resultado e conclui. Para conferir alterações e cancelamentos, abra o histórico. Documente a evolução clínica no prontuário.
+3. Combine **Vencimento a partir de** e **Vencimento até** ou use um atalho. **Até ontem** com **Em aberto** mostra atrasos. **Hoje** inclui apenas o dia atual. **Próximos 7 dias** começa amanhã. **Todos os prazos** remove o intervalo. A fila e os painéis usam o vencimento da versão atual, inclusive para tarefas encerradas. A abertura do histórico mostra todas as versões, mesmo com prazos fora do filtro.
+4. Em **Situação**, escolha **Abertas com responsável sem acesso** para revisar as tarefas que ficaram com alguém desativado, desvinculado ou sem permissão para atualizá-las. A lista considera a equipe vinculada e desativa o filtro individual enquanto essa opção estiver selecionada. Use **Atualizar ou reatribuir** para escolher outro profissional elegível e registrar o motivo. A troca de cargo não transfere as pendências automaticamente.
+5. Registre o andamento e justifique mudanças de prazo ou responsável. Antes de remover o último vínculo, redistribua as tarefas. Sem profissionais vinculados, ninguém verá a pendência até que o acesso seja restabelecido.
+6. Quem assumiu a tarefa registra o resultado e conclui. Para conferir alterações e cancelamentos, abra o histórico. Documente a evolução clínica no prontuário.
 
 Não há avisos automáticos nem monitoramento de urgências. Use os canais imediatos da clínica para situações urgentes. As pendências locais ficam no backup completo do desktop e acompanham a migração inicial v3 para o portal. Não são sincronizadas com o celular.
 

@@ -188,3 +188,16 @@ it('exemplos do Swagger percorrem o ciclo de pesquisa e descrevem a agenda sem d
   expect(response.items.items.properties).not.toHaveProperty('plan');
   expect(response.totals.required.sort()).toEqual(['overdue', 'today', 'upcoming']);
 });
+
+it('documenta filtros de vencimento e a elegibilidade do responsável na fila', async () => {
+  const doc = await generateDocument();
+  const queue = doc.paths['/clinic/api/care/follow-ups'].get;
+  for (const name of ['dueFrom', 'dueTo', 'unavailable']) {
+    expect(queue.parameters).toContainEqual(
+      expect.objectContaining({ name, in: 'query', required: false }),
+    );
+  }
+  const row = queue.responses[200].content['application/json'].schema.properties.items.items;
+  expect(row.properties.available.type).toBe('boolean');
+  expect(row.required).toContain('available');
+});

@@ -514,9 +514,18 @@ follow(
   'GET /care/follow-ups',
   'Consultar fila e histórico',
   linked +
-    ' Até 50 por página. Para histórico use taskId com patientId. Use after para o cursor seguinte.',
+    ' Até 50 por página por prazo e ID. dueFrom e dueTo incluem os limites e usam o vencimento da versão atual. Para localizar pendências abertas que precisam de reatribuição, use unavailable=true. Exemplo: ?dueTo=2030-03-08&unavailable=true. Repita os filtros com after=next. Para histórico use taskId com patientId, sem filtros de prazo ou disponibilidade. Intervalo invertido ou unavailable com state=closed retorna 400.',
   page(
-    item.extend({ taskId: id, patientId: id, assigneeId: id, state: str, dueDate: z.iso.date() }),
+    item.extend({
+      taskId: id,
+      patientId: id,
+      assigneeId: id,
+      available: bool.describe(
+        'Responsável ativo, vinculado e com permissão para atualizar o caso no momento da consulta.',
+      ),
+      state: str,
+      dueDate: z.iso.date(),
+    }),
   ),
   s.followUpQuery,
 );

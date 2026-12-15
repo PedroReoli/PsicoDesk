@@ -415,6 +415,8 @@ Envie `value` como texto decimal com ponto, até nove dígitos inteiros e seis c
 É preciso ter vínculo com o paciente e leitura de pacientes e prontuários. Para editar, assumir uma pendência ou listar possíveis responsáveis, o cargo precisa de escrita em prontuários.
 
 - `GET /care/follow-ups` devolve `items` e `next`. A lista padrão traz pendências abertas dos pacientes vinculados, por prazo e ID, até 50 por página. Use `state=closed` para encerradas, `mine=true` para filtrar pelo responsável, `patientId` para limitar a um paciente e `after` com o valor de `next` para avançar.
+- Use `dueFrom` e `dueTo` no formato AAAA-MM-DD, juntos ou separados. O intervalo inclui as datas extremas e se refere ao vencimento da versão atual. Para consultar pendências abertas que precisam de reatribuição, use por exemplo `GET /care/follow-ups?dueTo=2030-03-08&unavailable=true`. O campo `available` indica se o responsável ainda tem vínculo, conta habilitada e permissões para atualizar o caso.
+- Mantenha os mesmos filtros ao avançar com `after`. O servidor filtra antes de paginar. Um intervalo invertido, `unavailable=true` com `state=closed` ou o envio desses filtros junto com `taskId` retorna 400. Para ler todas as versões de uma tarefa use apenas `patientId`, `taskId` e, se necessário, `after`.
 - Para consultar todas as versões, envie `patientId` e `taskId` juntos. Os filtros de situação e responsável não se aplicam ao histórico. Ordene as páginas reunidas por `version`, pois o prazo pode mudar.
 - `GET /patients/:id/follow-up-team` lista responsáveis elegíveis.
 - `POST /patients/:id/follow-ups` registra um evento. Envie `requestId` UUID novo por operação. Reenvie o mesmo corpo com o mesmo UUID em caso de resposta perdida.
