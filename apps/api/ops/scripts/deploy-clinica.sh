@@ -12,6 +12,8 @@ Uso:
   deploy-clinica.sh conferir imagem@sha256:digest
   deploy-clinica.sh publicar [--primeiro-deploy] imagem@sha256:digest
   deploy-clinica.sh criar-clinica "Nome da clínica" "Nome do titular" usuario
+  deploy-clinica.sh seguranca
+  deploy-clinica.sh versoes
   deploy-clinica.sh status
 USAGE
 }
@@ -92,6 +94,24 @@ case "$action" in
     else
       compose run --rm -T --no-deps api node dist/provision-shared-clinic.js "$@"
     fi
+    ;;
+  seguranca)
+    [ "$#" -eq 0 ] || { usage >&2; exit 2; }
+    exec node "$SCRIPT_DIR/security-check.mjs" "$OPS_DIR"
+    ;;
+  versoes)
+    [ "$#" -eq 0 ] || { usage >&2; exit 2; }
+    load_release
+    for label in current-image previous-image; do
+      path="${RELEASE_STATE_DIR:-$OPS_DIR/.release-state}/$label"
+      if [[ ! -f $path ]]; then
+        printf '%s — sem registro\n' "$label"
+        continue
+      fi
+      image=$(cat -- "$path")
+      require_digest "$image"
+      printf '%s — %s\n' "$label" "$image"
+    done
     ;;
   status)
     [ "$#" -eq 0 ] || { usage >&2; exit 2; }
