@@ -85,3 +85,87 @@
     flex-direction: column;
   }
 }
+.guide {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  background: linear-gradient(110deg, #16254b, #243d83);
+  color: white;
+  padding: clamp(16px, 2vw, 28px);
+  gap: 22px;
+  align-items: center;
+  border-radius: 20px;
+  box-shadow: var(--shadow-sm);
+}
+.choices h2 {
+  margin: 0 0 16px;
+  letter-spacing: -0.03em;
+}
+.choices > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.choices button,
+.next a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  font-weight: 650;
+  font-size: 0.86rem;
+  border: 1px solid #8296cf;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+  transition: background-color var(--motion-quick) ease;
+}
+.choices button:hover {
+  background: #ffffff1f;
+}
+.choices button[aria-pressed='true'],
+.next a {
+  background: #a4f4df;
+  color: #102c3b;
+  border-color: transparent;
+}
+.guide :is(a, button):focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+.next {
+  padding: 18px;
+  background: #ffffff10;
+  border: 1px solid #ffffff40;
+  border-radius: 14px;
+}
+.next p {
+  line-height: 1.5;
+  font-size: 0.91rem;
+  color: #edf3ff;
+  margin: 8px 0 16px;
+}
+.next a {
+  text-decoration: none;
+}
+.next a:hover {
+  background: white;
+}
+@media (max-width: 960px) {
+  .guide {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .next p {
+    animation: guide-in 120ms ease-out;
+  }
+  @keyframes guide-in {
+    from {
+      opacity: 0.4;
+      transform: translateY(3px);
+    }
+  }
+}

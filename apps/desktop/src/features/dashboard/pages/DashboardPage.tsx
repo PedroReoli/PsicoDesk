@@ -1,3 +1,5 @@
+import { WorkGuide } from '../components/WorkGuide';
+import { canViewNavigationItem } from '../../../shared/constants/navigation';
 import { useAuthSession } from '../../auth/hooks/useAuthSession';
 import { PageHeader } from '../../../design-system/composites/PageHeader';
 import { EmptyState } from '../../../design-system/composites/EmptyState';
@@ -13,7 +15,8 @@ export default function DashboardPage() {
   const role = session?.user.role;
   const schedule =
     role !== undefined && role !== 'finance' && session?.localRole?.policy.schedule !== 'none';
-  const finance = role === 'owner' || role === 'admin' || role === 'finance';
+  const finance =
+    !!session && canViewNavigationItem(session.user.role, '/financeiro', session.localRole);
   const { data, loading, error, reload } = useDashboard();
   return (
     <section className={styles.page}>
@@ -44,6 +47,13 @@ export default function DashboardPage() {
       ) : (
         data && (
           <>
+            {session && (
+              <WorkGuide
+                key={session.user.id}
+                session={session}
+                firstVisit={data.activePatients === 0 && data.appointmentsToday.length === 0}
+              />
+            )}
             <div className={styles.metrics}>
               {schedule && <MetricCard label="Sessões no mês" value={data.sessionsThisMonth} />}
               {schedule && session?.localRole?.policy.patients !== 'none' && (
