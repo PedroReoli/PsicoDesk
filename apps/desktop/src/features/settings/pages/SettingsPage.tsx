@@ -1,3 +1,4 @@
+import { Subscription } from '../components/Subscription';
 import { LocalRoles } from '../components/LocalRoles';
 import { NursingCategory } from '../components/NursingCategory';
 import { useMemo, useState } from 'react';
@@ -112,6 +113,7 @@ export default function SettingsPage() {
               </Button>
             </div>
           </section>
+          {session?.user.role === 'owner' && <Subscription />}
           <SyncSettingsPanel />
           <RecoveryBackupSettings />
           {session?.user.role === 'owner' && (
