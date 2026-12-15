@@ -168,6 +168,73 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     };
   }
 
+  test('impacto do cargo detecta convites, desativação, concorrência e preserva o histórico do titular', async () => {
+    const { cookie, pc2, person, role, psychology, other, clinicId } = await linkedTeam();
+    const base = 'roles/' + role.id;
+    const impact = async () => (await api('GET', base + '/impact', cookie)).json();
+    for (const route of ['/impact', '/history']) {
+      await api('GET', base + route, pc2, undefined, 403);
+      await api('GET', base + route, other.cookie, undefined, 404);
+    }
+    const first = await impact();
+    expect(first.accounts).toEqual({ active: 1, pending: 0, inactive: 0 });
+    expect(first.staff).toEqual([
+      { id: person.id, username: 'joana', name: 'Joana', active: true, pending: false },
+    ]);
+    const invite = (
+      await api('POST', 'team', cookie, {
+        name: 'Profissional reservado',
+        username: 'pessoa2',
+        roleId: role.id,
+      })
+    ).json();
+    const update = {
+      ...psychology,
+      name: 'Novo nome reservado',
+      version: 1,
+      linkedPatientsOnly: false,
+      permissions: { ...psychology.permissions, research: 'read', records: 'read', team: 'read' },
+    };
+    const save = (expectedMembership: string, status: number) =>
+      api('PUT', base, cookie, { ...update, expectedMembership }, status);
+    await save(first.membership, 409);
+    const second = await impact();
+    expect(second.accounts.pending).toBe(1);
+    await api('PUT', 'team/' + invite.id, cookie, { roleId: role.id, active: false });
+    await save(second.membership, 409);
+    const current = await impact();
+    expect(current.accounts).toEqual({ active: 1, pending: 0, inactive: 1 });
+    await save(current.membership, 200);
+    await save(current.membership, 409);
+    await api('GET', 'team', pc2);
+    await api('GET', base + '/history', pc2, undefined, 403);
+    const history = (await api('GET', base + '/history', cookie)).json();
+    expect(history.items).toHaveLength(2);
+    expect(history.items[0].change).toMatchObject({
+      version: 2,
+      renamed: true,
+      accounts: current.accounts,
+      previous: { permissions: { records: 'write', research: 'none' }, linkedPatientsOnly: true },
+      current: { permissions: { records: 'read', research: 'read' }, linkedPatientsOnly: false },
+    });
+    expect(history.items[1].change.previous).toBeNull();
+    expect(
+      (await api('GET', base + '/history?before=' + history.items[0].id, cookie)).json().items,
+    ).toEqual([history.items[1]]);
+    await api('GET', base + '/history?before=-1', cookie, undefined, 400);
+    const { rows } = await db.query(
+      "SELECT metadata FROM audit_events WHERE clinic_id=$1 AND action='clinic.role.saved'",
+      [clinicId],
+    );
+    expect(JSON.stringify(rows)).not.toMatch(/Joana|reservado|membership/i);
+    expect(JSON.stringify(rows)).not.toContain(invite.code);
+    expect(JSON.stringify(rows)).not.toContain(person.id);
+    const auditLog = (await api('GET', 'audit?resourceId=' + role.id, cookie)).body;
+    expect(auditLog).toContain('clinic.role.impact');
+    expect(auditLog).toContain('clinic.role.history');
+    expect(auditLog).not.toContain('accessChange');
+  }, 20000);
+
   test('protocolos de pesquisa separam permissões, pareceres, versões e clínicas', async () => {
     const { cookie, pc2, role, psychology, other, clinicId } = await linkedTeam();
     const grant = (version: number, research: string) =>
