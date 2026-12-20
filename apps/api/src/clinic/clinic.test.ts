@@ -77,6 +77,69 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     return { clinicId, owner, cookie: await login(clinicId, 'titular', code) };
   }
 
+  test('gestão controla agenda de salas, movimentos e encerramento de sessão', async () => {
+    const { clinicId, cookie } = await newClinic();
+    const create = async (values: object, status = 200) =>
+      (
+        await api(
+          'POST',
+          'operations',
+          cookie,
+          { action: 'create', item: { title: 'Teste', detail: 'Detalhes', ...values } },
+          status,
+        )
+      ).json();
+    await create({ category: 'retention', responsible: 'Equipe', due: '2030-01-01' });
+    await create(
+      {
+        category: 'shift',
+        responsible: 'Equipe',
+        starts: '2030-01-01T10:00:00Z',
+        ends: '2030-01-01T09:00:00Z',
+      },
+      400,
+    );
+    const room = await create({ category: 'room' });
+    const booking = {
+      category: 'booking',
+      roomId: room.id,
+      starts: '2030-01-01T10:00:00Z',
+      ends: '2030-01-01T11:00:00Z',
+    };
+    const slot = await create(booking);
+    await create(booking, 409);
+    await api('POST', 'operations', cookie, {
+      action: 'update',
+      ...slot,
+      decision: 'cancel',
+      detail: 'Cancelada',
+    });
+    await create(booking);
+    const stock = await create({
+      category: 'stock',
+      quantity: 3,
+      minimum: 1,
+      batch: 'L1',
+      due: '2030-01-01',
+    });
+    const move = { action: 'update', ...stock, decision: 'consume', detail: 'Uso interno' };
+    await api('POST', 'operations', cookie, { ...move, quantity: 4 }, 409);
+    await api('POST', 'operations', cookie, { ...move, quantity: 2 });
+    const list = (await api('GET', 'operations?category=stock', cookie)).json();
+    expect(list.items[0].quantity).toBe(1);
+    expect(list.sessions[0].current).toBe(true);
+    const other = await api(
+      'POST',
+      'login',
+      undefined,
+      { clinicId, username: 'titular', password },
+      204,
+    );
+    const sessions = (await api('GET', 'operations', cookie)).json().sessions;
+    const remote = sessions.find((s: { current: boolean }) => !s.current);
+    await api('POST', 'operations', cookie, { action: 'revoke', id: remote.id });
+    await api('GET', 'me', String(other.headers['set-cookie']).split(';')[0], undefined, 401);
+  });
   test('portal limita a conta ao paciente, confirma agenda e invalida a sessão', async () => {
     const { owner, cookie } = await newClinic();
     const create = async (name: string) =>
@@ -107,6 +170,35 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
       (await api('POST', 'patient/session', undefined, body, status, 'Bearer ' + session)).json();
     const home = await call({ action: 'home' });
     expect(home.name).toBe('Pessoa titular');
+    const notice = (
+      await api('POST', 'operations', cookie, {
+        action: 'create',
+        item: { category: 'policy', title: 'Aviso', detail: 'Teste', contact: 'Contato' },
+      })
+    ).json();
+    await call({ action: 'acknowledge', id: notice.id });
+    expect((await call({ action: 'requests' })).policy.seen).toBeTruthy();
+    await call({ action: 'acknowledge', id: notice.id });
+    const receipts = (await api('GET', 'operations?category=notice', cookie)).json().items;
+    expect(receipts).toHaveLength(1);
+    expect(receipts[0].policyId).toBe(notice.id);
+    expect(JSON.stringify(await call({ action: 'profileExport' }))).not.toContain('restrito');
+    const ticket = await call({ action: 'privacy', type: 'access', detail: 'Cópia do cadastro' });
+    expect((await call({ action: 'requests' })).requests[0].id).toBe(ticket.id);
+    await api('POST', 'operations', cookie, {
+      action: 'update',
+      ...ticket,
+      decision: 'start',
+      detail: 'Em análise',
+    });
+    await api(
+      'POST',
+      'operations',
+      cookie,
+      { action: 'update', ...ticket, decision: 'complete', detail: 'Em análise' },
+      409,
+    );
+    expect((await call({ action: 'requests' })).requests[0].response).toBe('Em análise');
     expect((await call({ action: 'history', section: 'billing' })).items[0]).toEqual({
       amount: 1099,
       dueDate: '2030-01-01',
@@ -413,6 +505,59 @@ describe.skipIf(!url)('Clínica Multi-PC com PostgreSQL', () => {
     };
   }
 
+  test('recepção vê apenas a fila vinculada e não pode gerir sessões ou despesas', async () => {
+    const { cookie, pc2, role, person, psychology } = await linkedTeam();
+    await api('GET', 'operations', pc2, undefined, 403);
+    const patientId = (
+      await api('POST', 'entries/patients', cookie, { data: { name: 'Pessoa teste' } })
+    ).json().id;
+    const access = async (version: number, reception: string) =>
+      api('PUT', 'roles/' + role.id, cookie, {
+        ...psychology,
+        version,
+        permissions: { ...psychology.permissions, reception },
+      });
+    await access(1, 'write');
+    const input = {
+      action: 'create',
+      item: { category: 'arrival', title: 'Chegada', detail: 'Agendado', patientId },
+    };
+    await api('POST', 'operations', pc2, input, 403);
+    await api('PUT', 'patients/' + patientId + '/links', cookie, [person.id]);
+    const saved = (await api('POST', 'operations', pc2, input)).json();
+    await api(
+      'POST',
+      'operations',
+      pc2,
+      { action: 'create', item: { category: 'room', title: 'Sala', detail: 'Nova' } },
+      403,
+    );
+    await access(2, 'read');
+    const summary = (await api('GET', 'operations', pc2)).json();
+    expect(summary.sessions).toEqual([]);
+    expect(summary.items).toHaveLength(1);
+    await api(
+      'POST',
+      'operations',
+      pc2,
+      { action: 'update', ...saved, decision: 'complete', detail: 'Atendido' },
+      403,
+    );
+    await api('PUT', 'patients/' + patientId + '/links', cookie, []);
+    expect((await api('GET', 'operations', pc2)).json().items).toHaveLength(0);
+  });
+  test('cargo exige segundo fator antes de abrir os módulos', async () => {
+    const { role, psychology, cookie, pc2 } = await linkedTeam();
+    await api('PUT', 'roles/' + role.id, cookie, {
+      ...psychology,
+      version: 1,
+      permissions: { ...psychology.permissions, mfaPolicy: 'required' },
+    });
+    expect((await api('GET', 'me', pc2)).json().permissions.mfaPolicy).toBe('required');
+    await api('GET', 'entries/patients', pc2, undefined, 403);
+    await api('POST', 'mfa/disable', pc2, { password }, 403);
+    await api('POST', 'mfa/start', pc2, { password });
+  });
   test('impacto do cargo detecta convites, desativação, concorrência e preserva o histórico do titular', async () => {
     const { cookie, pc2, person, role, psychology, other, clinicId } = await linkedTeam();
     const base = 'roles/' + role.id;

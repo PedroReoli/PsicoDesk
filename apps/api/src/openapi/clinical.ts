@@ -2,6 +2,7 @@ import { rndsBundle } from '../clinic/rnds.js';
 import { tissInput } from '../clinic/tiss.js';
 import { manageAccess, patientLogin, patientAction } from '../clinic/patient.js';
 import { signInput } from '../clinic/signature.js';
+import { query as opsQuery, operation } from '../clinic/operations.js';
 import { z } from 'zod';
 import * as s from '../clinic/schema.js';
 import { transfer } from '../clinic/import.js';
@@ -100,6 +101,21 @@ group('Convênios')(
   z.object({ xml: str, sha256: str }),
   tissInput,
 );
+const management = group('Gestão e privacidade');
+management(
+  'GET /operations',
+  'Consultar gestão e sessões ativas',
+  'Titular ou recepção com leitura de pacientes e escopo limitado à fila e espera. Filtre por category ou informe history com o UUID para conferir versões anteriores. current identifica a própria sessão.',
+  z.object({ items: z.array(obj), sessions: z.array(obj) }),
+  opsQuery,
+);
+management(
+  'POST /operations',
+  'Registrar operação ou revogar sessão',
+  'Titular ou recepção com escrita para a fila e espera dos pacientes autorizados. create recebe item. Valores em centavos, horários em UTC. update exige versão e justificativa. Respostas de privacidade são visíveis ao solicitante. consume reduz saldo, restock repõe estoque. Conflitos retornam 409. revoke encerra outra sessão pelo identificador público.',
+  z.object({ id, version: num.optional() }),
+  operation,
+);
 const portal = group('Portal do paciente');
 portal(
   'GET /patient/inbox',
@@ -131,7 +147,7 @@ portal(
 portal(
   'POST /patient/session',
   'Consultar a área pessoal e registrar pedidos',
-  'Use o Bearer do paciente. home mostra dados cadastrais, próximas consultas, documentos e mensagens. history aceita section e cursor before de next. confirm exige versão atual. message não altera a agenda. download recebe id do relatório e devolve o original e CMS em base64. logout invalida o token.',
+  'Use o Bearer do paciente. home mostra dados cadastrais, próximas consultas, documentos e mensagens. history aceita section e cursor before de next. confirm exige versão atual. message não altera a agenda. privacy abre um pedido com type e detail. requests lista protocolos e o aviso atual. acknowledge registra a leitura do aviso pelo id. profileExport devolve os dados de contato e identificação do próprio paciente. download recebe id do relatório e devolve o original e CMS em base64. logout invalida o token.',
   z.looseObject({
     items: z.array(obj).optional(),
     next: id.nullable().optional(),

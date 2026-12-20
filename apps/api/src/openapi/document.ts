@@ -159,6 +159,10 @@ const examples: Record<string, unknown> = {
     ],
   },
   'POST /billing/{id}/tiss': tissExample,
+  'POST /operations': {
+    action: 'create',
+    item: { category: 'room', title: 'Sala 01', detail: 'Primeiro andar' },
+  },
   'POST /reservation': { action: 'view', invitation: 'a'.repeat(160) },
   'POST /activate': { clinicId: roleId, username: 'exemplo', password, code: '0'.repeat(48) },
   'POST /mfa/start': { password },
