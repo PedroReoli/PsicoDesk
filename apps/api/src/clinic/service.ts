@@ -8,6 +8,7 @@ import {
 } from './research.js';
 import { inspectBundle } from './rnds.js';
 import { consultationXML, type tissInput } from './tiss.js';
+import { Operations } from './operations.js';
 import { PatientPortal } from './patient.js';
 import { verifyCMS, type signInput } from './signature.js';
 import { goalState } from './care-goals.js';
@@ -84,9 +85,11 @@ type Entry = {
 type Login = { clinicId: string; username: string; password: string };
 
 const entryColumns = 'id, version, module, ciphertext, patient_id, professional_id, created_at';
-const writePermissions = Object.fromEntries(
-  teamModules.map((key) => [key, ['team', 'reports'].includes(key) ? 'read' : 'write']),
-) as Permissions;
+const writePermissions = permissionsSchema.parse(
+  Object.fromEntries(
+    teamModules.map((key) => [key, ['team', 'reports'].includes(key) ? 'read' : 'write']),
+  ),
+);
 const permissionKey = (module: Module) => (module === 'payments' ? 'billing' : module);
 const scoped = (actor: Actor, module: Module) =>
   module === 'records' || (actor.roleId !== null && actor.linkedPatientsOnly);
@@ -166,6 +169,7 @@ const followContext = (clinic: string, patient: string, id: string) =>
   [clinic, 'follow-up', patient, id].join('/');
 export class ClinicService {
   private readonly cipher: ClinicCipher;
+  readonly operations: Operations;
   readonly portal: PatientPortal;
   readonly mfa: ClinicMfa;
 
@@ -176,7 +180,8 @@ export class ClinicService {
     private readonly pins: Record<string, string> = {},
   ) {
     this.cipher = new ClinicCipher(key);
-    this.portal = new PatientPortal(database, this.cipher);
+    this.operations = new Operations(this.cipher);
+    this.portal = new PatientPortal(database, this.cipher, this.operations);
     this.mfa = new ClinicMfa(this.cipher, audit);
   }
 
@@ -291,6 +296,20 @@ export class ClinicService {
         }
         verified = rows[0];
         if (expectedActor && expectedActor !== verified.id) throw errors.unauthenticated();
+        if (verified.permissions?.mfaPolicy === 'required') {
+          if (operation === 'POST /clinic/api/mfa/disable') throw errors.forbidden();
+          if (
+            !verified.mfaEnabled &&
+            ![
+              'GET /clinic/api/me',
+              'POST /clinic/api/mfa/start',
+              'POST /clinic/api/mfa/confirm',
+              'POST /clinic/api/session/activity',
+              'session',
+            ].includes(operation)
+          )
+            throw errors.forbidden();
+        }
         return { value: await work(db, rows[0]) };
       });
       // Commit expiration and its audit before returning 401.

@@ -88,6 +88,8 @@ export const permissionsSchema = z.strictObject({
   schedule: access,
   records: access,
   careReports: access.default('none'),
+  mfaPolicy: z.enum(['optional', 'required']).optional(),
+  reception: access.optional(),
   research: access.default('none'),
   billing: access,
   documents: access,
@@ -146,7 +148,9 @@ export const loginInput = credentials.extend({ factor: factor.optional() });
 export const mfaStart = z.strictObject({ password, factor: factor.optional() });
 export const mfaConfirm = z.strictObject({ code: z.string().regex(/^[0-9]{6}$/) });
 export const activateInput = credentials.extend({ code: z.string().regex(/^[a-f0-9]{48}$/) });
-export const teamModules = Object.keys(permissionsSchema.shape) as (keyof Permissions)[];
+export const teamModules = Object.keys(permissionsSchema.shape).filter(
+  (k) => k !== 'mfaPolicy',
+) as (keyof Permissions)[];
 
 export const auditQuery = z.strictObject({
   before: z

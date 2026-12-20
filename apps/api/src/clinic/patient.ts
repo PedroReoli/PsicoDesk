@@ -1,3 +1,4 @@
+import { privacy, type Operations } from './operations.js';
 import { diagnosisGrant } from '../../clinic-web/care.js';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
@@ -22,6 +23,10 @@ export const patientLogin = z.strictObject({
     .optional(),
 });
 export const patientAction = z.discriminatedUnion('action', [
+  privacy,
+  z.strictObject({ action: z.literal('acknowledge'), id }),
+  z.strictObject({ action: z.literal('profileExport') }),
+  z.strictObject({ action: z.literal('requests') }),
   z.strictObject({ action: z.enum(['home', 'logout']) }),
   z.strictObject({ action: z.literal('message'), text }),
   z.strictObject({ action: z.literal('confirm'), id, version: z.number().int().positive() }),
@@ -37,6 +42,7 @@ export class PatientPortal {
   constructor(
     private database: PostgresDatabase,
     private cipher: ClinicCipher,
+    private operations: Operations,
   ) {}
   private async person(db: PoolClient, c: string, p: string) {
     const row = (
@@ -212,6 +218,17 @@ export class PatientPortal {
         input.action === 'history' ? 'history.' + input.section : input.action,
         'id' in input ? input.id : undefined,
       );
+      if (input.action === 'profileExport') {
+        const { name, socialName, birthDate, phone, email, reminderChannel } = person;
+        return {
+          generatedAt: new Date().toISOString(),
+          clinic: a.name,
+          profile: { name, socialName, birthDate, phone, email, reminderChannel },
+        };
+      }
+      if (input.action === 'acknowledge') return this.operations.personal(db, c, p, input);
+      if (input.action === 'privacy' || input.action === 'requests')
+        return this.operations.personal(db, c, p, input.action === 'privacy' ? input : undefined);
       if (input.action === 'logout') {
         await db.query(
           'UPDATE clinic_patient_access SET session_hash=NULL,session_until=NULL WHERE session_hash=$1',
