@@ -115,3 +115,41 @@ button:focus-visible {
     }
   }
 }
+
+select {
+  width: 100%;
+  padding: 12px;
+  font: inherit;
+  background: white;
+  color: #18324a;
+  border: 1px solid #819ba5;
+  border-radius: 12px;
+  margin: 12px 0;
+}
+header {
+  background: linear-gradient(110deg, #10293f, #135861);
+}
+article,
+form {
+  box-shadow: 0 10px 26px #163d5008;
+}
+article p {
+  white-space: pre-wrap;
+}
+nav button[aria-current] {
+  background: #086657;
+  box-shadow: 0 4px 9px #154e4428;
+}
+#view > article:first-of-type {
+  border-top: 4px solid #119783;
+}
+@media (max-width: 520px) {
+  nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  nav button {
+    padding: 10px 4px;
+    font-size: 0.91rem;
+  }
+}

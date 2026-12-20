@@ -1,3 +1,4 @@
+import { operationsPage } from './operations.js';
 import { historyEntry, historyFilter } from './history-filter.js';
 import { dentalHistory } from './odontogram.js';
 import { researchBoard } from './research.js';
@@ -20,8 +21,17 @@ const permissions = {
   research: 'Pesquisa',
   team: 'Equipe e cargos',
 };
-const roleLabels = { ...permissions, careReports: 'Relatórios clínicos' };
-const labels = { ...permissions, audit: 'Auditoria', payments: 'Recebimentos' };
+const roleLabels = {
+  ...permissions,
+  reception: 'Recepção e espera',
+  careReports: 'Relatórios clínicos',
+};
+const labels = {
+  ...permissions,
+  operations: 'Gestão da clínica',
+  audit: 'Auditoria',
+  payments: 'Recebimentos',
+};
 const accessLabels = { none: 'Sem acesso', read: 'Só leitura', write: 'Leitura e edição' };
 const field = (key, label, type = 'text', required = true, options) => ({
   key,
@@ -128,6 +138,9 @@ const appendOnlyModules = new Set(['records', 'payments']);
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const datetime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 let me;
+const favorites = new Set();
+let recent = [];
+let compactNav = false;
 let revision = 0;
 let generation = 0;
 let deadline = Infinity,
@@ -143,6 +156,9 @@ let lockTimer,
   activityTimer,
   lastPulse = 0;
 function clearSession() {
+  favorites.clear();
+  recent = [];
+  compactNav = false;
   revision++;
   generation++;
   me = undefined;
@@ -313,6 +329,7 @@ function form(section, specs, defaults, submitText, onSubmit) {
   return node;
 }
 const navigationIcons = {
+  operations: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   patients:
     'M15 20v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M16 4q6 3 0 6 M17 13q5 1 5 7',
   schedule: 'M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h2 M14 14h2 M8 17h2',
@@ -412,6 +429,8 @@ function showLogin(message = '', activate = false) {
   app.replaceChildren(area);
 }
 function has(key, mode = 'read') {
+  if (me.permissions.mfaPolicy === 'required' && !me.mfaEnabled) return false;
+  if (key === 'operations') return me.owner || (has('patients') && has('reception', mode));
   if (key === 'audit') return me.owner && mode === 'read';
   const level = me.permissions[key === 'payments' ? 'billing' : key];
   return mode === 'write' ? level === 'write' : ['read', 'write'].includes(level);
@@ -916,6 +935,84 @@ async function recordsPage(area, key, patientId, restricted = false) {
     );
     area.append(scope);
     if (!restricted) {
+      scope.append(
+        button('Linha do tempo', async () => {
+          const panel = el('section', undefined, 'stack');
+          area.replaceChildren(
+            button('Voltar ao prontuário', refresh),
+            el('h2', names.get(patientId)),
+            panel,
+          );
+          const from = 'patients/' + patientId + '/';
+          const sources = [
+            ['Evolução', 'encounters'],
+            ['Observação', 'observations'],
+            ['Consentimento', 'consents'],
+          ];
+          let rows = [];
+          const display = () => {
+            panel.replaceChildren(
+              el(
+                'p',
+                'Por data de registro. Inclui lançamentos históricos e correções. Confira a situação vigente no módulo de origem.',
+              ),
+            );
+            for (const r of rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))) {
+              const a = el('article', undefined, 'card stack');
+              a.append(
+                el('small', datetime.format(new Date(r.at))),
+                el('h3', r.type),
+                el('p', r.body),
+              );
+              panel.append(a);
+            }
+            if (!rows.length) panel.append(el('p', 'Sem registros até o momento.'));
+            for (const [label, key, next] of sources)
+              if (next) panel.append(button('Mais registros · ' + label, () => load(key)));
+          };
+          async function load(key) {
+            try {
+              panel.replaceChildren(el('p', 'Carregando histórico…'));
+              const selected = sources.filter((s) => !key || s[1] === key);
+              const pages = await Promise.all(
+                selected.map(([, route, before]) =>
+                  request(from + route + (before ? '?before=' + encodeURIComponent(before) : '')),
+                ),
+              );
+              if (!panel.isConnected) return;
+              pages.forEach((page, i) => {
+                const source = selected[i];
+                source[2] = page.next;
+                for (const entry of page.items)
+                  rows.push({
+                    at: entry.createdAt,
+                    type: source[0],
+                    body:
+                      entry.data?.body ??
+                      [
+                        entry.author,
+                        entry.scope,
+                        entry.text,
+                        entry.indicator,
+                        entry.observedOn,
+                        entry.action === 'revoke'
+                          ? 'Revogação'
+                          : entry.action === 'void'
+                            ? 'Anulação'
+                            : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · '),
+                  });
+              });
+              display();
+            } catch (error) {
+              panel.replaceChildren(el('p', error.message));
+            }
+          }
+          await load();
+        }),
+      );
       const summary = el('section');
       const path = 'patients/' + patientId + '/care-summary';
       area.append(summary);
@@ -1558,6 +1655,18 @@ async function teamPage(area) {
       if (from !== to)
         list.append(el('li', label + ' · ' + accessLabels[from] + ' → ' + accessLabels[to]));
     }
+    if (
+      (previous?.permissions.mfaPolicy ?? 'optional') !==
+      (current.permissions.mfaPolicy ?? 'optional')
+    )
+      list.append(
+        el(
+          'li',
+          current.permissions.mfaPolicy === 'required'
+            ? 'Segundo fator obrigatório'
+            : 'Segundo fator opcional',
+        ),
+      );
     if (!list.childElementCount) list.append(el('li', 'Nenhuma alteração de acesso ou nome.'));
     return list;
   }
@@ -1678,6 +1787,10 @@ async function teamPage(area) {
           ),
         ),
       ),
+      field('mfaPolicy', 'Verificação em duas etapas', 'select', true, [
+        ['optional', 'Opcional'],
+        ['required', 'Obrigatória para acessar os módulos'],
+      ]),
       field('scope', 'Escopo de pacientes', 'select', true, [
         ['linked', 'Pacientes vinculados'],
         ['all', 'Toda a clínica (prontuário exige vínculo)'],
@@ -1696,6 +1809,8 @@ async function teamPage(area) {
       'Salvar cargo',
       async (values) => {
         const { name, scope, ...access } = values;
+        if (access.reception === 'none') delete access.reception;
+        if (access.mfaPolicy === 'optional') delete access.mfaPolicy;
         try {
           await request('roles' + (role ? '/' + role.id : ''), role ? 'PUT' : 'POST', {
             name,
@@ -1841,11 +1956,13 @@ async function teamPage(area) {
       el(
         'p',
         Object.entries(role.permissions)
-          .filter(([, mode]) => mode !== 'none')
+          .filter(([key, mode]) => key !== 'mfaPolicy' && mode !== 'none')
           .map(([key, mode]) => roleLabels[key] + ' · ' + accessLabels[mode])
           .join(' / ') || 'Sem módulos liberados',
       ),
     );
+    if (role.permissions.mfaPolicy === 'required')
+      card.append(el('strong', 'Segundo fator obrigatório'));
     card.append(el('small', scopeLabel(role.linkedPatientsOnly)));
     if (me.owner) {
       const actions = el('div', undefined, 'actions');
@@ -1968,6 +2085,62 @@ async function teamPage(area) {
   area.append(roleList, personList);
 }
 async function auditPage(area) {
+  const overview = el('section', undefined, 'stack');
+  overview.setAttribute('aria-label', 'Resumo dos eventos carregados');
+  const loaded = new Map();
+  function summarize() {
+    const cards = el('div', undefined, 'ops-summary');
+    const events = [...loaded.values()];
+    const exported = (e) => e.result === 'success' && /export|download/i.test(e.action);
+    for (const [title, total] of [
+      ['Eventos carregados', events.length],
+      ['Acessos negados', events.filter((e) => e.result === 'denied').length],
+      ['Falhas', events.filter((e) => e.result === 'failure').length],
+      ['Exportações e downloads', events.filter(exported).length],
+    ]) {
+      const card = el('div', undefined, 'card');
+      card.append(el('p', title), el('strong', String(total)));
+      cards.append(card);
+    }
+    overview.replaceChildren(
+      cards,
+      el(
+        'small',
+        'Resumo dos resultados carregados com os filtros atuais. Sinalização para revisão a partir de cinco negativas ou dez exportações e downloads do mesmo usuário em dez minutos.',
+      ),
+    );
+    for (const [label, limit, match] of [
+      ['negativas', 5, (e) => e.result === 'denied'],
+      ['exportações e downloads', 10, exported],
+    ]) {
+      const windows = new Map();
+      for (const e of events
+        .filter(match)
+        .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) {
+        if (!e.staffId) continue;
+        const times = windows.get(e.staffId) ?? [];
+        const at = Date.parse(e.createdAt);
+        times.push(at);
+        while (times[0] < at - 600000) times.shift();
+        windows.set(e.staffId, times);
+        if (times.length >= limit) {
+          overview.append(
+            el(
+              'p',
+              'Revisar ' +
+                label +
+                ' · ' +
+                (e.staffName || e.staffId) +
+                ' · ' +
+                datetime.format(new Date(at)),
+              'ops-alert',
+            ),
+          );
+          break;
+        }
+      }
+    }
+  }
   const results = { success: 'Sucesso', denied: 'Acesso negado', failure: 'Falha' };
   const filter = makeInput(
     field('result', 'Resultado', 'select', false, [['', 'Todos'], ...Object.entries(results)]),
@@ -2045,6 +2218,8 @@ async function auditPage(area) {
       cursor = undefined;
       more.hidden = true;
       list.replaceChildren();
+      loaded.clear();
+      overview.replaceChildren();
     }
     try {
       const params = new URLSearchParams();
@@ -2054,6 +2229,8 @@ async function auditPage(area) {
       if (resourceId) params.set('resourceId', resourceId);
       if (select.value) params.set('result', select.value);
       const { items, next } = await request('audit?' + params);
+      for (const e of items) loaded.set(e.id, e);
+      summarize();
       for (const event of items) {
         const card = el('article', undefined, 'card item');
         card.append(
@@ -2096,6 +2273,7 @@ async function auditPage(area) {
     filter,
     search,
     selection,
+    overview,
     feedback,
     list,
     more,
@@ -2192,7 +2370,9 @@ function securityPage(area) {
     if (enabled) node.elements.factor.autocomplete = 'one-time-code';
   }
   accountForm(false);
-  if (enabled)
+  if (me.permissions.mfaPolicy === 'required')
+    panel.prepend(el('p', 'Seu cargo exige verificação em duas etapas.'));
+  if (enabled && me.permissions.mfaPolicy !== 'required')
     panel.append(
       button('Desativar verificação em duas etapas', () => {
         panel.replaceChildren(
@@ -2210,6 +2390,11 @@ function securityPage(area) {
 
 function moduleGuide(key, restricted) {
   const guide = {
+    operations: [
+      'Organize o trabalho da clínica',
+      'Selecione uma área e escolha a atividade. Use o histórico para conferir alterações.',
+      'Confira os pedidos de privacidade e responda diretamente ao solicitante.',
+    ],
     patients: [
       'Localize a pessoa pelo nome',
       'Confira a identidade e os vínculos profissionais.',
@@ -2288,6 +2473,7 @@ async function openSection(key, patientId, restricted = false) {
     const profile = await request('me');
     if (view !== revision) return;
     me = profile;
+    if (me.permissions.mfaPolicy === 'required' && !me.mfaEnabled) key = 'security';
     if (key !== 'security' && (!key || !has(key)))
       key = Object.keys(labels).find((section) => has(section));
     const header = el('header', undefined, 'app-header');
@@ -2315,10 +2501,100 @@ async function openSection(key, patientId, restricted = false) {
     for (const [section, title] of Object.entries(labels)) {
       if (!has(section)) continue;
       const link = button(title, () => openSection(section));
+      link.dataset.module = section;
       link.prepend(navIcon(section));
+      if (section === 'operations' && !me.owner) link.lastChild.textContent = 'Recepção';
       if (section === key) link.setAttribute('aria-current', 'page');
       nav.append(link);
     }
+    if (key && key !== 'security') recent = [key, ...recent.filter((x) => x !== key)].slice(0, 4);
+    const toggleNav = button('', () => {
+      compactNav = !compactNav;
+      applyNav();
+    });
+    nav.id = 'modules';
+    toggleNav.setAttribute('aria-controls', nav.id);
+    function applyNav() {
+      toggleNav.textContent = compactNav ? 'Mostrar menu' : 'Recolher menu';
+      toggleNav.setAttribute('aria-expanded', String(!compactNav));
+      nav.hidden = compactNav;
+      shell.classList.toggle('collapsed', compactNav);
+    }
+    applyNav();
+    header.insertBefore(toggleNav, brand.nextSibling);
+    const finder = el('dialog', undefined, 'hl-finder');
+    const search = el('input');
+    search.placeholder = 'Buscar módulo';
+    search.setAttribute('aria-label', 'Buscar módulo');
+    const results = el('div', undefined, 'stack');
+    function filterModules() {
+      results.replaceChildren();
+      const normalize = (s) =>
+        s
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .trim();
+      const links = new Map(
+        [...nav.querySelectorAll('button')].map((link) => [link.dataset.module, link]),
+      );
+      const groups = search.value.trim()
+        ? [['Resultados', links.keys()]]
+        : [
+            ['Favoritos', favorites],
+            ['Recentes', recent],
+            ['Módulos', links.keys()],
+          ];
+      for (const [name, keys] of groups) {
+        let first = true;
+        for (const id of keys) {
+          const link = links.get(id);
+          if (!link || !normalize(link.textContent).includes(normalize(search.value))) continue;
+          links.delete(id);
+          if (first) results.append(el('h3', name));
+          first = false;
+          const row = el('div', undefined, 'quick-link');
+          const favorite = button(favorites.has(id) ? '★' : '☆', () => {
+            if (favorites.has(id)) favorites.delete(id);
+            else favorites.add(id);
+            filterModules();
+            results.querySelector('[data-pin="' + id + '"]')?.focus();
+          });
+          favorite.setAttribute('aria-label', 'Favoritar ' + link.textContent);
+          favorite.setAttribute('aria-pressed', String(favorites.has(id)));
+          favorite.dataset.pin = id;
+          row.append(
+            button(link.textContent, () => {
+              finder.close();
+              link.click();
+            }),
+            favorite,
+          );
+          results.append(row);
+        }
+      }
+      if (!results.childElementCount) results.append(el('p', 'Nenhum módulo encontrado.'));
+    }
+    search.oninput = filterModules;
+    search.onkeydown = (e) => {
+      if (e.key === 'Enter') results.querySelector('button')?.click();
+    };
+    finder.append(
+      el('h2', 'Ir para'),
+      el('p', 'Use a estrela para destacar módulos durante esta sessão.'),
+      search,
+      results,
+      button('Fechar busca', () => finder.close()),
+    );
+    finder.setAttribute('aria-label', 'Ir para módulo');
+    function find() {
+      search.value = '';
+      filterModules();
+      finder.showModal();
+      search.focus();
+    }
+    header.insertBefore(button('Buscar · Ctrl K', find), brand.nextSibling);
+    header.append(finder);
     const area = el('section', undefined, 'content');
     const toolbar = el('div', undefined, 'toolbar');
     toolbar.append(
@@ -2334,11 +2610,28 @@ async function openSection(key, patientId, restricted = false) {
     area.id = 'workspace';
     area.tabIndex = -1;
     app.replaceChildren(skip, header, shell);
+    app.onkeydown = (e) => {
+      if (finder.isConnected && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (!finder.open) find();
+      }
+    };
     if (view > 1) area.focus();
     try {
       if (!key) area.append(el('p', 'Seu cargo ainda não tem acesso aos módulos.'));
       else if (key === 'security') securityPage(area);
       else if (key === 'team') await teamPage(area);
+      else if (key === 'operations')
+        await operationsPage(area, {
+          owner: me.owner,
+          canWrite: has('operations', 'write'),
+          el,
+          button,
+          form,
+          request,
+          directory,
+          field,
+        });
       else if (key === 'audit') await auditPage(area);
       else if (key === 'research')
         await researchBoard(area, {

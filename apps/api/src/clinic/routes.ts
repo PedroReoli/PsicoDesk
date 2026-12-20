@@ -1,3 +1,4 @@
+import { query as opsQuery, operation } from './operations.js';
 import { readFile } from 'node:fs/promises';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -66,6 +67,8 @@ export function clinicRoutes(
     }
 
     const assets = [
+      ['patient.webmanifest', 'patient.webmanifest', 'application/manifest+json'],
+      ['patient-icon.png', 'patient-icon.png', 'image/png'],
       ['paciente', 'patient.html', 'text/html; charset=utf-8'],
       ['patient.js', 'patient.js', 'text/javascript; charset=utf-8'],
       ['patient.css', 'patient.css', 'text/css; charset=utf-8'],
@@ -87,6 +90,7 @@ export function clinicRoutes(
       ['odontogram.css', 'odontogram.css', 'text/css; charset=utf-8'],
       ['history-filter.js', 'history-filter.js', 'text/javascript; charset=utf-8'],
       ['care.js', 'care.js', 'text/javascript; charset=utf-8'],
+      ['operations.js', 'operations.js', 'text/javascript; charset=utf-8'],
       ['app.js', 'app.js', 'text/javascript; charset=utf-8'],
       ['styles.css', 'styles.css', 'text/css; charset=utf-8'],
     ] as const;
@@ -97,7 +101,8 @@ export function clinicRoutes(
         reply
           .header(
             'Content-Security-Policy',
-            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
+            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'" +
+              (path === 'paciente' ? "; manifest-src 'self'; img-src 'self'" : ''),
           )
           .header('Cache-Control', 'no-store')
           .type(mime)
@@ -160,6 +165,26 @@ export function clinicRoutes(
               actor,
               resource.parse(request.params).id,
               reservationInvite.parse(request.body),
+            ),
+          ),
+        );
+        api.get('/operations', (request) =>
+          authorized(request, false, (db, actor) =>
+            service.operations.list(
+              db,
+              actor,
+              opsQuery.parse(request.query),
+              digest(session(request)),
+            ),
+          ),
+        );
+        api.post('/operations', (request) =>
+          authorized(request, true, (db, actor) =>
+            service.operations.save(
+              db,
+              actor,
+              operation.parse(request.body),
+              digest(session(request)),
             ),
           ),
         );

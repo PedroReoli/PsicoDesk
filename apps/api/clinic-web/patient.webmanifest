@@ -1,0 +1,11 @@
+{
+  "name": "Healthly · Portal do paciente",
+  "short_name": "Healthly",
+  "lang": "pt-BR",
+  "start_url": "/clinic/paciente",
+  "scope": "/clinic/paciente",
+  "display": "standalone",
+  "background_color": "#eff5f6",
+  "theme_color": "#12354b",
+  "icons": [{ "src": "patient-icon.png", "sizes": "512x512", "type": "image/png" }]
+}

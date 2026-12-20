@@ -104,6 +104,7 @@ const sections = {
   payments: 'Pagamentos',
   reports: 'Documentos',
   messages: 'Mensagens',
+  privacy: 'Privacidade',
 };
 const labels = {
   scheduled: 'Agendado',
@@ -177,6 +178,95 @@ async function show(section, before) {
       const b = button('Ver anteriores', () => show(section, data.next));
       b.className = 'more';
       view.append(b);
+    }
+    return;
+  }
+  if (section === 'privacy') {
+    const result = await api({ action: 'requests' });
+    if (version !== revision) return;
+    if (result.policy)
+      card(result.policy.title, result.policy.detail).append(
+        node('p', 'Contato · ' + result.policy.contact),
+      );
+    if (result.policy)
+      view.append(
+        result.policy.seen
+          ? node('p', 'Leitura registrada em ' + date(result.policy.seen))
+          : button('Registrar leitura do aviso', async () => {
+              await api({ action: 'acknowledge', id: result.policy.id });
+              await show(section);
+            }),
+      );
+    view.append(
+      button('Baixar meus dados cadastrais', async () => {
+        if (!confirm('O arquivo contém dados pessoais. Guarde-o em um dispositivo privado.'))
+          return;
+        const data = await api({ action: 'profileExport' });
+        if (version === revision) save('cadastro-healthly.json', JSON.stringify(data, null, 2));
+      }),
+    );
+    const types = {
+      access: 'Cópia dos dados',
+      correct: 'Correção de cadastro',
+      export: 'Portabilidade',
+      sharing: 'Informações sobre compartilhamento',
+      withdraw: 'Revogação de consentimento',
+      delete: 'Exclusão de dados',
+    };
+    const f = node('form'),
+      type = node('select'),
+      detail = node('textarea');
+    type.setAttribute('aria-label', 'Tipo de pedido');
+    for (const [value, label] of Object.entries(types)) {
+      const o = node('option', label);
+      o.value = value;
+      type.append(o);
+    }
+    detail.required = true;
+    detail.minLength = 2;
+    detail.maxLength = 2000;
+    detail.setAttribute('aria-label', 'Detalhes do pedido');
+    const send = node('button', 'Enviar pedido');
+    f.append(
+      node('h2', 'Seus dados'),
+      node(
+        'p',
+        'Escolha o pedido e descreva o que precisa. A equipe analisará sua solicitação. Não envie senhas ou documentos pessoais nesta mensagem.',
+      ),
+      type,
+      detail,
+      send,
+    );
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      send.disabled = true;
+      try {
+        const ticket = await api({ action: 'privacy', type: type.value, detail: detail.value });
+        if (version === revision) {
+          info.textContent = 'Pedido registrado · ' + ticket.id;
+          await show(section);
+        }
+      } catch (err) {
+        info.textContent = err.message;
+      } finally {
+        send.disabled = false;
+      }
+    };
+    view.append(f);
+    for (const r of result.requests.sort((a, b) => b.at.localeCompare(a.at))) {
+      const a = card(types[r.title], r.detail);
+      a.append(
+        node(
+          'p',
+          { open: 'Recebido', start: 'Em análise', complete: 'Concluído', cancel: 'Encerrado' }[
+            r.state
+          ] +
+            ' · ' +
+            date(r.at),
+        ),
+        node('small', 'Protocolo · ' + r.id),
+      );
+      if (r.response) a.append(node('p', 'Resposta da clínica · ' + r.response));
     }
     return;
   }
