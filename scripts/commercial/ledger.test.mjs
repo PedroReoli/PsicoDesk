@@ -87,6 +87,9 @@ test('relatório separa vencidas, liquidadas e futuras', async () => {
     db.create('futuro', 'premium', 9900, '2028-05-01');
     db.pay(db.invoices()[0].id);
     const html = panel(db.accounts(), db.invoices(), '2028-04-02');
+    assert.equal(html.match(/<meter /g)?.length, 6);
+    assert.match(html, /Recebido em 2028-04" value="1200"/);
+    assert.match(html, /Contratos ativos por plano/);
     assert.match(html, /Vencida/);
     assert.match(html, /Agendada/);
     assert.match(html, /Recebida em 02\/04\/2028/);
