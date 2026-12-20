@@ -59,6 +59,26 @@ export function AppHeader({ localRole, userRole, userDisplayName, onLogout }: Ap
   }, [show]);
   const { pathname } = useLocation();
   const current = getNavigationItem(pathname);
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('healthly-theme') ?? 'auto';
+    } catch {
+      return 'auto';
+    }
+  });
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    function apply() {
+      document.documentElement.dataset.theme =
+        theme === 'auto' ? (media.matches ? 'dark' : 'light') : theme;
+    }
+    apply();
+    media.addEventListener('change', apply);
+    return () => {
+      media.removeEventListener('change', apply);
+      delete document.documentElement.dataset.theme;
+    };
+  }, [theme]);
 
   return (
     <header className={styles.header}>
@@ -67,6 +87,23 @@ export function AppHeader({ localRole, userRole, userDisplayName, onLogout }: Ap
         <strong>{current?.label ?? 'Área de trabalho'}</strong>
       </div>
       <div className={styles.actions}>
+        <select
+          aria-label="Tema"
+          value={theme}
+          onChange={(event) => {
+            const value = event.target.value;
+            setTheme(value);
+            try {
+              localStorage.setItem('healthly-theme', value);
+            } catch {
+              /* Preferência temporária. */
+            }
+          }}
+        >
+          <option value="auto">Sistema</option>
+          <option value="light">Claro</option>
+          <option value="dark">Escuro</option>
+        </select>
         <Badge tone="success">
           <span className={styles.statusDot} /> Modo local
         </Badge>

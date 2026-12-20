@@ -5,7 +5,7 @@
   min-width: var(--sidebar-width);
   height: 100vh;
   color: #f6f8ff;
-  background: linear-gradient(180deg, #1a2955 0%, #121e42 72%, #101937 100%);
+  background: linear-gradient(180deg, #153d50 0%, #102c40 72%, #0e2433 100%);
   border-right: 1px solid rgb(255 255 255 / 8%);
   transition:
     width 110ms ease,
@@ -57,7 +57,7 @@
 }
 .active {
   color: white;
-  background: linear-gradient(90deg, rgb(105 137 255 / 38%), rgb(105 137 255 / 18%));
+  background: linear-gradient(90deg, #0b796a, #09574f);
   box-shadow: inset 3px 0 0 var(--color-brand-400);
 }
 .collapsed .link {

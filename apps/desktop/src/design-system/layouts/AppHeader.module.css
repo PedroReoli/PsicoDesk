@@ -5,7 +5,7 @@
   gap: var(--space-4);
   min-height: var(--header-height);
   padding: 0 clamp(var(--space-4), 2.4vw, var(--space-8));
-  background: rgb(255 255 255 / 88%);
+  background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
   backdrop-filter: blur(16px);
 }
