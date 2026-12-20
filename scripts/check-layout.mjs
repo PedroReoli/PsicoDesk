@@ -62,6 +62,7 @@ try {
       await checkRoles(page);
       await checkInvitation(page);
       await checkPatient(page);
+      await checkOperations(page);
     }
     assert.deepEqual(errors, []);
     await page.close();
@@ -74,29 +75,33 @@ const tokens = await readFile(
   new URL('../apps/desktop/src/design-system/tokens/colors.css', import.meta.url),
   'utf8',
 );
-const palette = Object.fromEntries(
-  Array.from(tokens.matchAll(/--color-([\w-]+):\s*#([0-9a-f]{6});/gi), ([, name, value]) => [
-    name,
-    value,
-  ]),
-);
-function luminance(name) {
-  const components = palette[name]
-    .match(/../g)
-    .map((hex) => parseInt(hex, 16) / 255)
-    .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
-  return components[0] * 0.2126 + components[1] * 0.7152 + components[2] * 0.0722;
-}
-for (const [fg, bg] of [
-  ['text', 'surface'],
-  ['text-muted', 'surface-subtle'],
-  ['surface', 'brand-600'],
-  ...['danger', 'warning', 'success', 'info'].map((color) => [color, color + '-soft']),
-]) {
-  const [dark, light] = [luminance(fg), luminance(bg)].sort((a, b) => a - b);
-  const ratio = (light + 0.05) / (dark + 0.05);
-  console.log(fg, bg, ratio.toFixed(2));
-  assert.ok(ratio >= 4.5);
+for (const theme of ['light', 'dark']) {
+  const palette = Object.fromEntries(
+    Array.from(
+      (theme === 'light' ? tokens.split(':root[data-theme')[0] : tokens).matchAll(
+        /--color-([\w-]+):\s*#([0-9a-f]{6});/gi,
+      ),
+      ([, name, value]) => [name, value],
+    ),
+  );
+  function luminance(name) {
+    const components = palette[name]
+      .match(/../g)
+      .map((hex) => parseInt(hex, 16) / 255)
+      .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+    return components[0] * 0.2126 + components[1] * 0.7152 + components[2] * 0.0722;
+  }
+  for (const [fg, bg] of [
+    ['text', 'surface'],
+    ['text-muted', 'surface-subtle'],
+    ['on-primary', 'brand-600'],
+    ...['danger', 'warning', 'success', 'info'].map((color) => [color, color + '-soft']),
+  ]) {
+    const [dark, light] = [luminance(fg), luminance(bg)].sort((a, b) => a - b);
+    const ratio = (light + 0.05) / (dark + 0.05);
+    console.log(theme, fg, bg, ratio.toFixed(2));
+    assert.ok(ratio >= 4.5);
+  }
 }
 
 async function resize(page, width) {
@@ -846,13 +851,25 @@ async function checkInvitation(page) {
 }
 
 async function checkPatient(page) {
-  const messages = [];
+  const messages = [],
+    requests = [];
   await page.route('https://healthly.test/api/patient/*', async (route) => {
     const req = route.request(),
       body = req.postDataJSON();
     assert.equal(req.headers()['x-healthly-clinic'], '1');
     if (req.url().endsWith('/login')) return route.fulfill({ json: { session: 'fake' } });
     assert.equal(req.headers().authorization, 'Bearer fake');
+    if (body.action === 'requests') return route.fulfill({ json: { requests } });
+    if (body.action === 'privacy') {
+      requests.push({
+        title: body.type,
+        detail: body.detail,
+        id: 'demo',
+        state: 'open',
+        at: new Date().toISOString(),
+      });
+      return route.fulfill({ json: { id: 'demo' } });
+    }
     if (body.action === 'message')
       messages.unshift({ at: '2026-01-01T00:00:00Z', team: false, text: body.text });
     if (body.action === 'history')
@@ -889,8 +906,101 @@ async function checkPatient(page) {
   await click('Enviar à clínica');
   await page.getByText('<img src=x>', { exact: true }).waitFor();
   assert.equal(await page.locator('img').count(), 0);
+  await click('Privacidade');
+  await page.getByLabel('Detalhes do pedido').fill('Solicitação de teste');
+  await click('Enviar pedido');
+  await page.getByText('Protocolo · demo').waitFor();
   await click('Sair');
   await page.getByRole('button', { name: 'Entrar' }).waitFor();
   assert.equal(await page.locator('article').count(), 0);
   console.log('Portal do paciente, pedido de alteração e encerramento da sessão');
+}
+
+async function checkOperations(page) {
+  const items = [];
+  await page.route('https://healthly.test/api/**', (route) => {
+    const r = route.request();
+    if (r.url().endsWith('/me'))
+      return route.fulfill({
+        json: { id: 'user', name: 'Titular', clinicName: 'Teste', owner: true, permissions: {} },
+      });
+    if (r.url().includes('/audit?'))
+      return route.fulfill({
+        json: {
+          items: Array.from({ length: 5 }, (_, id) => ({
+            id,
+            staffId: 'user',
+            staffName: 'Equipe',
+            createdAt: new Date().toISOString(),
+            result: 'denied',
+            action: 'clinic.login.denied',
+          })),
+        },
+      });
+    if (r.url().endsWith('/entries/billing'))
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              paid: 2000,
+              data: {
+                amount: 3500,
+                status: 'pending',
+                dueDate: '2000-01-01',
+                description: 'Consulta parcial',
+              },
+            },
+            {
+              paid: 0,
+              data: {
+                amount: 5000,
+                status: 'cancelled',
+                dueDate: '2000-01-01',
+                description: 'Excluída',
+              },
+            },
+          ],
+        },
+      });
+    if (r.method() === 'POST' && r.url().endsWith('/operations')) {
+      items.push({
+        ...r.postDataJSON().item,
+        id: 'room',
+        version: 1,
+        state: 'open',
+        at: new Date().toISOString(),
+      });
+    }
+    return route.fulfill({ json: { items, sessions: [] } });
+  });
+  await page.goto('https://healthly.test/');
+  const click = (name) => page.getByRole('button', { name, exact: true }).click();
+  await click('Estrutura');
+  await click('Salas');
+  await click('Adicionar');
+  await page.getByLabel('Título ou nome').fill('Sala 02');
+  await page.getByLabel('Descrição').fill('Acesso térreo');
+  await click('Salvar registro');
+  await page.getByRole('heading', { name: 'Sala 02' }).waitFor();
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await resize(page, width);
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    console.log('Gestão', width, extra);
+    assert.ok(extra <= 1);
+  }
+  await click('Financeiro');
+  await click('Contas a receber');
+  await page.getByRole('heading', { name: 'Consulta parcial' }).waitFor();
+  assert.match(await page.locator('article').innerText(), /15,00/);
+  await click('Recolher menu');
+  await click('Mostrar menu');
+  await page.locator('#workspace').focus();
+  await page.keyboard.press('Control+k');
+  await click('Favoritar Gestão da clínica');
+  await page.getByRole('heading', { name: 'Favoritos' }).waitFor();
+  await page.getByLabel('Buscar módulo').fill('gestão');
+  await page.keyboard.press('Enter');
+  await page.getByRole('heading', { name: 'Pedidos de dados' }).waitFor();
+  await click('Auditoria');
+  await page.getByText(/Revisar negativas · Equipe/).waitFor();
 }
