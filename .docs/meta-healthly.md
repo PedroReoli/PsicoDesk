@@ -2,6 +2,8 @@
 
 O objetivo é atender clínicas brasileiras multiprofissionais e profissionais autônomos, preservando o desktop local e a opção de trabalho simultâneo em uma clínica compartilhada. Este documento reúne o escopo clínico e os acréscimos pedidos para a mesma meta.
 
+[Entregas e pendências de gestão, segurança e UX](gestao-e-privacidade.md)
+
 ## Critérios de entrega
 
 - Pesquisar práticas de atendimento por profissão e conferir a aplicação nos fluxos reais de medicina, psiquiatria, psicologia, psicoterapia, fonoaudiologia, nutrição e demais áreas de saúde. Incluir registros, pesquisa, relatórios, documentos, acompanhamento, equipe, cargos por clínica, segurança, auditoria e APIs. Registrar as fontes, as limitações e os testes.

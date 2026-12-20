@@ -2,6 +2,8 @@
 
 Leia primeiro [.agents/rules/RULES-ROUTER.json](.agents/rules/RULES-ROUTER.json) e [.agents/SKILLS-ROUTER.json](.agents/SKILLS-ROUTER.json). Carregue `default` uma vez e apenas as rotas relevantes. Os caminhos são relativos à raiz do repositório. O roteador de skills vazio indica que o projeto não fornece skills locais.
 
+[Gestão, privacidade e limites do portal](.docs/gestao-e-privacidade.md)
+
 ## Inicialização
 
 Trabalhe na raiz do monorepo com Node 24 e npm 11. Confira a branch, alterações locais e o destino antes de editar. Em um clone novo, execute o bloco abaixo. Em uma árvore em uso, lembre que `npm ci` recria as dependências.

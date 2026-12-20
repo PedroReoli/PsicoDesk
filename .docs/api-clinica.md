@@ -4,6 +4,8 @@ O portal usa a origem da API e o prefixo `/clinic/api`. O desktop mantém seu ba
 
 A área em `/clinic/paciente` tem autenticação própria. Consulte [ativação, assinatura, TISS e RNDS](portal-e-integracoes.md). Os contratos e exemplos estão nas seções Portal do paciente, Convênios e RNDS do Swagger.
 
+[Gestão, privacidade, permissões e ações do paciente](gestao-e-privacidade.md)
+
 ## Contrato
 
 Use HTTPS e JSON. Envie `X-Healthly-Clinic: 1` nas escritas. O login devolve o cookie HttpOnly `healthly_clinic`, com SameSite Strict, Secure em produção e duração máxima de oito horas. O portal envia `X-Healthly-Actor` com o ID do profissional e `X-Healthly-Session` com o valor de `sessionBinding` de `GET /me` para detectar troca de conta entre abas. A identidade efetiva vem do cookie. Respostas clínicas usam no-store. Nunca coloque segredos nem texto clínico na URL.

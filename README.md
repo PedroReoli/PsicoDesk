@@ -4,6 +4,8 @@ Suíte open source para gestão de clínicas multiprofissionais de saúde. O des
 
 [Guia para IAs](AI.md) · [Escopo e pendências](.docs/meta-healthly.md) · [Swagger e APIs](.docs/api.md) · [Comandos de gestão](.docs/operations.md) · [Instalação na VPS](.docs/vps-clinica.md)
 
+[Guia de gestão, recepção e privacidade](.docs/gestao-e-privacidade.md)
+
 [Portal do paciente, assinatura de relatórios, guia TISS e RNDS](.docs/portal-e-integracoes.md)
 
 ## Atendimento multiprofissional
